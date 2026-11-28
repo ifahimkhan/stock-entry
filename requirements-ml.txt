@@ -1,0 +1,11 @@
+# Only for analysis/ml_prediction.py (not needed by the web app or the daily scan).
+# torch: pick the build for this machine before installing this file, for example
+#   NVIDIA GPU:  pip install torch --index-url https://download.pytorch.org/whl/cu126   (about 2.5 GB)
+#   CPU only:    pip install torch --index-url https://download.pytorch.org/whl/cpu
+-r requirements.txt
+scikit-learn>=1.5
+torch>=2.0
+einops>=0.8
+huggingface_hub>=0.33
+safetensors>=0.6
+tqdm>=4.67
