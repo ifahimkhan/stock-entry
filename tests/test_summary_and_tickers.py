@@ -104,3 +104,21 @@ def test_load_tickers_errors(tmp_path: Path) -> None:
     empty.write_text("Ticker\n!!!\n", encoding="utf-8")
     with pytest.raises(ValueError, match="no usable"):
         load_tickers(empty)
+
+
+def test_banks_are_left_out_of_the_universe_when_asked(tmp_path: Path) -> None:
+    from stock_entry.tickers import is_bank, load_universe
+
+    path = tmp_path / "universe.csv"
+    path.write_text(
+        "Stock Name,Ticker,Industry,Sector\n"
+        "Hdfc Bank Limited,HDFCBANK,Banks - Regional,Financial Services\n"
+        "State Lender,SBIN,Banks - Diversified,Financial Services\n"
+        "Dhanlaxmi Bank Limited,DHANBANK,,\n"
+        "Bajaj Finance Limited,BAJFINANCE,Credit Services,Financial Services\n"
+        "Bankim Foods Ltd,BANKIM,Packaged Foods,Consumer Defensive\n", encoding="utf-8")
+    assert [t.symbol for t in load_tickers(path)] == ["HDFCBANK.NS", "SBIN.NS", "DHANBANK.NS", "BAJFINANCE.NS", "BANKIM.NS"]
+    kept = ["BAJFINANCE.NS", "BANKIM.NS"]          # other financials stay; "Bankim" is not the word "Bank"
+    assert [t.symbol for t in load_tickers(path, exclude_banks=True)] == kept
+    assert [t.symbol for t in load_universe((path,), exclude_banks=True)] == kept
+    assert is_bank("Banks - Regional", "") and is_bank("", "Punjab & Sind Bank") and not is_bank("Credit Services", "Bajaj Finance")

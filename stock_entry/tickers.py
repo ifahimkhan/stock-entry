@@ -12,6 +12,9 @@ SYMBOL_PATTERN = re.compile(r"^[A-Z0-9][A-Z0-9&\-]{0,19}(\.[A-Z]{1,4})?$")
 SYMBOL_COLUMNS = ("ticker", "symbol")
 NAME_COLUMNS = ("name", "stock name", "company name")
 SECTOR_COLUMNS = ("sector", "industry")
+INDUSTRY_COLUMNS = ("industry",)
+BANK_INDUSTRY_PREFIX = "bank"                 # "Banks - Regional", "Banks - Diversified", ...
+BANK_NAME = re.compile(r"\bbank\b", re.IGNORECASE)   # for a row without an industry: "Dhanlaxmi Bank Limited"
 MARKET_CAP_CRORE_COLUMNS = ("marketcap_cr", "market_cap_cr")
 MARKET_CAP_RUPEE_COLUMNS = ("market cap", "marketcap")  # raw rupees, as saved by the notebook from Yahoo
 RUPEES_PER_CRORE = 1e7
@@ -63,10 +66,17 @@ def _positive_number(row: pd.Series, column: str | None) -> float | None:
     return float(value)
 
 
-def load_tickers(path: Path, default_suffix: str = ".NS", excluded_sectors: tuple[str, ...] = ()) -> list[Ticker]:
+def is_bank(industry: str, name: str) -> bool:
+    """A bank: its industry starts with "Bank", or its company name has the word "Bank"."""
+    return industry.strip().lower().startswith(BANK_INDUSTRY_PREFIX) or bool(BANK_NAME.search(name))
+
+
+def load_tickers(path: Path, default_suffix: str = ".NS", excluded_sectors: tuple[str, ...] = (),
+                 exclude_banks: bool = False) -> list[Ticker]:
     """Read the ticker list. Needs a Ticker/Symbol column.
 
     Optional columns: Name, Sector, MarketCap_Cr (crore) and Debt_to_Equity (ratio) for the screens.
+    With `exclude_banks`, banks (see is_bank; needs an Industry or a Name column) are left out.
     """
     if not path.exists():
         raise FileNotFoundError(f"Ticker list not found: {path}. Create it with a 'Ticker' column.")
@@ -76,6 +86,7 @@ def load_tickers(path: Path, default_suffix: str = ".NS", excluded_sectors: tupl
         raise ValueError(f"{path.name} needs a 'Ticker' or 'Symbol' column")
     name_column = _find_column(frame, NAME_COLUMNS)
     sector_column = _find_column(frame, SECTOR_COLUMNS)
+    industry_column = _find_column(frame, INDUSTRY_COLUMNS)
     cap_column = _find_column(frame, MARKET_CAP_CRORE_COLUMNS)
     rupee_cap_column = None if cap_column else _find_column(frame, MARKET_CAP_RUPEE_COLUMNS)
     debt_column = _find_column(frame, DEBT_COLUMNS)
@@ -90,6 +101,8 @@ def load_tickers(path: Path, default_suffix: str = ".NS", excluded_sectors: tupl
         sector = _text(row, sector_column)
         if sector.lower() in excluded or symbol in tickers:
             continue
+        if exclude_banks and is_bank(_text(row, industry_column), _text(row, name_column)):
+            continue
         rupee_cap = _positive_number(row, rupee_cap_column)
         market_cap_cr = _positive_number(row, cap_column) if cap_column else (
             None if rupee_cap is None else round(rupee_cap / RUPEES_PER_CRORE))
@@ -103,14 +116,14 @@ def load_tickers(path: Path, default_suffix: str = ".NS", excluded_sectors: tupl
 
 
 def load_universe(paths: tuple[Path, ...], default_suffix: str = ".NS",
-                  excluded_sectors: tuple[str, ...] = ()) -> list[Ticker]:
+                  excluded_sectors: tuple[str, ...] = (), exclude_banks: bool = False) -> list[Ticker]:
     """Stock list from the first file that exists; later files only supply missing company names."""
     existing = [path for path in paths if path.exists()]
     if not existing:
         raise FileNotFoundError(
             f"No stock list found. Expected one of: {', '.join(path.name for path in paths)} (needs a 'Ticker' column)."
         )
-    primary = load_tickers(existing[0], default_suffix, excluded_sectors)
+    primary = load_tickers(existing[0], default_suffix, excluded_sectors, exclude_banks)
     names: dict[str, str] = {}
     for path in existing[1:]:
         try:

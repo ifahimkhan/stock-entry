@@ -27,6 +27,11 @@ const CHANGE = { key: "pct_change", label: "Chg %", type: "pct" };
 const CCI = { key: "cci", label: "CCI", type: "num2" };
 const RSI = { key: "rsi", label: "RSI", type: "num2" };
 const CAP = { key: "cap_category", label: "Cap", type: "text" };
+// Low price-to-book stocks of these market-cap groups are left out of every list (Large caps are not filtered).
+// A stock without a P/B stays; search still opens a hidden stock. Empty the set to list them all again.
+const MIN_PB = 2;
+const MIN_PB_CAPS = new Set(["Small", "Mid"]);
+const pbShown = (row) => !(MIN_PB_CAPS.has(row.cap_category) && isNumber(row.pb_ratio) && row.pb_ratio < MIN_PB);
 // Every list has the P/B ratio, so each one can be sorted by it (header click, or the sort picker on phones):
 // at the end, unless the list places it itself.
 const PB = { key: "pb_ratio", label: "P/B", type: "num2",
@@ -573,7 +578,7 @@ const ALL_VIEWS = [
     id: "all", label: "All stocks", mark: null,
     chip: "All",
     note: (row) => [row.sector, row.cap_category && `${row.cap_category} cap`].filter(Boolean).join(" · ") || "Scanned",
-    hint: "Every stock from the last scan.",
+    hint: `Every stock from the last scan, except Small and Mid caps with a P/B below ${MIN_PB} (left out of every list).`,
     filter: () => true,
     columns: [TICKER, SECTOR, CAP, MARKET_CAP, DEBT, CLOSE, CHANGE,
       { key: "status", label: "Status", type: "status" }, { key: "last_entry_date", label: "Last entry", type: "date" }],
@@ -649,7 +654,7 @@ const rows = () => {
 };
 /** Rows of a list before the market-cap filter. */
 const viewRows = (view) => (view.rowsOf ? view.rowsOf(rows(), state.scan.data_date)
-  : rows().filter((row) => view.filter(row, state.scan.data_date)));
+  : rows().filter((row) => view.filter(row, state.scan.data_date))).filter(pbShown);
 const capMatches = (row, capId) => capId === "all" || row.cap_category === capId;
 /** Rows of a list for the selected market-cap group (chip counts ignore the pattern filter). */
 const capRows = (view) => viewRows(view).filter((row) => capMatches(row, state.capFilter));

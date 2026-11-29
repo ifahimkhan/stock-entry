@@ -42,6 +42,7 @@ class Settings:
     max_failed_share: float = 0.25   # if more stocks than this return no data, keep the previous scan
     default_suffix: str = ".NS"      # appended to symbols typed without an exchange suffix
     excluded_sectors: tuple[str, ...] = ()  # every stock in the list is scanned, Financial Services included
+    exclude_banks: bool = True              # ... except the banks (stock_entry.tickers.is_bank)
     history_cache_seconds: int = 600
     detail_rows: int = 130           # bars returned for the single-stock view
     # Streamlit (public) only: how soon a visitor may start another scan. Prices are daily, so a
