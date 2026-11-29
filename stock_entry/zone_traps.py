@@ -5,11 +5,12 @@ Each rule looks at one clean HH (the Zone Entry) and the swings since the previo
 1. three or more LHs, an LH breakout, and a close between that breakout and the HH above the High of the
    third LH candle counting back from the HH (the move already took back most of the fall)
 2. three or more of those LHs were HHs on the chart before the clean-up (a wide range, not a downtrend)
-3. an LH breakout, and a close between that breakout and the HH above the High of the previous HH candle
+3. an LH breakout, and a close after it above the High of the previous HH candle, on any bar up to the
+   next HH after this one (so also after this HH, while no new HH has formed)
 4. two LLs next to each other more than MAX_LL_GAP_DAYS calendar days apart
 5. after the HH an HL formed and a later close is below that HL's close
 
-Rules 1 to 4 are fixed once the HH is known; rule 5 can turn true on any later bar.
+Rules 1, 2 and 4 are fixed once the HH is known; rules 3 and 5 can turn true on a later bar.
 """
 from __future__ import annotations
 
@@ -23,7 +24,7 @@ MAX_LL_GAP_DAYS = 50         # rule 4
 TRAP_REASONS = {
     1: "Rule 1: closed above the 3rd LH's high before the HH",
     2: "Rule 2: 3 HHs inside the LLs (range, not a downtrend)",
-    3: "Rule 3: closed above the previous HH's high before the HH",
+    3: "Rule 3: closed above the previous HH's high after the LH breakout",
     4: f"Rule 4: more than {MAX_LL_GAP_DAYS} days between two LLs",
     5: "Rule 5: closed below the HL that followed the HH",
 }
@@ -65,7 +66,9 @@ def zone_trap_rules(frame: pd.DataFrame, pos: int) -> list[int]:
         rules.append(1)
     if int(np.sum(raw[lhs] == HH)) >= TRAP_LH_COUNT:
         rules.append(2)
-    if previous is not None and np.any(run_up > high[previous]):
+    later = np.flatnonzero(clean[pos + 1:] == HH)
+    until = pos + 1 + int(later[0]) if len(later) else len(close)   # the next HH ends the watch of rule 3
+    if previous is not None and broke is not None and np.any(close[broke + 1:until] > high[previous]):
         rules.append(3)
     if len(lls) >= 2:
         days = pd.to_datetime(frame["Date"]).to_numpy()[lls]

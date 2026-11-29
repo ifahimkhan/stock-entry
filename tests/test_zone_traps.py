@@ -56,12 +56,14 @@ def test_rule_2_three_lhs_that_were_hhs_before_the_clean_up() -> None:
     assert zone_trap_rules(frame(only_two), HH_POS) == []
 
 
-def test_rule_3_close_above_the_high_of_the_previous_hh_before_the_hh() -> None:
+def test_rule_3_close_above_the_high_of_the_previous_hh_after_the_breakout() -> None:
     assert zone_trap_rules(frame(changed(1, (123, "LH"))), HH_POS) == []            # before the breakout
     assert zone_trap_rules(frame(changed(8, (123, ""))), HH_POS) == [1, 3]          # between breakout and HH
     assert zone_trap_rules(frame(changed(8, (121, ""))), HH_POS) == [1]             # above its close (120), not its High (122)
-    assert zone_trap_rules(frame([*CLEAN, (123, "")]), HH_POS) == []                # after the new HH: too late to count
-    assert zone_trap_rules(frame(changed(9, (123, "HH"))), HH_POS) == []            # the HH candle itself
+    assert zone_trap_rules(frame([*CLEAN, (103, ""), (123, "")]), HH_POS) == [3]    # after this HH, no new HH yet (KFINTECH)
+    assert zone_trap_rules(frame([*CLEAN, (121, "")]), HH_POS) == []                # above the previous HH's close only
+    assert zone_trap_rules(frame(changed(9, (123, "HH"))), HH_POS) == [3]           # the HH candle itself
+    assert zone_trap_rules(frame([*CLEAN, (110, "HH"), (123, "")]), HH_POS) == []   # a next HH formed first: no longer watched
     assert zone_trap_rules(frame([row[:2] for row in changed(8, (123, ""))]), HH_POS) == []   # no breakout
     without_previous = changed(8, (500, ""))[1:]
     assert zone_trap_rules(frame(without_previous), HH_POS - 1) == [1]
