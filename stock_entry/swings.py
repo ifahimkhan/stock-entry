@@ -18,6 +18,7 @@ lh_breakout    at least 3 LLs or 3 LHs since the previous HH, then the first lat
 """
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 import numpy as np
@@ -290,16 +291,25 @@ def _last_value(frame: pd.DataFrame, column: str) -> tuple[float | None, str | N
     return _number(values.iloc[-1]), bar_time(frame["Date"].loc[values.index[-1]])
 
 
-def _before_entry(frame: pd.DataFrame) -> dict[str, Any]:
-    """Latest "Before Entry" (clean HH): when, how long ago, LLs before it and the 3LL / 4LL pattern."""
+def _before_entry(frame: pd.DataFrame, traps: bool = False) -> dict[str, Any]:
+    """Latest "Before Entry" (clean HH): when, how long ago, LLs before it and the 3LL / 4LL pattern.
+    With `traps`, a 3LL-HH / 4LL-HH also gets before_entry_trap: the trap rules it breaks (zone_traps.py)."""
     found = _last_flag(frame, "before_entry")
     if found["before_entry_at"] is None:
         return {**found, "before_entry_ll": None, "before_entry_pattern": None, "before_entry_close": None,
-                "before_entry_change_pct": None}
+                "before_entry_change_pct": None, "before_entry_trap": None}
     pos = len(frame) - 1 - found["before_entry_bars"]
     row = frame.iloc[pos]
     count = int(row["hh_ll_count"])
+    trap = None
+    if traps and hh_pattern(count):
+        from stock_entry.zone_traps import trap_text, zone_trap_rules   # imported here: zone_traps imports this module
+        try:
+            trap = trap_text(zone_trap_rules(frame, pos))
+        except Exception:   # a trap-rule problem must not blank the other swing fields of the stock
+            logging.getLogger(__name__).exception("Zone Entry trap rules failed")
     return {**found, "before_entry_ll": count, "before_entry_pattern": hh_pattern(count) or None,
+            "before_entry_trap": trap,
             "before_entry_close": _number(row["Close"]),
             # the Change % of Swings 1D: this HH's close vs the close of the last LH before it
             "before_entry_change_pct": _number(hh_change_from_lh(frame).iloc[pos])}
@@ -310,13 +320,15 @@ def empty_swing_summary() -> dict[str, Any]:
     return {"swing_bars": 0, "swing_source": None, "swing_last_bar": None, "swing_last_label": None, "swing_last_label_at": None,
             "before_entry_at": None, "before_entry_bars": None, "before_entry_ll": None,
             "before_entry_pattern": None, "before_entry_close": None, "before_entry_change_pct": None,
+            "before_entry_trap": None,
             "ll3_hh_at": None, "ll3_hh_bars": None, "ll4_hh_at": None, "ll4_hh_bars": None,
             "lh_breakout_at": None, "lh_breakout_bars": None, "lh_breakout_level": None,
             "ang_ll_ll": None, "ang_ll_ll_at": None, "ang_ll_hl": None, "ang_ll_hl_at": None}
 
 
-def swing_summary(frame: pd.DataFrame) -> dict[str, Any]:
-    """Latest swing facts of one stock's analysed 2-hour bars (Date + swing columns)."""
+def swing_summary(frame: pd.DataFrame, traps: bool = False) -> dict[str, Any]:
+    """Latest swing facts of one stock's analysed bars (Date + swing columns). `traps`: also check the
+    Zone Entry trap rules (daily bars only)."""
     if frame.empty:
         return empty_swing_summary()
     labelled = frame[frame["swing_clean"] != NONE]
@@ -330,7 +342,7 @@ def swing_summary(frame: pd.DataFrame) -> dict[str, Any]:
         "swing_last_bar": bar_time(frame["Date"].iloc[-1]),
         "swing_last_label": labelled["swing_clean"].iloc[-1] if len(labelled) else None,
         "swing_last_label_at": bar_time(labelled["Date"].iloc[-1]) if len(labelled) else None,
-        **_before_entry(frame),
+        **_before_entry(frame, traps),
         **_last_flag(frame, "ll3_hh"), **_last_flag(frame, "ll4_hh"), **breakout,
         "lh_breakout_level": _number(hits.iloc[-1]) if len(hits) else None,
         "ang_ll_ll": ang_ll, "ang_ll_ll_at": ang_ll_at, "ang_ll_hl": ang_hl, "ang_ll_hl_at": ang_hl_at,

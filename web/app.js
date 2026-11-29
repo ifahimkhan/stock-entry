@@ -218,6 +218,9 @@ const LL_HH_MAX_BARS = 12;         // 3 LL -> HH and 4 LL -> HH lists: same idea
 const LH_BREAKOUT_MAX_BARS = 3;    // LH breakout list: only fresh breakouts
 const ANG_LL_LL = { key: "ang_ll_ll", label: "LL→LL", type: "angle", title: "Angle of the latest LL low to the next LL low (% change vs bars)" };
 const ANG_LL_HL = { key: "ang_ll_hl", label: "LL→HL", type: "angle", title: "Angle of the latest LL low to the HL low, when an HH followed" };
+// The trap rules of stock_entry/zone_traps.py, in words.
+const TRAP_RULES = " Rules, on the swings since the previous HH: (1) 3 or more LHs, an LH breakout, then a close above the close of the 3rd LH back before the HH; (2) 3 or more of the LHs were HHs before the clean-up; (3) after the LH breakout a close above the previous HH's close; (4) two LLs more than 50 days apart; (5) after the HH an HL formed and a later close is below that HL's close.";
+const TRAP_NOTE = ' Setups that break a trap rule are left out: see "Zone Entry traps".';
 const PATTERN_FILTERS = [
   { id: "all", label: "All" }, { id: "3LL-HH", label: "3LL-HH" },
   { id: "4LL-HH", label: "4LL-HH" },
@@ -265,9 +268,10 @@ const beforeEntryView = (tf) => {
     ...swingBase("before", "TBC Zone Entry (3LL & 4LL)", tf), label: `TBC Zone Entry (3LL & 4LL) (${tf.short})`,
     patternMatch: (row, id) => id === "all" || row[key("before_entry_pattern")] === id,
     note: (row) => `TBC Zone Entry ${tf.format(row[key("before_entry_at")])} · ${patternText(row, tf.prefix)} · LL→HL ${formatAngle(row[key("ang_ll_hl")])}`,
-    hint: `TBC Zone Entry (the notebook's Final = "Before Entry"): a higher high (HH) that survived the clean-up (${tf.barWord} bars). Only HHs that complete a 3LL-HH or 4LL-HH pattern (3 or 4 lower lows before it), from the last ${maxBars} ${tf.barWord} bars. Stocks at a new closing high (latest close ≥ every close of the last 500 daily candles) get no swing analysis and are not listed.${tf.note}`,
+    hint: `TBC Zone Entry (the notebook's Final = "Before Entry"): a higher high (HH) that survived the clean-up (${tf.barWord} bars). Only HHs that complete a 3LL-HH or 4LL-HH pattern (3 or 4 lower lows before it), from the last ${maxBars} ${tf.barWord} bars. Stocks at a new closing high (latest close ≥ every close of the last 500 daily candles) get no swing analysis and are not listed.${tf.prefix === DAILY ? TRAP_NOTE : ""}${tf.note}`,
     filter: (row) => Boolean(row[key("before_entry_pattern")])   // 3LL-HH or 4LL-HH only
-      && withinBars(row[key("before_entry_bars")], maxBars),
+      && withinBars(row[key("before_entry_bars")], maxBars)
+      && !row[key("before_entry_trap")],   // trap rules (1D only; stock_entry/zone_traps.py): listed under "Zone Entry traps"
     columns: [TICKER, { key: key("before_entry_at"), label: "Zone entry", type: tf.timeType },
       barsColumn(key("before_entry_bars"), tf),
       // Change % of the Zone entry HH on this timeframe's swings (HH close vs the close of the last LH before it)
@@ -278,6 +282,26 @@ const beforeEntryView = (tf) => {
       { key: key("before_entry_close"), label: "HH close", type: "price" }, CLOSE,
       ...angleColumns(tf)],
     sort: { key: key("before_entry_change_pct"), dir: "desc" },   // biggest HH-over-LH move first
+  };
+};
+
+/** Zone Entry traps: the 3LL-HH / 4LL-HH setups the trap rules took out of TBC Zone Entry (daily bars only). */
+const zoneTrapView = (tf) => {
+  const key = (name) => `${tf.prefix}${name}`;
+  const maxBars = tf.prefix === DAILY ? BEFORE_ENTRY_MAX_SESSIONS : BEFORE_ENTRY_MAX_BARS;
+  return {
+    ...swingBase("trap", "Zone Entry traps", tf), label: `Zone Entry traps (${tf.short})`,
+    patternMatch: (row, id) => id === "all" || row[key("before_entry_pattern")] === id,
+    note: (row) => `Ignored: ${row[key("before_entry_trap")]}`,
+    hint: `3LL-HH / 4LL-HH setups left out of TBC Zone Entry by a trap rule. The rules are checked on daily bars only, so the 2-hour list is empty.${TRAP_RULES}`,
+    filter: (row) => Boolean(row[key("before_entry_pattern")]) && withinBars(row[key("before_entry_bars")], maxBars)
+      && Boolean(row[key("before_entry_trap")]),
+    columns: [TICKER, { key: key("before_entry_at"), label: "Zone entry", type: tf.timeType },
+      barsColumn(key("before_entry_bars"), tf),
+      { key: key("before_entry_trap"), label: "Ignored because", type: "text", title: "The trap rules this setup breaks" },
+      { key: key("before_entry_pattern"), label: "Pattern", type: "pattern", llKey: key("before_entry_ll") },
+      { key: key("before_entry_close"), label: "HH close", type: "price" }, CLOSE],
+    sort: { key: key("before_entry_at"), dir: "desc" },
   };
 };
 
@@ -369,7 +393,7 @@ const allTimeframesView = (make) => {
   };
 };
 
-const SWING_MAKERS = [beforeEntryView, llThenHhView, lhBreakoutView];
+const SWING_MAKERS = [beforeEntryView, zoneTrapView, llThenHhView, lhBreakoutView];
 const SWING_VIEWS = SWING_MAKERS.flatMap((make) => [...TIMEFRAMES.map((tf) => make(tf)), allTimeframesView(make)]);
 
 /** The latest 3 LL or 4 LL then HH of one timeframe as llhh_* fields (null when there is none). */

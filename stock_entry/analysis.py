@@ -73,16 +73,17 @@ def build_row(ticker: Ticker, analyzed: pd.DataFrame, swings: pd.DataFrame | Non
         **parallel_channel(analyzed),
         **two_hour_channel(two_hour_bars),
         **_swing_fields(ticker.symbol, swings),
-        **daily_summary(_swing_fields(ticker.symbol, daily)),
+        **daily_summary(_swing_fields(ticker.symbol, daily, traps=True)),
     }
 
 
-def _swing_fields(symbol: str, swings: pd.DataFrame | None) -> dict[str, Any]:
-    """Swing summary, or empty fields: a swing problem never drops the stock from the scan."""
+def _swing_fields(symbol: str, swings: pd.DataFrame | None, traps: bool = False) -> dict[str, Any]:
+    """Swing summary, or empty fields: a swing problem never drops the stock from the scan.
+    `traps`: also check the Zone Entry trap rules (the daily list)."""
     if swings is None:
         return empty_swing_summary()
     try:
-        return swing_summary(swings)
+        return swing_summary(swings, traps)
     except Exception:
         logger.exception("Swing summary failed for %s", symbol)
         return empty_swing_summary()

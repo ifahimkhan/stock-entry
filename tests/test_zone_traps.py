@@ -1,0 +1,104 @@
+"""Trap rules of the Zone Entry list: which 3LL-HH / 4LL-HH setups are ignored."""
+from __future__ import annotations
+
+import pandas as pd
+import pytest
+
+from stock_entry.zone_traps import TRAP_REASONS, trap_text, zone_trap_rules
+
+pytestmark = pytest.mark.unit
+
+
+def frame(rows: list[tuple], step_days: int = 5) -> pd.DataFrame:
+    """rows: (close, clean label, raw label or None = same, breakout flag); one bar every `step_days` days."""
+    dates = pd.date_range("2026-01-01", periods=len(rows), freq=f"{step_days}D")
+    return pd.DataFrame({
+        "Date": dates, "Close": [float(r[0]) for r in rows], "swing_clean": [r[1] for r in rows],
+        "swing_label": [r[1] if len(r) < 3 or r[2] is None else r[2] for r in rows],
+        "lh_breakout": [len(r) > 3 and bool(r[3]) for r in rows]})
+
+
+# Previous HH (120), three LH / LL pairs falling, an LH breakout, then the Zone Entry HH at the last row.
+CLEAN = [(120, "HH"), (110, "LH"), (100, "LL"), (105, "LH"), (95, "LL"), (98, "LH"), (90, "LL"),
+         (99, "", None, True), (101, ""), (104, "HH")]
+HH_POS = len(CLEAN) - 1
+
+
+def changed(position: int, row: tuple) -> list[tuple]:
+    return [row if i == position else old for i, old in enumerate(CLEAN)]
+
+
+def test_clean_setup_is_not_a_trap() -> None:
+    assert zone_trap_rules(frame(CLEAN), HH_POS) == []
+    assert trap_text([]) is None
+
+
+def test_rule_1_close_above_the_third_lh_before_the_hh() -> None:
+    rows = changed(8, (111, ""))                      # after the breakout, above the first LH's close (110)
+    assert zone_trap_rules(frame(rows), HH_POS) == [1]
+    assert zone_trap_rules(frame(changed(7, (111, "", None, True))), HH_POS) == []   # the breakout candle itself
+    no_breakout = [row[:2] for row in rows]
+    assert zone_trap_rules(frame(no_breakout), HH_POS) == []
+    two_lh = [(120, "HH"), (100, "LL"), (105, "LH"), (95, "LL"), (98, "LH"), (90, "LL"),
+              (99, "", None, True), (111, ""), (112, "HH")]
+    assert zone_trap_rules(frame(two_lh), len(two_lh) - 1) == []
+
+
+def test_rule_2_three_lhs_that_were_hhs_before_the_clean_up() -> None:
+    rows = [(r[0], r[1], "HH" if r[1] == "LH" else None, len(r) > 3 and r[3]) for r in CLEAN]
+    assert zone_trap_rules(frame(rows), HH_POS) == [2]
+    only_two = [CLEAN[0], (110, "LH"), *rows[2:]]
+    assert zone_trap_rules(frame(only_two), HH_POS) == []
+
+
+def test_rule_3_close_above_the_previous_hh_close_after_the_breakout() -> None:
+    assert zone_trap_rules(frame(changed(1, (121, "LH"))), HH_POS) == []            # before the breakout
+    assert zone_trap_rules(frame([*CLEAN, (121, "")]), HH_POS) == [3]               # after the new HH
+    assert zone_trap_rules(frame(changed(8, (121, ""))), HH_POS) == [1, 3]          # between breakout and HH
+    assert zone_trap_rules(frame([row[:2] for row in [*CLEAN, (121, "")]]), HH_POS) == []   # no breakout
+    without_previous = [*CLEAN[1:], (500, "")]
+    assert zone_trap_rules(frame(without_previous), HH_POS - 1) == []
+
+
+def test_rule_4_two_lls_more_than_fifty_days_apart() -> None:
+    assert zone_trap_rules(frame(CLEAN, step_days=25), HH_POS) == []       # LLs two bars apart: 50 days
+    assert zone_trap_rules(frame(CLEAN, step_days=26), HH_POS) == [4]      # 52 days
+
+
+def test_rule_5_close_below_the_hl_after_the_hh() -> None:
+    holds = [*CLEAN, (100, "HL"), (102, "")]
+    assert zone_trap_rules(frame(holds), HH_POS) == []
+    breaks = [*CLEAN, (100, "HL"), (99, "")]
+    assert zone_trap_rules(frame(breaks), HH_POS) == [5]
+    other_label_first = [*CLEAN, (103, "LH"), (100, "HL"), (99, "")]
+    assert zone_trap_rules(frame(other_label_first), HH_POS) == []
+
+
+def test_only_the_swings_since_the_previous_hh_count() -> None:
+    older = [(200, "HH"), (190, "LH", "HH"), (180, "LH", "HH"), (170, "LH", "HH"), *CLEAN]
+    assert zone_trap_rules(frame(older), len(older) - 1) == []
+
+
+def test_text_names_every_rule() -> None:
+    assert trap_text([1, 5]) == f"{TRAP_REASONS[1]}; {TRAP_REASONS[5]}"
+
+
+def test_summary_carries_the_trap_only_when_asked_and_only_for_a_3ll_or_4ll_pattern() -> None:
+    from stock_entry.swings import empty_swing_summary, ll_count_at_hh, swing_summary
+
+    def analysed(rows: list[tuple]) -> pd.DataFrame:
+        bars = frame(rows, step_days=26)
+        return bars.assign(High=bars["Close"], Low=bars["Close"], before_entry=bars["swing_clean"] == "HH",
+                           hh_ll_count=ll_count_at_hh(bars["swing_clean"].to_numpy()),
+                           ang_ll_ll=float("nan"), ang_ll_hl=float("nan"), ll3_hh=False, ll4_hh=False,
+                           lh_breakout_level=float("nan"))
+
+    trapped = analysed(CLEAN)
+    assert swing_summary(trapped, traps=True)["before_entry_trap"] == TRAP_REASONS[4]
+    assert swing_summary(trapped)["before_entry_trap"] is None                      # the 2-hour list: no trap rules
+    two_ll = analysed([row for i, row in enumerate(CLEAN) if i != 2])               # 2 LLs: not a Zone Entry
+    assert swing_summary(two_ll, traps=True)["before_entry_trap"] is None
+    assert empty_swing_summary()["before_entry_trap"] is None
+    broken = trapped.drop(columns="swing_label")                                    # the trap rules cannot run
+    summary = swing_summary(broken, traps=True)
+    assert summary["before_entry_trap"] is None and summary["before_entry_pattern"] == "3LL-HH"
