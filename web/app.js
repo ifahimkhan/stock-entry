@@ -219,7 +219,7 @@ const LH_BREAKOUT_MAX_BARS = 3;    // LH breakout list: only fresh breakouts
 const ANG_LL_LL = { key: "ang_ll_ll", label: "LL→LL", type: "angle", title: "Angle of the latest LL low to the next LL low (% change vs bars)" };
 const ANG_LL_HL = { key: "ang_ll_hl", label: "LL→HL", type: "angle", title: "Angle of the latest LL low to the HL low, when an HH followed" };
 // The trap rules of stock_entry/zone_traps.py, in words.
-const TRAP_RULES = " Rules, on the swings since the previous HH: (1) 3 or more LHs, an LH breakout, then a close above the close of the 3rd LH back before the HH; (2) 3 or more of the LHs were HHs before the clean-up; (3) after the LH breakout a close above the previous HH's close; (4) two LLs more than 50 days apart; (5) after the HH an HL formed and a later close is below that HL's close.";
+const TRAP_RULES = " Rules, on the swings since the previous HH: (1) 3 or more LHs, an LH breakout, then a close above the High of the 3rd LH candle back, before the HH; (2) 3 or more of the LHs were HHs before the clean-up; (3) after the LH breakout and before the HH, a close above the High of the previous HH candle; (4) two LLs more than 50 days apart; (5) after the HH an HL formed and a later close is below that HL's close.";
 const TRAP_NOTE = ' Setups that break a trap rule are left out: see "Zone Entry traps".';
 const PATTERN_FILTERS = [
   { id: "all", label: "All" }, { id: "3LL-HH", label: "3LL-HH" },

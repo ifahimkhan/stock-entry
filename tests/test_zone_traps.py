@@ -9,11 +9,15 @@ from stock_entry.zone_traps import TRAP_REASONS, trap_text, zone_trap_rules
 pytestmark = pytest.mark.unit
 
 
+WICK = 2.0   # every candle's High is this far above its close
+
+
 def frame(rows: list[tuple], step_days: int = 5) -> pd.DataFrame:
     """rows: (close, clean label, raw label or None = same, breakout flag); one bar every `step_days` days."""
     dates = pd.date_range("2026-01-01", periods=len(rows), freq=f"{step_days}D")
     return pd.DataFrame({
-        "Date": dates, "Close": [float(r[0]) for r in rows], "swing_clean": [r[1] for r in rows],
+        "Date": dates, "Close": [float(r[0]) for r in rows], "High": [float(r[0]) + WICK for r in rows],
+        "swing_clean": [r[1] for r in rows],
         "swing_label": [r[1] if len(r) < 3 or r[2] is None else r[2] for r in rows],
         "lh_breakout": [len(r) > 3 and bool(r[3]) for r in rows]})
 
@@ -33,14 +37,15 @@ def test_clean_setup_is_not_a_trap() -> None:
     assert trap_text([]) is None
 
 
-def test_rule_1_close_above_the_third_lh_before_the_hh() -> None:
-    rows = changed(8, (111, ""))                      # after the breakout, above the first LH's close (110)
+def test_rule_1_close_above_the_high_of_the_third_lh_before_the_hh() -> None:
+    rows = changed(8, (113, ""))                      # after the breakout, above the first LH's High (110 + 2)
     assert zone_trap_rules(frame(rows), HH_POS) == [1]
-    assert zone_trap_rules(frame(changed(7, (111, "", None, True))), HH_POS) == []   # the breakout candle itself
+    assert zone_trap_rules(frame(changed(8, (112, ""))), HH_POS) == []   # above its close only: at the High, no trap
+    assert zone_trap_rules(frame(changed(7, (113, "", None, True))), HH_POS) == []   # the breakout candle itself
     no_breakout = [row[:2] for row in rows]
     assert zone_trap_rules(frame(no_breakout), HH_POS) == []
     two_lh = [(120, "HH"), (100, "LL"), (105, "LH"), (95, "LL"), (98, "LH"), (90, "LL"),
-              (99, "", None, True), (111, ""), (112, "HH")]
+              (99, "", None, True), (113, ""), (114, "HH")]
     assert zone_trap_rules(frame(two_lh), len(two_lh) - 1) == []
 
 
@@ -51,13 +56,15 @@ def test_rule_2_three_lhs_that_were_hhs_before_the_clean_up() -> None:
     assert zone_trap_rules(frame(only_two), HH_POS) == []
 
 
-def test_rule_3_close_above_the_previous_hh_close_after_the_breakout() -> None:
-    assert zone_trap_rules(frame(changed(1, (121, "LH"))), HH_POS) == []            # before the breakout
-    assert zone_trap_rules(frame([*CLEAN, (121, "")]), HH_POS) == [3]               # after the new HH
-    assert zone_trap_rules(frame(changed(8, (121, ""))), HH_POS) == [1, 3]          # between breakout and HH
-    assert zone_trap_rules(frame([row[:2] for row in [*CLEAN, (121, "")]]), HH_POS) == []   # no breakout
-    without_previous = [*CLEAN[1:], (500, "")]
-    assert zone_trap_rules(frame(without_previous), HH_POS - 1) == []
+def test_rule_3_close_above_the_high_of_the_previous_hh_before_the_hh() -> None:
+    assert zone_trap_rules(frame(changed(1, (123, "LH"))), HH_POS) == []            # before the breakout
+    assert zone_trap_rules(frame(changed(8, (123, ""))), HH_POS) == [1, 3]          # between breakout and HH
+    assert zone_trap_rules(frame(changed(8, (121, ""))), HH_POS) == [1]             # above its close (120), not its High (122)
+    assert zone_trap_rules(frame([*CLEAN, (123, "")]), HH_POS) == []                # after the new HH: too late to count
+    assert zone_trap_rules(frame(changed(9, (123, "HH"))), HH_POS) == []            # the HH candle itself
+    assert zone_trap_rules(frame([row[:2] for row in changed(8, (123, ""))]), HH_POS) == []   # no breakout
+    without_previous = changed(8, (500, ""))[1:]
+    assert zone_trap_rules(frame(without_previous), HH_POS - 1) == [1]
 
 
 def test_rule_4_two_lls_more_than_fifty_days_apart() -> None:
