@@ -73,7 +73,8 @@ def build_services(settings: Settings, fetch: Fetch | None = None,
             settings.history_period, settings.daily_keep_bars)
     fetch = fetch or daily_store
     load_universe = partial(read_universe, (settings.universe_path, settings.tickers_path),
-                            settings.default_suffix, settings.excluded_sectors, settings.exclude_banks)
+                            settings.default_suffix, settings.excluded_sectors, settings.exclude_banks,
+                            settings.exclude_financials)
     store = ScanStore(settings.scan_path)
     fundamentals = FundamentalsService(settings.fundamentals_path, fetch_fundamentals or fetch_from_yahoo,
                                        settings.fundamentals_max_age_days, settings.fundamentals_workers)

@@ -96,7 +96,7 @@ def run(settings: Settings, cfg: MlConfig, with_track: bool = True) -> int:
         return 1
     tickers = {ticker.symbol for ticker in load_universe(
         (settings.universe_path, settings.tickers_path), settings.default_suffix,
-        settings.excluded_sectors, settings.exclude_banks)}
+        settings.excluded_sectors, settings.exclude_banks, settings.exclude_financials)}
     saved = None
     if not with_track:
         try:

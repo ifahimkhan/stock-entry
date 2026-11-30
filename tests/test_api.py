@@ -129,7 +129,7 @@ def test_notebook_file_is_the_stock_list_when_present(client: FlaskClient, setti
     )
     listed = client.get("/api/tickers").get_json()["data"]
     assert listed[0] == {"ticker": "ENTRY.NS", "name": "Entry Co", "sector": "Technology"}  # name from tickers.csv
-    assert [item["ticker"] for item in listed] == ["ENTRY.NS", "NBFC.NS"]   # every sector is scanned; banks are left out
+    assert [item["ticker"] for item in listed] == ["ENTRY.NS"]   # banks and other financial companies are left out
     summary = client.get("/api/stocks/ENTRY").get_json()["data"]["summary"]
     assert (summary["market_cap_cr"], summary["debt_to_equity"], summary["cap_category"]) == (120_000, 0.05, "Large")
 

@@ -43,8 +43,9 @@ class Settings:
     batch_size: int = 40             # tickers per yfinance request
     max_failed_share: float = 0.25   # if more stocks than this return no data, keep the previous scan
     default_suffix: str = ".NS"      # appended to symbols typed without an exchange suffix
-    excluded_sectors: tuple[str, ...] = ()  # every stock in the list is scanned, Financial Services included
-    exclude_banks: bool = True              # ... except the banks (stock_entry.tickers.is_bank)
+    excluded_sectors: tuple[str, ...] = ()
+    exclude_banks: bool = True              # banks are left out (stock_entry.tickers.is_bank)
+    exclude_financials: bool = True         # ... and financial and insurance companies (tickers.is_financial)
     history_cache_seconds: int = 600
     detail_rows: int = 130           # bars returned for the single-stock view
     # Streamlit (public) only: how soon a visitor may start another scan. Prices are daily, so a

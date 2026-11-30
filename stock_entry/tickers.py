@@ -15,6 +15,12 @@ SECTOR_COLUMNS = ("sector", "industry")
 INDUSTRY_COLUMNS = ("industry",)
 BANK_INDUSTRY_PREFIX = "bank"                 # "Banks - Regional", "Banks - Diversified", ...
 BANK_NAME = re.compile(r"\bbank\b", re.IGNORECASE)   # for a row without an industry: "Dhanlaxmi Bank Limited"
+FINANCIAL_SECTOR = "financial services"       # Yahoo's sector of lenders, brokers, asset managers and insurers
+INSURANCE_INDUSTRY_PREFIX = "insurance"       # "Insurance - Life", "Insurance Brokers", ...
+# For a row without a sector: "ICICI Life Insurance Ltd", "Geojit Financial Services Ltd", "Prime Securities Limited"
+FINANCIAL_NAME = re.compile(
+    r"\b(insurance|finance|financial|finvest|securities|investments?|asset management|funds management"
+    r"|asset reconstruction)\b", re.IGNORECASE)
 MARKET_CAP_CRORE_COLUMNS = ("marketcap_cr", "market_cap_cr")
 MARKET_CAP_RUPEE_COLUMNS = ("market cap", "marketcap")  # raw rupees, as saved by the notebook from Yahoo
 RUPEES_PER_CRORE = 1e7
@@ -71,12 +77,22 @@ def is_bank(industry: str, name: str) -> bool:
     return industry.strip().lower().startswith(BANK_INDUSTRY_PREFIX) or bool(BANK_NAME.search(name))
 
 
+def is_financial(sector: str, industry: str, name: str) -> bool:
+    """A financial or insurance company: sector "Financial Services", an insurance industry, or, when the
+    row has no sector, a company name with a finance / insurance word (FINANCIAL_NAME)."""
+    if sector.strip():
+        return (sector.strip().lower() == FINANCIAL_SECTOR
+                or industry.strip().lower().startswith(INSURANCE_INDUSTRY_PREFIX))
+    return bool(FINANCIAL_NAME.search(name))
+
+
 def load_tickers(path: Path, default_suffix: str = ".NS", excluded_sectors: tuple[str, ...] = (),
-                 exclude_banks: bool = False) -> list[Ticker]:
+                 exclude_banks: bool = False, exclude_financials: bool = False) -> list[Ticker]:
     """Read the ticker list. Needs a Ticker/Symbol column.
 
     Optional columns: Name, Sector, MarketCap_Cr (crore) and Debt_to_Equity (ratio) for the screens.
     With `exclude_banks`, banks (see is_bank; needs an Industry or a Name column) are left out.
+    With `exclude_financials`, financial and insurance companies (see is_financial) are left out.
     """
     if not path.exists():
         raise FileNotFoundError(f"Ticker list not found: {path}. Create it with a 'Ticker' column.")
@@ -103,6 +119,8 @@ def load_tickers(path: Path, default_suffix: str = ".NS", excluded_sectors: tupl
             continue
         if exclude_banks and is_bank(_text(row, industry_column), _text(row, name_column)):
             continue
+        if exclude_financials and is_financial(sector, _text(row, industry_column), _text(row, name_column)):
+            continue
         rupee_cap = _positive_number(row, rupee_cap_column)
         market_cap_cr = _positive_number(row, cap_column) if cap_column else (
             None if rupee_cap is None else round(rupee_cap / RUPEES_PER_CRORE))
@@ -116,14 +134,15 @@ def load_tickers(path: Path, default_suffix: str = ".NS", excluded_sectors: tupl
 
 
 def load_universe(paths: tuple[Path, ...], default_suffix: str = ".NS",
-                  excluded_sectors: tuple[str, ...] = (), exclude_banks: bool = False) -> list[Ticker]:
+                  excluded_sectors: tuple[str, ...] = (), exclude_banks: bool = False,
+                  exclude_financials: bool = False) -> list[Ticker]:
     """Stock list from the first file that exists; later files only supply missing company names."""
     existing = [path for path in paths if path.exists()]
     if not existing:
         raise FileNotFoundError(
             f"No stock list found. Expected one of: {', '.join(path.name for path in paths)} (needs a 'Ticker' column)."
         )
-    primary = load_tickers(existing[0], default_suffix, excluded_sectors, exclude_banks)
+    primary = load_tickers(existing[0], default_suffix, excluded_sectors, exclude_banks, exclude_financials)
     names: dict[str, str] = {}
     for path in existing[1:]:
         try:

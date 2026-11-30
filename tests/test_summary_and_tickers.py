@@ -106,6 +106,27 @@ def test_load_tickers_errors(tmp_path: Path) -> None:
         load_tickers(empty)
 
 
+def test_financial_and_insurance_companies_are_left_out_when_asked(tmp_path: Path) -> None:
+    from stock_entry.tickers import is_financial, load_universe
+
+    path = tmp_path / "universe.csv"
+    path.write_text(
+        "Stock Name,Ticker,Industry,Sector\n"
+        "Bajaj Finance,BAJFINANCE,Credit Services,Financial Services\n"
+        "Hdfc Life,HDFCLIFE,Insurance - Life,Financial Services\n"
+        "Geojit Financial Services Ltd,GEOJITFSL,,\n"
+        "Niva Bupa Health Insurance Company Ltd,NIVABUPA,,\n"
+        "Finolex Cables,FINCABLES,Electrical Equipment,Industrials\n"
+        "Tata Investment Motors,TIMOTORS,Auto Manufacturers,Consumer Cyclical\n"
+        "Stel Holdings Limited,STEL,,\n", encoding="utf-8")
+    assert len(load_tickers(path)) == 7
+    kept = ["FINCABLES.NS", "TIMOTORS.NS", "STEL.NS"]   # a known sector wins over the name; "Holdings" alone is not enough
+    assert [t.symbol for t in load_tickers(path, exclude_financials=True)] == kept
+    assert [t.symbol for t in load_universe((path,), exclude_financials=True)] == kept
+    assert is_financial("Financial Services", "Asset Management", "") and is_financial("", "", "Prime Securities Limited")
+    assert not is_financial("Industrials", "", "Acme Finance Tools") and not is_financial("", "", "Finolex Cables")
+
+
 def test_banks_are_left_out_of_the_universe_when_asked(tmp_path: Path) -> None:
     from stock_entry.tickers import is_bank, load_universe
 
