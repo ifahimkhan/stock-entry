@@ -114,8 +114,26 @@ const WHERE_INFO = {
     WHERE_BREAKDOWN]),
 };
 const whereColumn = (kind) => ({ ...CHANNEL_COLUMNS[1], title: null, info: WHERE_INFO[kind] || WHERE_INFO.other });
+// P-Final of a daily channel (Descending, Horizontal): the rule of the rising 2-hour channel, on daily bars.
+const CHANNEL_P_FINAL_RULE = "P-Final: touches of the lower line are counted from the channel's first anchor to the first close outside the lines. "
+  + "A touch is a day whose Low is in the lowest quarter of the channel; between two touches a day's High must reach the middle line. "
+  + "Touch 2 = Entry 1, touch 3 = Entry 2.";
+const CHANNEL_P_FINAL_INFO = {
+  label: "What P-Final means", title: "P-Final: entries at the lower line of the channel",
+  lines: ["Touches of the lower line are counted from the channel's first anchor, up to the first close outside the lines.",
+    "A touch: a bar whose Low is in the lowest quarter of the channel (within 25% of its width of the lower line).",
+    "After a touch the price must cross the middle: a later bar's High at or above the middle line. Only then the next touch counts.",
+    "Descending and Horizontal channels use daily bars, Ascending ones 2-hour bars."],
+  columns: ["P-Final", "Meaning"],
+  rows: [["Entry 1", "Touch 2 of the lower line."], ["Entry 2", "Touch 3 of the lower line."],
+    ["\u2014", "No touch or only one so far."]],
+};
 const CHANNEL_COLUMNS = [TICKER,
   { key: "channel_zone", label: "Where", title: "Near lower line: position 25% or less. Near upper line: 75% or more. Above upper line: a falling channel closed over its upper line. Or the break of the channel" },
+  { key: "channel_final", label: "P-Final", type: "text", info: CHANNEL_P_FINAL_INFO },
+  { key: "channel_final_at", label: "Entry day", type: "date", title: "Day of the entry shown in P-Final" },
+  { key: "channel_final_days", label: "Days ago", type: "int", title: "Trading days since that entry (0 = the latest day)" },
+  { key: "channel_touches", label: "Touches", type: "int", title: "Touches of the lower line so far (a cross of the middle between two of them)" },
   { key: "channel_position_pct", label: "Position", type: "pctplain", title: "Latest close inside the channel: 0% = lower line, 100% = upper line" },
   PB,
   { key: "channel_lower", label: "Lower line", type: "price", title: "Value of the lower line on the latest day" },
@@ -140,6 +158,8 @@ const asTwoHourChannel = (row) => ({
   channel_lower: row.ch2_lower, channel_upper: row.ch2_upper, channel_width_pct: row.ch2_width_pct, channel_slope_pct: row.ch2_slope_pct,
   channel_since: row.ch2_since, channel_days: Math.ceil(row.ch2_bars / TWO_HOUR_BARS_PER_DAY), channel_break_date: row.ch2_break_at,
   channel_breakout_level: null, source_row: row,
+  channel_final: row.ch2_final, channel_final_at: row.ch2_final_at, channel_touches: row.ch2_touches,
+  channel_final_days: isNumber(row.ch2_final_bars) ? Math.floor(row.ch2_final_bars / TWO_HOUR_BARS_PER_DAY) : null,
 });
 /** Since / Break on of a list that holds 2-hour channels: a 2-hour bar or a day, whichever the value is. */
 const barTimes = (column) => (column.type === "date" && column.key.startsWith("channel_") ? { ...column, type: "swingtime" } : column);
@@ -200,12 +220,17 @@ const CHANNEL_ALL = {
   columns: [CHANNEL_COLUMNS[0], CHANNEL_TYPE, whereColumn("all"), ...CHANNEL_COLUMNS.slice(2).map(barTimes)],
   sort: { key: "channel_position_pct", dir: "asc" },
 };
+// Tabs of the stock page left out when it is opened from a list: each channel is drawn on one timeframe,
+// so the swings of the other one are hidden (Ascending: 2-hour bars; Descending and Horizontal: daily bars).
+const HIDDEN_DETAIL_TABS = {
+  [ASCENDING_VIEW_ID]: ["swings1d"], channeldescending: ["swings2h"], channelhorizontal: ["swings2h"],
+};
 const channelView = (kind) => ({
   id: `channel${kind.toLowerCase()}`, label: `Parallel Channel (1D): ${kind}`, mark: null, needsKey: "channel",
   chip: "Parallel Channel (1D)", tabGroup: "channel", tabLabel: kind, tabOf: CHANNEL_ALL.id,
   note: (row) => `${kind} channel since ${formatDate(row.channel_since)} · ${row.channel_zone} · ${formatPrice(row.channel_lower)} to ${formatPrice(row.channel_upper)}`,
   hint: `${CHANNEL_RULE} ${kind}: ${kind === "Horizontal" ? "the lines move less than 0.3% of the price per day" : `the lines ${kind === "Ascending" ? "rise" : "fall"} more than 0.3% of the price per day`}.`
-    + (kind === "Descending" ? ` ${DESCENDING_BREAKOUT}` : ""),
+    + (kind === "Descending" ? ` ${DESCENDING_BREAKOUT}` : "") + ` ${CHANNEL_P_FINAL_RULE}`,
   filter: (row) => row.channel === true && row.channel_type === kind,
   // Descending: the breakout level sits right after Where
   columns: [CHANNEL_COLUMNS[0], whereColumn(kind), ...(kind === "Descending" ? [CHANNEL_BREAKOUT_LEVEL] : []), ...CHANNEL_COLUMNS.slice(2)],
@@ -221,7 +246,7 @@ const entryColumns = (fall) => [TICKER,
   { key: "tight_entry_base_close", label: "Base close", type: "price" },
   CLOSE, { key: "tight_entry_now_pct", label: "From base", type: "pct", title: "Latest close against the base close" }, CAP];
 const BEFORE_ENTRY_MAX_BARS = 12;  // TBC Zone Entry (2h): only HHs at most this many 2-hour bars old
-const ENTRY_FIRED_MIN_LL = 4;           // Entry1 / Entry2 (1D): only stocks with more lower lows than this before the HH
+const ENTRY_FIRED_MIN_LL = 4;           // TBC Zone Entry 5+LL (1D): only stocks with more lower lows than this before the HH
 const BEFORE_ENTRY_MAX_SESSIONS = 15;   // TBC Zone Entry (1D): HHs at most this many daily bars (sessions) old
 const LL_HH_MAX_BARS = 12;         // 3 LL -> HH and 4 LL -> HH lists: same idea, a wider window
 const LH_BREAKOUT_MAX_BARS = 3;    // LH breakout list: only fresh breakouts
@@ -297,10 +322,10 @@ const beforeEntryView = (tf) => {
 
 const FINAL_ENTRIES = ["Entry1", "Entry2"];   // stock_entry/swings.py final_status
 const firedEntry = (final) => typeof final === "string" && FINAL_ENTRIES.some((name) => final.split(", ").includes(name));
-/** Entry1 / Entry2: stocks whose latest Final (the Final column of the Swings 1D table) is an entry, any LL count. */
+/** TBC Zone Entry 5+LL: the Zone Entry conditions with more than 4 LLs, and an Entry1 / Entry2 fired after the HH. */
 const ENTRY_FIRED_VIEW = {
-  id: "fired", label: "Entry1 / Entry2 (1D)", mark: null, needsKey: `${DAILY}swing_bars`, prefix: DAILY,
-  chip: "Entry1 / Entry2 (1D)",
+  id: "fired", label: "TBC Zone Entry 5+LL (1D)", mark: null, needsKey: `${DAILY}swing_bars`, prefix: DAILY,
+  chip: "TBC Zone Entry 5+LL (1D)",
   note: (row) => `${row[`${DAILY}final`]} on ${formatDate(row[`${DAILY}final_at`])}`,
   hint: `Stocks whose latest Final status on daily bars is Entry1 or Entry2 (the chip at the top of a stock's page), under the conditions of TBC Zone Entry (1D) but with more lower lows. `
     + "Entry1 = first 3-rule candle (higher high, higher low, close above the previous high) once the HH that followed an LH breakout is confirmed. "
@@ -1110,7 +1135,7 @@ async function openStock(symbol) {
     const detail = await getStock(symbol);
     if (request !== detailRequest) return;  // a newer click won
     // opened from the 2-hour Ascending list: the daily swings are left out
-    detailCleanup = renderDetail(dom.detail, detail, { hiddenTabs: state.viewId === ASCENDING_VIEW_ID ? ["swings1d"] : [], twoHourChannel: state.viewId === ASCENDING_VIEW_ID });
+    detailCleanup = renderDetail(dom.detail, detail, { hiddenTabs: HIDDEN_DETAIL_TABS[state.viewId] || [], twoHourChannel: state.viewId === ASCENDING_VIEW_ID });
     setState({ selected: detail.summary.ticker });
     history.replaceState(null, "", `#${encodeURIComponent(detail.summary.ticker)}`);  // bookmarkable
   } catch (error) {

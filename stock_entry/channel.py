@@ -23,6 +23,13 @@ It shows for as long as the close stays above that level; its date is the first 
 A close above the upper line of a falling channel is no breakout any more ("Above upper line"), though it
 still ends the channel after BREAK_MAX_AGE trading days.
 
+Touches of the lower line (the P-Final column), counted from the first anchor to the first close outside
+the lines (or the latest day):
+  * a bar touches when its Low is within TOUCH_SHARE of the channel width of the lower line;
+  * after a touch the price must cross the middle (a later bar's High at or above the middle line) before
+    the next touch counts;
+  * touch 2 is "Entry 1", touch 3 is "Entry 2". The rising 2-hour channel uses the same rule (channel_2h.py).
+
     python -m stock_entry.channel
 
 recomputes these fields of the saved scan from data/daily_bars.csv, in seconds and without downloads.
@@ -49,6 +56,9 @@ MIN_DAYS = 30             # shortest channel: trading days from the first anchor
 MIN_WIDTH_PCT = 3.0       # narrowest channel, in percent of its middle line
 MAX_WIDTH_PCT = 20.0      # widest channel: beyond this the lines say little
 TOUCH_SHARE = 0.25        # a second swing point within this share of the width of the parallel line: a touch
+MIDDLE_SHARE = 0.5        # High at or above this share of the width: the middle is crossed (between two touches)
+ENTRY_1, ENTRY_2 = "Entry 1", "Entry 2"
+ENTRY_OF_TOUCH = {2: ENTRY_1, 3: ENTRY_2}   # P-Final: the touch of the lower line that is an entry
 TOLERANCE = 0.10          # a bar may reach outside the lines by this share of the channel width
 FLAT_SLOPE_PCT = 0.30     # slope within +/- this percent of the price per day: horizontal
 BREAK_MAX_AGE = 5         # a break is listed while it is fewer than this many trading days old
@@ -68,7 +78,9 @@ def empty_channel() -> dict[str, Any]:
             "channel_since": None, "channel_days": None, "channel_slope_pct": None, "channel_width_pct": None,
             "channel_lower": None, "channel_upper": None, "channel_position_pct": None,
             "channel_break_date": None, "channel_start_lower": None, "channel_start_upper": None,
-            "channel_breakout_level": None}
+            "channel_breakout_level": None,
+            "channel_touches": None, "channel_final": None, "channel_final_at": None, "channel_final_days": None,
+            "channel_entry1_at": None, "channel_entry2_at": None}
 
 
 def pivots(values: np.ndarray, bars: int = PIVOT_BARS, high: bool = True) -> np.ndarray:
@@ -115,6 +127,22 @@ def _holds(found: dict[str, Any], high: np.ndarray, low: np.ndarray) -> bool:
     return bool(np.all(low[index] >= lower - slack) and np.all(high[index] <= lower + found["width"] + slack))
 
 
+def lower_touches(slope: float, lower: float, width: float, first: int, stop: int,
+                  high: np.ndarray, low: np.ndarray) -> list[int]:
+    """Bars first .. stop - 1 that touch the lower line (`lower` = its value at bar 0), in order: touch 1,
+    touch 2, ... Between two touches a bar's High must reach the middle line."""
+    found: list[int] = []
+    armed = True
+    for bar in range(first, stop):
+        line = slope * bar + lower
+        if armed and low[bar] <= line + TOUCH_SHARE * width:
+            found.append(bar)
+            armed = False
+        elif not armed and high[bar] >= line + MIDDLE_SHARE * width:
+            armed = True
+    return found
+
+
 def _kind(slope_pct: float) -> str:
     if slope_pct > FLAT_SLOPE_PCT:
         return ASCENDING
@@ -139,9 +167,11 @@ def ll_breakout(high: np.ndarray, close: np.ndarray, labels: np.ndarray) -> tupl
 
 
 def _describe(found: dict[str, Any], dates: pd.Series, close: np.ndarray,
-              ll_level: float | None = None, ll_bar: int | None = None) -> dict[str, Any] | None:
+              ll_level: float | None = None, ll_bar: int | None = None,
+              high: np.ndarray | None = None, low: np.ndarray | None = None) -> dict[str, Any] | None:
     """Scan fields of one candidate, or None when it is too short, too narrow / wide or long broken.
-    `ll_level` / `ll_bar` are the Descending breakout (see ll_breakout); other channels ignore them."""
+    `ll_level` / `ll_bar` are the Descending breakout (see ll_breakout); other channels ignore them.
+    `high` / `low`: the bars' prices, for the touches of the lower line (P-Final); without them none is counted."""
     last = len(close) - 1
     line = lambda bar: found["slope"] * bar + found["lower"]   # noqa: E731  the lower line
     lower, width = line(last), found["width"]
@@ -173,6 +203,11 @@ def _describe(found: dict[str, Any], dates: pd.Series, close: np.ndarray,
             else "Near upper line" if position >= 100 - NEAR_LINE_PCT else "Middle")
     day = lambda bar: pd.Timestamp(dates.iloc[bar]).strftime("%Y-%m-%d")   # noqa: E731
     price = lambda value: round(float(value), PRICE_DECIMALS)             # noqa: E731
+    stop = last + 1 if left_bar is None else left_bar   # touches end at the first close outside the lines
+    touched = [] if high is None or low is None else lower_touches(
+        found["slope"], found["lower"], width, found["first"], stop, high, low)
+    entry_bar = {name: touched[number - 1] for number, name in ENTRY_OF_TOUCH.items() if len(touched) >= number}
+    final = ENTRY_2 if ENTRY_2 in entry_bar else ENTRY_1 if ENTRY_1 in entry_bar else None
     return {
         "channel": True, "channel_type": kind, "channel_status": status,
         "channel_zone": zone if status == INSIDE else status,
@@ -184,6 +219,11 @@ def _describe(found: dict[str, Any], dates: pd.Series, close: np.ndarray,
         "channel_break_date": None if break_bar is None else day(break_bar),
         "channel_start_lower": price(line(found["first"])), "channel_start_upper": price(line(found["first"]) + width),
         "channel_breakout_level": None if ll_level is None else price(ll_level),
+        "channel_touches": len(touched), "channel_final": final,
+        "channel_final_at": None if final is None else day(entry_bar[final]),
+        "channel_final_days": None if final is None else last - entry_bar[final],
+        "channel_entry1_at": day(entry_bar[ENTRY_1]) if ENTRY_1 in entry_bar else None,
+        "channel_entry2_at": day(entry_bar[ENTRY_2]) if ENTRY_2 in entry_bar else None,
     }
 
 
@@ -217,7 +257,7 @@ def parallel_channel(bars: pd.DataFrame, labels: np.ndarray | None = None) -> di
                           (_candidate(highs, lows, high, low, False), (DESCENDING, HORIZONTAL))):
         if found is None or not _holds(found, high, low):
             continue
-        fields = _describe(found, clean["Date"], close, ll_level, ll_bar)
+        fields = _describe(found, clean["Date"], close, ll_level, ll_bar, high, low)
         if fields is not None and fields["channel_type"] in wanted:   # rising: from lows; falling: from highs
             options.append(fields)
     if not options:

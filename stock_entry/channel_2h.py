@@ -33,10 +33,8 @@ LOOKBACK = 250                                     # the channel is looked for i
 MIN_BARS = 40                                      # shortest channel: bars from the first anchor to the latest bar
 FLAT_SLOPE_PCT = daily.FLAT_SLOPE_PCT / BARS_PER_DAY   # per bar: the daily 0.30% a day
 BREAK_MAX_AGE = daily.BREAK_MAX_AGE * BARS_PER_DAY     # a break is listed while it is fewer than this many bars old
-TOUCH_SHARE = 0.25                                 # Low within this share of the width of the lower line: a touch
-MIDDLE_SHARE = 0.5                                 # High at or above this share of the width: the middle is crossed
-ENTRY_1, ENTRY_2 = "Entry 1", "Entry 2"
-ENTRY_OF_TOUCH = {2: ENTRY_1, 3: ENTRY_2}
+TOUCH_SHARE, MIDDLE_SHARE = daily.TOUCH_SHARE, daily.MIDDLE_SHARE   # the touch rule is the daily channel's
+ENTRY_1, ENTRY_2, ENTRY_OF_TOUCH = daily.ENTRY_1, daily.ENTRY_2, daily.ENTRY_OF_TOUCH
 REQUIRED = ("Date", "High", "Low", "Close")
 TIME_FORMAT = "%Y-%m-%d %H:%M"
 EMPTY: dict[str, Any] = {
@@ -76,16 +74,8 @@ def touches(slope: float, lower: float, width: float, first: int, stop: int,
             high: np.ndarray, low: np.ndarray) -> tuple[Touch, ...]:
     """Touches of the lower line by the bars first .. stop - 1; between two touches a bar's High must
     reach the middle line."""
-    found: list[Touch] = []
-    armed = True
-    for bar in range(first, stop):
-        line = slope * bar + lower
-        if armed and low[bar] <= line + TOUCH_SHARE * width:
-            found.append(Touch(bar, len(found) + 1))
-            armed = False
-        elif not armed and high[bar] >= line + MIDDLE_SHARE * width:
-            armed = True
-    return tuple(found)
+    bars = daily.lower_touches(slope, lower, width, first, stop, high, low)
+    return tuple(Touch(bar, number + 1) for number, bar in enumerate(bars))
 
 
 def find(bars: pd.DataFrame) -> Fit | None:

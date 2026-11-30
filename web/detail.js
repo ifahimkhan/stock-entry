@@ -80,6 +80,22 @@ function twoHourHistory(bars, summary) {
 }
 
 const hasDailyChannel = (summary) => summary.channel === true && isNumber(summary.channel_start_lower);
+const ASCENDING_TYPE = "Ascending";   // a daily Ascending channel is replaced by the 2-hour one: no daily P-Final
+/** {day: "Entry 1" / "Entry 2"} of the stock's daily Descending / Horizontal channel (stock_entry/channel.py). */
+function dailyEntries(summary) {
+  if (!hasDailyChannel(summary) || summary.channel_type === ASCENDING_TYPE) return new Map();
+  return new Map([[summary.channel_entry1_at, "Entry 1"], [summary.channel_entry2_at, "Entry 2"]]
+    .filter(([day]) => typeof day === "string").map(([day, text]) => [day.slice(0, 10), text]));
+}
+/** Daily history whose entry days carry the E1 / E2 mark of the chart. */
+function withDailyEntries(history, summary) {
+  const entries = dailyEntries(summary);
+  if (!entries.size) return history;
+  return history.map((bar) => {
+    const text = entries.get(String(bar.Date).slice(0, 10));
+    return text ? { ...bar, entry_mark: ENTRY_SHORT[text], entry_text: text } : bar;
+  });
+}
 const hasTwoHourChannel = (summary) => summary.ch2_channel === true && isNumber(summary.ch2_start_lower);
 /** The channel the chart draws, as the fields of a daily channel plus its legend text, or null.
  *  `preferTwoHour` (the stock was opened from the Ascending list): the rising 2-hour channel comes first;
@@ -94,7 +110,7 @@ function chartChannel(summary, preferTwoHour) {
   return hasDailyChannel(summary) ? { ...summary, legend: `${summary.channel_type} channel: lower, middle, upper line` } : null;
 }
 
-function legendItems(drawn, channel, swings, twoHour = false) {
+function legendItems(drawn, channel, swings, twoHour = false, entries = twoHour) {
   const item = (mark, text) => el("span", { class: "badge" }, [mark, el("span", { text })]);
   const unit = twoHour ? "2h bar" : "day";
   const price = drawn === "candles"
@@ -106,7 +122,7 @@ function legendItems(drawn, channel, swings, twoHour = false) {
       item(el("span", { class: "mark wait" }), "Wait"), item(el("span", { class: "mark entry" }), "Entry")] : []),
     ...(drawn === "candles" && !twoHour ? [item(el("span", { class: "tag", text: "SPV" }), "MRI SPV / PV candle")] : []),
     ...(swings ? [item(el("span", { class: "tag", text: "HH" }), `HH / HL / LH / LL swing label (${twoHour ? "2h" : "1D"}, Clean)`)] : []),
-    ...(twoHour ? [item(el("span", { class: "tag", text: "E1" }), "E1 / E2: Entry 1 / Entry 2 at the lower line (P-Final)")] : []),
+    ...(entries ? [item(el("span", { class: "tag", text: "E1" }), "E1 / E2: Entry 1 / Entry 2 at the lower line (P-Final)")] : []),
     ...(channel ? [item(el("span", { class: "line channel" }), channel)] : []),
   ];
 }
@@ -225,6 +241,8 @@ const FINAL_TITLE = "Final: Before Entry on an HH that comes right after an LH b
   + "LH breakout > level when the close breaks the last LH (comma separated when a bar has more than one)";
 const P_FINAL_COLUMN = { key: "p_final", label: "P-Final", type: "text",
   title: "Rising 2-hour parallel channel: Entry 1 = touch 2 of its lower line, Entry 2 = touch 3 (a bar's High must reach the middle line between two touches)" };
+const DAILY_P_FINAL_COLUMN = { ...P_FINAL_COLUMN,
+  title: "Daily parallel channel (Descending / Horizontal): Entry 1 = touch 2 of its lower line, Entry 2 = touch 3 (a day's High must reach the middle line between two touches)" };
 const barColumns = (frame, pFinal = false) => [
   { key: "time", label: frame.prefix ? "Day" : "2h bar", type: frame.timeType },
   { key: "open", label: "Open", type: "price" },
@@ -236,7 +254,7 @@ const barColumns = (frame, pFinal = false) => [
   { key: "raw_label", label: "Status", type: "text", title: "status: the raw HH / HL / LH / LL label" },
   { key: "label", label: "Clean", type: "text", title: "status_clean: the label after the clean-up" },
   { key: "final", label: "Final", type: "text", title: FINAL_TITLE },
-  ...(pFinal ? [P_FINAL_COLUMN] : []),
+  ...(pFinal ? [frame.prefix ? DAILY_P_FINAL_COLUMN : P_FINAL_COLUMN] : []),
   { key: "ang_ll_ll", label: "LL→LL", type: "angle", title: "ang_LL_LL" },
   { key: "ang_ll_hl", label: "LL→HL", type: "angle", title: "ang_LL_HL" },
   { key: "ll3_hh", label: "3LL_HH", type: "flag" },
@@ -347,6 +365,15 @@ function channelFact(summary) {
     + `${entries.length ? entries.join(", ") : "one touch of the lower line so far, no entry yet"}. See the P-Final column.`;
 }
 
+/** The daily Descending / Horizontal channel and its entries in a sentence (above the Swings 1D table). */
+function dailyChannelFact(summary) {
+  const entries = [summary.channel_entry1_at && `Entry 1 on ${formatDate(summary.channel_entry1_at, true)}`,
+    summary.channel_entry2_at && `Entry 2 on ${formatDate(summary.channel_entry2_at, true)}`].filter(Boolean);
+  const none = summary.channel_touches ? "one touch of the lower line so far, no entry yet" : "no touch of the lower line yet";
+  return `${summary.channel_type} daily channel since ${formatDate(summary.channel_since, true)} (${plural(summary.channel_days, "day")}, ${formatPrice(summary.channel_lower)} to ${formatPrice(summary.channel_upper)}, ${summary.channel_zone}): `
+    + `${entries.length ? entries.join(", ") : none}. See the P-Final column.`;
+}
+
 function swingSection(summary, swings, frame, everyBar = null) {
   const bars = summary[`${frame.prefix}swing_bars`];
   if (bars === undefined) return null;
@@ -359,17 +386,21 @@ function swingSection(summary, swings, frame, everyBar = null) {
     return el("div", {}, [title, el("p", { class: "dim", text: `No ${frame.short} swing data for this stock (${why}).` })]);
   }
   const table = el("table", { class: "compact" }, [el("thead"), el("tbody")]);
+  // P-Final: the 2-hour table of a stock in a rising 2-hour channel; the daily table of one in a daily
+  // Descending / Horizontal channel (its entry days come with the scan fields, not with the bars)
+  const dailyChannel = Boolean(frame.prefix) && hasDailyChannel(summary) && summary.channel_type !== ASCENDING_TYPE;
+  const entries = dailyChannel ? dailyEntries(summary) : new Map();
   const rows = allBars
     ? [...everyBar].reverse().map(barRow)   // newest first, every bar as in the CSV
+      .map((bar) => (dailyChannel ? { ...bar, p_final: entries.get(String(bar.time).slice(0, 10)) || null } : bar))
     : [...(swings || [])].reverse().map((point) => ({ ...point, signal: swingSignal(point) }));
-  // P-Final: 2-hour table only, for a stock in a rising 2-hour channel
-  const pFinal = !frame.prefix && allBars && (summary.ch2_channel === true || everyBar.some((bar) => bar.p_final));
+  const pFinal = allBars && (dailyChannel || (!frame.prefix && (summary.ch2_channel === true || everyBar.some((bar) => bar.p_final))));
   renderTable(table, { rows, columns: shownColumns(allBars ? barColumns(frame, pFinal) : swingColumns(frame)) });
   return el("div", {}, [
     title,
     el("div", { class: "facts facts-none" },
       [...(bars ? swingFacts(summary, frame) : [`No swing summary for this stock today (${skipped ? CLOSING_HIGH_NOTE : "it was not part of the last scan"}). The bars and their labels are shown below.`]),
-        changeFact(frame, everyBar), pFinal ? channelFact(summary) : null].filter(Boolean).map((text) => el("p", { text }))),
+        changeFact(frame, everyBar), pFinal ? (dailyChannel ? dailyChannelFact(summary) : channelFact(summary)) : null].filter(Boolean).map((text) => el("p", { text }))),
     rows.length ? el("div", { class: "table-wrap" }, [table]) : null,
   ]);
 }
@@ -460,7 +491,7 @@ export function renderDetail(panel, detail, { hiddenTabs = [], twoHourChannel = 
   const twoHourChart = twoHourChannel && hasTwoHourChannel(summary) && twoHourBars.length > 1;
   const drawnChannel = chartChannel(summary, twoHourChannel);
   const dailyHistory = twoHourChart ? detail.history
-    : withSwingLabels(drawnChannel ? withChannel(detail.history, drawnChannel) : detail.history, detail[SWING_FRAMES.daily.barsKey]);
+    : withDailyEntries(withSwingLabels(drawnChannel ? withChannel(detail.history, drawnChannel) : detail.history, detail[SWING_FRAMES.daily.barsKey]), summary);
   const history = twoHourChart ? twoHourHistory(twoHourBars, summary) : dailyHistory;
   const ranges = twoHourChart ? TWO_HOUR_RANGES : RANGES;
   const defaultRange = twoHourChart ? TWO_HOUR_DEFAULT_RANGE : DEFAULT_RANGE;
@@ -486,7 +517,7 @@ export function renderDetail(panel, detail, { hiddenTabs = [], twoHourChannel = 
     const period = periodBars();
     const shown = sliceWindow(period, zoom);
     const drawn = renderChart(chart, shown, chartMode, fullView ? fullHeight() : undefined);
-    legend.replaceChildren(...legendItems(drawn, drawnChannel ? drawnChannel.legend : null, hasSwingLabels, twoHourChart));  // matches what was drawn, e.g. line when OHLC is missing
+    legend.replaceChildren(...legendItems(drawn, drawnChannel ? drawnChannel.legend : null, hasSwingLabels, twoHourChart, twoHourChart || dailyEntries(summary).size > 0));  // matches what was drawn, e.g. line when OHLC is missing
     const zoomed = fitWindow(zoom, period.length).count < period.length;
     zoomInfo.textContent = zoomed
       ? `${shown.length} of ${period.length} ${twoHourChart ? "2-hour bars" : "days"} · drag to move, wheel to zoom`

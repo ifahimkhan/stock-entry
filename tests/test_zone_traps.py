@@ -107,7 +107,7 @@ def test_summary_carries_the_trap_only_when_asked_and_only_from_3_lls_on() -> No
     assert swing_summary(trapped)["before_entry_trap"] is None                      # the 2-hour list: no trap rules
     two_ll = analysed([row for i, row in enumerate(CLEAN) if i != 2])               # 2 LLs: not a Zone Entry
     assert swing_summary(two_ll, traps=True)["before_entry_trap"] is None
-    five_ll = analysed([*CLEAN[:7], (96, "LH"), (88, "LL"), (95, "LH"), (86, "LL"), *CLEAN[7:]])   # 5 LLs: Entry1 / Entry2 list
+    five_ll = analysed([*CLEAN[:7], (96, "LH"), (88, "LL"), (95, "LH"), (86, "LL"), *CLEAN[7:]])   # 5 LLs: TBC Zone Entry 5+LL list
     summary = swing_summary(five_ll, traps=True)
     assert (summary["before_entry_ll"], summary["before_entry_pattern"]) == (5, None)
     assert summary["before_entry_trap"] == f"{TRAP_REASONS[1]}; {TRAP_REASONS[4]}"   # 101 closed above the 3rd LH back (98)
