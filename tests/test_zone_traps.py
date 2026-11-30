@@ -92,7 +92,7 @@ def test_text_names_every_rule() -> None:
     assert trap_text([1, 5]) == f"{TRAP_REASONS[1]}; {TRAP_REASONS[5]}"
 
 
-def test_summary_carries_the_trap_only_when_asked_and_only_for_a_3ll_or_4ll_pattern() -> None:
+def test_summary_carries_the_trap_only_when_asked_and_only_from_3_lls_on() -> None:
     from stock_entry.swings import empty_swing_summary, ll_count_at_hh, swing_summary
 
     def analysed(rows: list[tuple]) -> pd.DataFrame:
@@ -107,6 +107,10 @@ def test_summary_carries_the_trap_only_when_asked_and_only_for_a_3ll_or_4ll_patt
     assert swing_summary(trapped)["before_entry_trap"] is None                      # the 2-hour list: no trap rules
     two_ll = analysed([row for i, row in enumerate(CLEAN) if i != 2])               # 2 LLs: not a Zone Entry
     assert swing_summary(two_ll, traps=True)["before_entry_trap"] is None
+    five_ll = analysed([*CLEAN[:7], (96, "LH"), (88, "LL"), (95, "LH"), (86, "LL"), *CLEAN[7:]])   # 5 LLs: Entry1 / Entry2 list
+    summary = swing_summary(five_ll, traps=True)
+    assert (summary["before_entry_ll"], summary["before_entry_pattern"]) == (5, None)
+    assert summary["before_entry_trap"] == f"{TRAP_REASONS[1]}; {TRAP_REASONS[4]}"   # 101 closed above the 3rd LH back (98)
     assert empty_swing_summary()["before_entry_trap"] is None
     broken = trapped.drop(columns="swing_label")                                    # the trap rules cannot run
     summary = swing_summary(broken, traps=True)

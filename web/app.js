@@ -221,7 +221,7 @@ const entryColumns = (fall) => [TICKER,
   { key: "tight_entry_base_close", label: "Base close", type: "price" },
   CLOSE, { key: "tight_entry_now_pct", label: "From base", type: "pct", title: "Latest close against the base close" }, CAP];
 const BEFORE_ENTRY_MAX_BARS = 12;  // TBC Zone Entry (2h): only HHs at most this many 2-hour bars old
-const ENTRY_FIRED_MAX_SESSIONS = 15;    // Entry1 / Entry2 (1D): entries at most this many daily bars (sessions) old
+const ENTRY_FIRED_MIN_LL = 4;           // Entry1 / Entry2 (1D): only stocks with more lower lows than this before the HH
 const BEFORE_ENTRY_MAX_SESSIONS = 15;   // TBC Zone Entry (1D): HHs at most this many daily bars (sessions) old
 const LL_HH_MAX_BARS = 12;         // 3 LL -> HH and 4 LL -> HH lists: same idea, a wider window
 const LH_BREAKOUT_MAX_BARS = 3;    // LH breakout list: only fresh breakouts
@@ -302,20 +302,27 @@ const ENTRY_FIRED_VIEW = {
   id: "fired", label: "Entry1 / Entry2 (1D)", mark: null, needsKey: `${DAILY}swing_bars`, prefix: DAILY,
   chip: "Entry1 / Entry2 (1D)",
   note: (row) => `${row[`${DAILY}final`]} on ${formatDate(row[`${DAILY}final_at`])}`,
-  hint: `Stocks whose latest Final status on daily bars is Entry1 or Entry2, from the last ${ENTRY_FIRED_MAX_SESSIONS} sessions: the chip at the top of a stock's page. `
+  hint: `Stocks whose latest Final status on daily bars is Entry1 or Entry2 (the chip at the top of a stock's page), under the conditions of TBC Zone Entry (1D) but with more lower lows. `
     + "Entry1 = first 3-rule candle (higher high, higher low, close above the previous high) once the HH that followed an LH breakout is confirmed. "
     + "Entry2 = first 3-rule candle after LH, HH, HL, HH that closes below that last HH's close. "
-    + "No lower-low count is asked, so setups outside 3LL-HH / 4LL-HH are listed too, and the trap rules are not applied. "
+    + `Conditions: more than ${ENTRY_FIRED_MIN_LL} lower lows before the latest daily HH (5 LL or more; the 3LL-HH / 4LL-HH setups are in TBC Zone Entry), that HH from the last ${BEFORE_ENTRY_MAX_SESSIONS} sessions, the entry on or after it, and no trap rule broken.${TRAP_RULES} `
     + "A later HH after a breakout or a new LH breakout replaces the status, and the stock leaves the list.",
-  filter: (row) => firedEntry(row[`${DAILY}final`]) && withinBars(row[`${DAILY}final_bars`], ENTRY_FIRED_MAX_SESSIONS),
+  // The conditions of TBC Zone Entry (1D) with more LLs: an HH from the last sessions, no trap rule broken;
+  // plus an entry fired on or after that HH.
+  filter: (row) => firedEntry(row[`${DAILY}final`])
+    && isNumber(row[`${DAILY}before_entry_ll`]) && row[`${DAILY}before_entry_ll`] > ENTRY_FIRED_MIN_LL
+    && withinBars(row[`${DAILY}before_entry_bars`], BEFORE_ENTRY_MAX_SESSIONS)
+    && withinBars(row[`${DAILY}final_bars`], row[`${DAILY}before_entry_bars`])
+    && !row[`${DAILY}before_entry_trap`],
   columns: [TICKER,
     { key: `${DAILY}final`, label: "Final", type: "text", title: "Final status of the daily bars: Entry1, Entry2 or both on the same day" },
     { key: `${DAILY}final_at`, label: "Entry day", type: "date" },
     { key: `${DAILY}final_bars`, label: "Sessions ago", type: "int", title: "Daily bars since the entry candle (0 = the latest day)" },
     { key: `${DAILY}final_close`, label: "Entry close", type: "price", title: "Close of the entry candle" },
+    { key: `${DAILY}before_entry_at`, label: "HH day", type: "date", title: "The latest daily HH (the Zone Entry HH the entry followed)" },
     CLOSE, CHANGE,
     { key: `${DAILY}before_entry_pattern`, label: "Pattern", type: "pattern", llKey: `${DAILY}before_entry_ll`,
-      title: "Lower lows before the latest daily HH: 3LL-HH, 4LL-HH or other" },
+      title: "Lower lows between the previous HH and the latest daily HH" },
     CAP, RSI],
   sort: { key: `${DAILY}final_bars`, dir: "asc" },
 };

@@ -291,9 +291,13 @@ def _last_value(frame: pd.DataFrame, column: str) -> tuple[float | None, str | N
     return _number(values.iloc[-1]), bar_time(frame["Date"].loc[values.index[-1]])
 
 
+TRAP_MIN_LL = 3   # the trap rules are checked on an HH that came after at least this many LLs
+
+
 def _before_entry(frame: pd.DataFrame, traps: bool = False) -> dict[str, Any]:
     """Latest "Before Entry" (clean HH): when, how long ago, LLs before it and the 3LL / 4LL pattern.
-    With `traps`, a 3LL-HH / 4LL-HH also gets before_entry_trap: the trap rules it breaks (zone_traps.py)."""
+    With `traps`, an HH after TRAP_MIN_LL or more LLs also gets before_entry_trap: the trap rules it breaks
+    (zone_traps.py). That covers 3LL-HH / 4LL-HH (TBC Zone Entry) and the longer falls (Entry1 / Entry2 list)."""
     found = _last_flag(frame, "before_entry")
     if found["before_entry_at"] is None:
         return {**found, "before_entry_ll": None, "before_entry_pattern": None, "before_entry_close": None,
@@ -302,7 +306,7 @@ def _before_entry(frame: pd.DataFrame, traps: bool = False) -> dict[str, Any]:
     row = frame.iloc[pos]
     count = int(row["hh_ll_count"])
     trap = None
-    if traps and hh_pattern(count):
+    if traps and count >= TRAP_MIN_LL:
         from stock_entry.zone_traps import trap_text, zone_trap_rules   # imported here: zone_traps imports this module
         try:
             trap = trap_text(zone_trap_rules(frame, pos))
