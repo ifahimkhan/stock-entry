@@ -30,7 +30,7 @@ const CAP = { key: "cap_category", label: "Cap", type: "text" };
 // Low price-to-book stocks of these market-cap groups are left out of every list (Large caps are not filtered).
 // A stock without a P/B stays; search still opens a hidden stock. Empty the set to list them all again.
 const ML_TOP = 30;            // ML Prediction: this many best-scored stocks are listed
-const ML_MIN_RSI = 40;        // ML Prediction: only stocks with a daily RSI above this are listed
+const ML_MIN_RSI = 45;        // ML Prediction: only stocks with a daily RSI above this are listed
 const ML_T_RELIABLE = 2;      // |t| of the rank correlation below this: no better than chance
 const MIN_PB = 2;
 const MIN_PB_CAPS = new Set(["Small", "Mid"]);
