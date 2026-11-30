@@ -30,6 +30,7 @@ const CAP = { key: "cap_category", label: "Cap", type: "text" };
 // Low price-to-book stocks of these market-cap groups are left out of every list (Large caps are not filtered).
 // A stock without a P/B stays; search still opens a hidden stock. Empty the set to list them all again.
 const ML_TOP = 30;            // ML Prediction: this many best-scored stocks are listed
+const ML_MIN_RSI = 40;        // ML Prediction: only stocks with a daily RSI above this are listed
 const ML_T_RELIABLE = 2;      // |t| of the rank correlation below this: no better than chance
 const MIN_PB = 2;
 const MIN_PB_CAPS = new Set(["Small", "Mid"]);
@@ -584,11 +585,11 @@ const ALL_VIEWS = [
     note: (row) => `Up probability ${isNumber(row.ml_score) ? `${row.ml_score.toFixed(1)}%` : DASH} · rank ${row.ml_rank ?? DASH}`,
     hint: "The stocks a random forest scores highest for closing higher 5 sessions from now.",
     hintOf: () => mlHint(),
-    // The best ML_TOP of the stocks the page shows (the P/B filter runs first, so the list is always full).
-    rowsOf: (all) => all.filter((row) => isNumber(row.ml_rank) && pbShown(row))
+    // The best ML_TOP of the stocks the page shows with RSI above ML_MIN_RSI (both filters run first, so the list is full).
+    rowsOf: (all) => all.filter((row) => isNumber(row.ml_rank) && pbShown(row) && isNumber(row.rsi) && row.rsi > ML_MIN_RSI)
       .sort((a, b) => a.ml_rank - b.ml_rank).slice(0, ML_TOP),
     columns: [TICKER,
-      { key: "ml_rank", label: "Rank", type: "int", title: "Place among all scored stocks (1 = highest score). Numbers are skipped where a stock is hidden by the P/B filter." },
+      { key: "ml_rank", label: "Rank", type: "int", title: "Place among all scored stocks (1 = highest score). Numbers are skipped where a stock is hidden by the RSI or P/B filter." },
       { key: "ml_score", label: "Up probability", type: "pctplain",
         title: "The model's probability that the close 5 sessions from now is above the latest close. Not a price target." },
       CAP, CLOSE, CHANGE, RSI],
@@ -701,7 +702,7 @@ function mlHint() {
       + `average return after cost ${two(track.top_net_ret_pct)}% (${two(track.top_excess_ret_pct)}% against the average stock of the same day). `
       + `Rank correlation of score and return ${isNumber(track.rank_ic) ? track.rank_ic.toFixed(3) : DASH} (0 = no link, 1 = perfect). ${noEdge}`
     : " No track record saved yet. ";
-  return `The ${ML_TOP} stocks a ${String(mlData.model).toLowerCase()} scores highest for closing above the latest close ${horizon} sessions from now (daily bars up to ${formatDate(scoredOn)}). `
+  return `The ${ML_TOP} stocks with RSI above ${ML_MIN_RSI} that a ${String(mlData.model).toLowerCase()} scores highest for closing above the latest close ${horizon} sessions from now (daily bars up to ${formatDate(scoredOn)}). `
     + `It is trained on this machine on every stock's past ${horizon}-session outcomes; "Up probability" is its score, not a price target.${stale}${past}Past results do not predict future performance. Not investment advice.`;
 }
 /** Rows of a list before the market-cap filter. */
