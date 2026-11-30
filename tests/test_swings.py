@@ -152,7 +152,7 @@ def test_swing_columns_summary_and_points_on_zigzag() -> None:
 def test_summary_reports_bars_since_signal() -> None:
     frame = pd.DataFrame({
         "Date": pd.date_range("2026-11-02 09:15", periods=4, freq="2h"),
-        "Close": [10.0, 11.0, 12.345, 13.0],
+        "Close": [10.0, 11.0, 12.345, 13.0], "High": [10.5, 11.5, 12.8, 13.5], "Low": [9.5, 10.5, 11.8, 12.5],
         "swing_clean": ["LL", "", "HH", ""], "ll3_hh": [False, False, True, False],
         "before_entry": [False, False, True, False], "hh_ll_count": [-1, -1, 3, -1],
         "ll4_hh": [False] * 4, "lh_breakout": [False, False, False, True],
@@ -164,6 +164,7 @@ def test_summary_reports_bars_since_signal() -> None:
     assert (summary["before_entry_ll"], summary["before_entry_pattern"], summary["before_entry_close"]) == (3, "3LL-HH", 12.35)
     assert (summary["lh_breakout_bars"], summary["lh_breakout_level"]) == (0, 101.23)
     assert summary["ang_ll_ll"] is None
+    assert (summary["final"], summary["final_at"], summary["final_bars"], summary["final_close"]) == ("LH breakout", "2026-11-02 15:15", 0, 13.0)
     assert swing_summary(frame.iloc[0:0]) == empty_swing_summary()
 
 
@@ -503,6 +504,35 @@ def test_before_entry_1_is_the_hh_right_after_an_lh_breakout() -> None:
     assert marked(["LH", "", "LL", "HH"], [1]) == []                 # another label between the breakout and the HH
     assert marked(["LH", "", "HL", "HH"], [1]) == []
     assert marked(["LH", "", "LH", "", "HH"], [1, 3]) == [4]         # a later breakout starts the sequence again
+
+
+def final_frame(labels: list[str], breakout: list[int], ohlc: list[tuple[float, float, float]]) -> pd.DataFrame:
+    frame = breakout_frame(labels, breakout)
+    high, low, close = zip(*ohlc)
+    return frame.assign(Date=pd.date_range("2026-01-01", periods=len(labels)), High=high, Low=low, Close=close)
+
+
+def test_final_status_is_the_final_column_of_the_latest_bar_that_has_one() -> None:
+    from stock_entry.swings import PIVOT_RIGHT, final_status
+
+    flat = [(10.0, 9.0, 9.5)] * 12
+    labels = ["LH", "", "HH"] + [""] * 9
+    assert final_status(final_frame(labels, [], flat)) == {"final": None, "final_at": None, "final_bars": None, "final_close": None}
+    assert final_status(final_frame(labels, [1], flat))["final"] == "Before Entry"        # no 3-rule candle yet
+    assert final_status(final_frame(["LH", "", "LL"] + [""] * 9, [1], flat))["final"] == "LH breakout"
+    assert final_status(final_frame(["LH", "", "HH"] + [""] * 9, [2], flat))["final"] == "Before Entry, LH breakout"
+    entry_at = 2 + PIVOT_RIGHT + 1
+    bars = [*flat[:entry_at], (12.0, 9.5, 11.0), *flat[entry_at + 1:]]                    # one 3-rule candle
+    status = final_status(final_frame(labels, [1], bars))
+    assert status == {"final": "Entry1", "final_at": "2026-01-09 00:00", "final_bars": 12 - 1 - entry_at, "final_close": 11.0}
+
+
+def test_swing_summary_carries_the_final_status() -> None:
+    from stock_entry.swings import FINAL_KEYS
+
+    summary = swing_summary(analyze_swings(daily_zigzag()))
+    assert set(FINAL_KEYS) <= set(summary) and set(FINAL_KEYS) <= set(empty_swing_summary())
+    assert daily_summary(summary)["d1_final_at"] is None or len(daily_summary(summary)["d1_final_at"]) == 10
 
 
 def test_entry_1_follows_only_the_hhs_passed_to_it() -> None:

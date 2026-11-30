@@ -315,6 +315,30 @@ def _before_entry(frame: pd.DataFrame, traps: bool = False) -> dict[str, Any]:
             "before_entry_change_pct": _number(hh_change_from_lh(frame).iloc[pos])}
 
 
+FINAL_BEFORE, FINAL_ENTRY_1, FINAL_ENTRY_2, FINAL_BREAKOUT = "Before Entry", "Entry1", "Entry2", "LH breakout"
+FINAL_KEYS = ("final", "final_at", "final_bars", "final_close")
+
+
+def final_status(frame: pd.DataFrame) -> dict[str, Any]:
+    """The Final column of the single-stock table, on the latest bar that has one.
+
+    final: "Before Entry" (the HH right after an LH breakout), "Entry1" (first 3-rule candle once that HH is
+    confirmed), "Entry2", "LH breakout", comma separated when the bar has several. final_at / final_bars:
+    that bar and how many bars ago it was. final_close: its close."""
+    before = before_entry_after_breakout(frame).to_numpy(dtype=bool)
+    entry = entry_after_hh(frame, pd.Series(before, index=frame.index)).to_numpy(dtype=bool)
+    entry_2 = entry_2_after_hh2(frame).to_numpy(dtype=bool)
+    breakout = frame["lh_breakout"].to_numpy(dtype=bool)
+    hits = np.flatnonzero(before | entry | entry_2 | breakout)
+    if not len(hits):
+        return dict.fromkeys(FINAL_KEYS)
+    pos = int(hits[-1])
+    names = [FINAL_BEFORE if before[pos] else (FINAL_ENTRY_1 if entry[pos] else None),
+             FINAL_ENTRY_2 if entry_2[pos] else None, FINAL_BREAKOUT if breakout[pos] else None]
+    return {"final": ", ".join(name for name in names if name), "final_at": bar_time(frame["Date"].iloc[pos]),
+            "final_bars": len(frame) - 1 - pos, "final_close": _number(frame["Close"].iloc[pos])}
+
+
 def empty_swing_summary() -> dict[str, Any]:
     """Row fields when no 2-hour bars came back for a stock."""
     return {"swing_bars": 0, "swing_source": None, "swing_last_bar": None, "swing_last_label": None, "swing_last_label_at": None,
@@ -323,7 +347,8 @@ def empty_swing_summary() -> dict[str, Any]:
             "before_entry_trap": None,
             "ll3_hh_at": None, "ll3_hh_bars": None, "ll4_hh_at": None, "ll4_hh_bars": None,
             "lh_breakout_at": None, "lh_breakout_bars": None, "lh_breakout_level": None,
-            "ang_ll_ll": None, "ang_ll_ll_at": None, "ang_ll_hl": None, "ang_ll_hl_at": None}
+            "ang_ll_ll": None, "ang_ll_ll_at": None, "ang_ll_hl": None, "ang_ll_hl_at": None,
+            **dict.fromkeys(FINAL_KEYS)}
 
 
 def swing_summary(frame: pd.DataFrame, traps: bool = False) -> dict[str, Any]:
@@ -346,6 +371,7 @@ def swing_summary(frame: pd.DataFrame, traps: bool = False) -> dict[str, Any]:
         **_last_flag(frame, "ll3_hh"), **_last_flag(frame, "ll4_hh"), **breakout,
         "lh_breakout_level": _number(hits.iloc[-1]) if len(hits) else None,
         "ang_ll_ll": ang_ll, "ang_ll_ll_at": ang_ll_at, "ang_ll_hl": ang_hl, "ang_ll_hl_at": ang_hl_at,
+        **final_status(frame),
     }
 
 

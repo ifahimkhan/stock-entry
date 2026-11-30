@@ -221,6 +221,7 @@ const entryColumns = (fall) => [TICKER,
   { key: "tight_entry_base_close", label: "Base close", type: "price" },
   CLOSE, { key: "tight_entry_now_pct", label: "From base", type: "pct", title: "Latest close against the base close" }, CAP];
 const BEFORE_ENTRY_MAX_BARS = 12;  // TBC Zone Entry (2h): only HHs at most this many 2-hour bars old
+const ENTRY_FIRED_MAX_SESSIONS = 15;    // Entry1 / Entry2 (1D): entries at most this many daily bars (sessions) old
 const BEFORE_ENTRY_MAX_SESSIONS = 15;   // TBC Zone Entry (1D): HHs at most this many daily bars (sessions) old
 const LL_HH_MAX_BARS = 12;         // 3 LL -> HH and 4 LL -> HH lists: same idea, a wider window
 const LH_BREAKOUT_MAX_BARS = 3;    // LH breakout list: only fresh breakouts
@@ -292,6 +293,31 @@ const beforeEntryView = (tf) => {
       ...angleColumns(tf)],
     sort: { key: key("before_entry_change_pct"), dir: "desc" },   // biggest HH-over-LH move first
   };
+};
+
+const FINAL_ENTRIES = ["Entry1", "Entry2"];   // stock_entry/swings.py final_status
+const firedEntry = (final) => typeof final === "string" && FINAL_ENTRIES.some((name) => final.split(", ").includes(name));
+/** Entry1 / Entry2: stocks whose latest Final (the Final column of the Swings 1D table) is an entry, any LL count. */
+const ENTRY_FIRED_VIEW = {
+  id: "fired", label: "Entry1 / Entry2 (1D)", mark: null, needsKey: `${DAILY}swing_bars`, prefix: DAILY,
+  chip: "Entry1 / Entry2 (1D)",
+  note: (row) => `${row[`${DAILY}final`]} on ${formatDate(row[`${DAILY}final_at`])}`,
+  hint: `Stocks whose latest Final status on daily bars is Entry1 or Entry2, from the last ${ENTRY_FIRED_MAX_SESSIONS} sessions: the chip at the top of a stock's page. `
+    + "Entry1 = first 3-rule candle (higher high, higher low, close above the previous high) once the HH that followed an LH breakout is confirmed. "
+    + "Entry2 = first 3-rule candle after LH, HH, HL, HH that closes below that last HH's close. "
+    + "No lower-low count is asked, so setups outside 3LL-HH / 4LL-HH are listed too, and the trap rules are not applied. "
+    + "A later HH after a breakout or a new LH breakout replaces the status, and the stock leaves the list.",
+  filter: (row) => firedEntry(row[`${DAILY}final`]) && withinBars(row[`${DAILY}final_bars`], ENTRY_FIRED_MAX_SESSIONS),
+  columns: [TICKER,
+    { key: `${DAILY}final`, label: "Final", type: "text", title: "Final status of the daily bars: Entry1, Entry2 or both on the same day" },
+    { key: `${DAILY}final_at`, label: "Entry day", type: "date" },
+    { key: `${DAILY}final_bars`, label: "Sessions ago", type: "int", title: "Daily bars since the entry candle (0 = the latest day)" },
+    { key: `${DAILY}final_close`, label: "Entry close", type: "price", title: "Close of the entry candle" },
+    CLOSE, CHANGE,
+    { key: `${DAILY}before_entry_pattern`, label: "Pattern", type: "pattern", llKey: `${DAILY}before_entry_ll`,
+      title: "Lower lows before the latest daily HH: 3LL-HH, 4LL-HH or other" },
+    CAP, RSI],
+  sort: { key: `${DAILY}final_bars`, dir: "asc" },
 };
 
 /** Zone Entry traps: the 3LL-HH / 4LL-HH setups the trap rules took out of TBC Zone Entry (daily bars only). */
@@ -579,6 +605,7 @@ const ALL_VIEWS = [
     sort: { key: "tight_entry_date", dir: "desc" },
   },
   CHANNEL_ALL, ASCENDING_VIEW, channelView("Descending"), channelView("Horizontal"),
+  ENTRY_FIRED_VIEW,
   {
     id: "ml", label: `ML Prediction: top ${ML_TOP}`, mark: null,
     chip: "ML Prediction",
