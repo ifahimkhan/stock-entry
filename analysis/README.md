@@ -134,6 +134,17 @@ Past results do not predict future performance. Not investment advice.
   over days; a t-statistic under about 2 means it cannot be told apart from chance.
 - Stocks move together, so the number of independent observations is far below the number of rows.
 
+## In the web app: ML Prediction
+
+    .venv\Scripts\python.exe -m stock_entry.ml.predict_job
+
+Run it on your own machine after a scan (about 5 minutes; needs `requirements-ml.txt`, Kronos is not used).
+It trains the random forest on every known 5-session outcome in `data/daily_bars.csv`, scores the latest
+day and writes `data/ml_predictions.json`: each stock's score and rank, plus the walk-forward track record.
+The page's **ML Prediction** list shows the 30 best-scored stocks and that track record in its hint.
+Commit and push the file to show it on the live site; the daily scan on GitHub does not run it, so the
+list says so when its scores are older than the scan. `--no-track` skips the track record (faster).
+
 ## Win probability of a Zone Entry signal
 
 Question: when a stock enters a Zone Entry list (3LL-HH / 4LL-HH, daily or 2-hour), what is the chance the

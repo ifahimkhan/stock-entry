@@ -2,7 +2,7 @@
 
 import {
   POLL_MS, TV_LOGIN_AVAILABLE, getScan, getScanStatus, getStock, getTickers, getTradingView, getZoneResults, signInTradingView,
-  getHhHlResults, getHhHlStatus,
+  getHhHlResults, getHhHlStatus, getMlPredictions,
   signOutTradingView, startScan,
 } from "./api.js";
 import { renderDetail, renderDetailMessage } from "./detail.js";
@@ -29,6 +29,8 @@ const RSI = { key: "rsi", label: "RSI", type: "num2" };
 const CAP = { key: "cap_category", label: "Cap", type: "text" };
 // Low price-to-book stocks of these market-cap groups are left out of every list (Large caps are not filtered).
 // A stock without a P/B stays; search still opens a hidden stock. Empty the set to list them all again.
+const ML_TOP = 30;            // ML Prediction: this many best-scored stocks are listed
+const ML_T_RELIABLE = 2;      // |t| of the rank correlation below this: no better than chance
 const MIN_PB = 2;
 const MIN_PB_CAPS = new Set(["Small", "Mid"]);
 const pbShown = (row) => !(MIN_PB_CAPS.has(row.cap_category) && isNumber(row.pb_ratio) && row.pb_ratio < MIN_PB);
@@ -225,7 +227,8 @@ const ANG_LL_LL = { key: "ang_ll_ll", label: "LL→LL", type: "angle", title: "A
 const ANG_LL_HL = { key: "ang_ll_hl", label: "LL→HL", type: "angle", title: "Angle of the latest LL low to the HL low, when an HH followed" };
 // The trap rules of stock_entry/zone_traps.py, in words.
 const TRAP_RULES = " Rules, on the swings since the previous HH: (1) 3 or more LHs, an LH breakout, then a close above the High of the 3rd LH candle back, before the HH; (2) 3 or more of the LHs were HHs before the clean-up; (3) after the LH breakout, a close above the High of the previous HH candle (also after this HH, until a next HH forms); (4) two LLs more than 50 days apart; (5) after the HH an HL formed and a later close is below that HL's close.";
-const TRAP_NOTE = ' Setups that break a trap rule are left out: see "Zone Entry traps".';
+// The "Zone Entry traps" list is hidden (HIDDEN_VIEWS), so the hint names the rules itself.
+const TRAP_NOTE = ` Setups that break a trap rule are left out.${TRAP_RULES}`;
 const PATTERN_FILTERS = [
   { id: "all", label: "All" }, { id: "3LL-HH", label: "3LL-HH" },
   { id: "4LL-HH", label: "4LL-HH" },
@@ -432,6 +435,7 @@ const LEGACY_LINKS = {
 /** Each list: which rows it shows (given the latest market date), its columns and default sort. */
 // Lists kept in the code but not shown as chips (turn one back on by removing its id here).
 const HIDDEN_VIEWS = new Set(["recent", "cci", "spv", "pv", "llhh", "llhh1d", "llhhall", "tight", "tightentry",
+  "trap", "trap1d", "trapall",   // Zone Entry traps: the list is hidden; the trapped setups still stay out of TBC Zone Entry
   "entry", "wait", "breakout", "screen"]);
 const ALL_VIEWS = [
   {
@@ -575,6 +579,22 @@ const ALL_VIEWS = [
   },
   CHANNEL_ALL, ASCENDING_VIEW, channelView("Descending"), channelView("Horizontal"),
   {
+    id: "ml", label: `ML Prediction: top ${ML_TOP}`, mark: null,
+    chip: "ML Prediction",
+    note: (row) => `Up probability ${isNumber(row.ml_score) ? `${row.ml_score.toFixed(1)}%` : DASH} · rank ${row.ml_rank ?? DASH}`,
+    hint: "The stocks a random forest scores highest for closing higher 5 sessions from now.",
+    hintOf: () => mlHint(),
+    // The best ML_TOP of the stocks the page shows (the P/B filter runs first, so the list is always full).
+    rowsOf: (all) => all.filter((row) => isNumber(row.ml_rank) && pbShown(row))
+      .sort((a, b) => a.ml_rank - b.ml_rank).slice(0, ML_TOP),
+    columns: [TICKER,
+      { key: "ml_rank", label: "Rank", type: "int", title: "Place among all scored stocks (1 = highest score). Numbers are skipped where a stock is hidden by the P/B filter." },
+      { key: "ml_score", label: "Up probability", type: "pctplain",
+        title: "The model's probability that the close 5 sessions from now is above the latest close. Not a price target." },
+      CAP, CLOSE, CHANGE, RSI],
+    sort: { key: "ml_rank", dir: "asc" },
+  },
+  {
     id: "all", label: "All stocks", mark: null,
     chip: "All",
     note: (row) => [row.sector, row.cap_category && `${row.cap_category} cap`].filter(Boolean).join(" · ") || "Scanned",
@@ -637,21 +657,53 @@ const sibling = (view, tf) => VIEWS.find((other) => other.group === view.group &
 /** Current stage per ticker, { daily: {...}, twoHour: {...} } (data/hh_hl_entries.json); loaded once with the page. */
 let hhhlStatus = null;
 const HHHL_RANK = { "Entry 2 fired": 6, HH2: 5, "Entry 1 fired": 4, HL1: 3, HH1: 2 };
-let staged = { scan: null, status: null, rows: [] };
-/** Scan rows, each with its HH/HL stage (hhhl_status, hhhl_rank) once the stages are loaded. */
+/** Today's ML scores (data/ml_predictions.json, made on the owner's machine); loaded once with the page. */
+let mlData = null;
+let mlError = null;
+const PERCENT = 100;
+const stageFields = (row) => {
+  if (!hhhlStatus) return {};
+  const stage = hhhlStatus.twoHour[row.ticker] || null;      // 2-hour fields have no prefix, daily ones "d1_"
+  const daily = hhhlStatus.daily[row.ticker] || null;
+  return { hhhl_status: stage, hhhl_rank: HHHL_RANK[stage] || 0,
+    [`${DAILY}hhhl_status`]: daily, [`${DAILY}hhhl_rank`]: HHHL_RANK[daily] || 0 };
+};
+let staged = { scan: null, status: null, ml: null, rows: [] };
+/** Scan rows, each with its HH/HL stage (hhhl_status, hhhl_rank) and ML score (ml_score in %, ml_rank) once loaded. */
 const rows = () => {
   if (!state.scan) return [];
-  if (!hhhlStatus) return state.scan.rows;
-  if (staged.scan !== state.scan || staged.status !== hhhlStatus) {
-    staged = { scan: state.scan, status: hhhlStatus, rows: state.scan.rows.map((row) => {
-      const stage = hhhlStatus.twoHour[row.ticker] || null;      // 2-hour fields have no prefix, daily ones "d1_"
-      const daily = hhhlStatus.daily[row.ticker] || null;
-      return { ...row, hhhl_status: stage, hhhl_rank: HHHL_RANK[stage] || 0,
-        [`${DAILY}hhhl_status`]: daily, [`${DAILY}hhhl_rank`]: HHHL_RANK[daily] || 0 };
+  if (!hhhlStatus && !mlData) return state.scan.rows;
+  if (staged.scan !== state.scan || staged.status !== hhhlStatus || staged.ml !== mlData) {
+    const scores = new Map((mlData ? mlData.predictions : []).map((item) => [item.ticker, item]));
+    staged = { scan: state.scan, status: hhhlStatus, ml: mlData, rows: state.scan.rows.map((row) => {
+      const scored = scores.get(row.ticker);
+      return { ...row, ...stageFields(row),
+        ml_score: scored ? scored.score * PERCENT : null, ml_rank: scored ? scored.rank : null };
     }) };
   }
   return staged.rows;
 };
+const one = (value) => (isNumber(value) ? value.toFixed(1) : DASH);
+const two = (value) => (isNumber(value) ? value.toFixed(2) : DASH);
+/** Hint of the ML Prediction list: what the score is, how old it is, and how such scores did in the past. */
+function mlHint() {
+  if (mlError) return `ML predictions not available: ${mlError}`;
+  if (!mlData) return "Loading the ML predictions…";
+  const { horizon, track, data_date: scoredOn } = mlData;
+  const stale = state.scan && state.scan.data_date !== scoredOn
+    ? ` These scores are from ${formatDate(scoredOn)}, not from the scan's day (${formatDate(state.scan.data_date)}): run python -m stock_entry.ml.predict_job again.`
+    : "";
+  const noEdge = track && Math.abs(track.rank_ic_t ?? 0) < ML_T_RELIABLE
+    ? "So far the scores did not rank stocks better than chance: read this list as an experiment, not as a signal. " : "";
+  const past = track
+    ? ` Track record (${formatDate(track.from, true)} to ${formatDate(track.to, true)}, ${track.dates} test days, model trained only on earlier days): `
+      + `the top ${Math.round(mlData.top_share * PERCENT)}% scores rose ${one(track.top_precision_pct)}% of the time against ${one(track.base_rate_pct)}% for all stocks, `
+      + `average return after cost ${two(track.top_net_ret_pct)}% (${two(track.top_excess_ret_pct)}% against the average stock of the same day). `
+      + `Rank correlation of score and return ${isNumber(track.rank_ic) ? track.rank_ic.toFixed(3) : DASH} (0 = no link, 1 = perfect). ${noEdge}`
+    : " No track record saved yet. ";
+  return `The ${ML_TOP} stocks a ${String(mlData.model).toLowerCase()} scores highest for closing above the latest close ${horizon} sessions from now (daily bars up to ${formatDate(scoredOn)}). `
+    + `It is trained on this machine on every stock's past ${horizon}-session outcomes; "Up probability" is its score, not a price target.${stale}${past}Past results do not predict future performance. Not investment advice.`;
+}
 /** Rows of a list before the market-cap filter. */
 const viewRows = (view) => (view.rowsOf ? view.rowsOf(rows(), state.scan.data_date)
   : rows().filter((row) => view.filter(row, state.scan.data_date))).filter(pbShown);
@@ -925,7 +977,7 @@ function renderList() {
   const inView = state.scan ? rowsFor(view) : [];
   const visible = sortRows(inView.filter((row) => matchesQuery(row, state.query)), state.sort);
   dom.listTitle.textContent = view.label;
-  let hint = view.hint;
+  let hint = view.hintOf ? view.hintOf() : view.hint;
   const needsKey = view.needsKey || "screen_count";
   if (state.scan && rows().length && rows()[0][needsKey] === undefined) hint += OLD_SCAN;
   else if (view.usesFundamentals && state.scan && !rows().some((row) => row.fundamentals_known)) hint += NO_FUNDAMENTALS;
@@ -1288,6 +1340,9 @@ async function init() {
   // HH/HL stages for the "TBC Zone Entry Sequence" list; the page works without them (the list is then empty)
   getHhHlStatus().then((data) => { hhhlStatus = { daily: data.status || {}, twoHour: data.status_2h || {} }; render(); })
     .catch(() => { hhhlStatus = null; });
+  // ML scores for the "ML Prediction" list; the page works without them (the list is then empty)
+  getMlPredictions().then((data) => { mlData = data; render(); })
+    .catch((error) => { mlError = error.message; render(); });
   try {
     const progress = await refreshScan();
     if (progress.running) startPolling();

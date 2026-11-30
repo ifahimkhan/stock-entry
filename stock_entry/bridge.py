@@ -22,6 +22,7 @@ from stock_entry.market_data import MarketDataError
 from stock_entry.services import Services
 from stock_entry.tickers import InvalidSymbolError, normalize_symbol
 from stock_entry.hh_hl import results as hh_hl_results
+from stock_entry.ml.store import read_predictions
 from stock_entry.zone_backtest import results as zone_results
 
 logger = logging.getLogger(__name__)
@@ -124,6 +125,14 @@ def _hh_hl(status_only: bool) -> Handler:
     return handler
 
 
+def _ml_predictions(services: Services, request: dict[str, Any]) -> Any:
+    try:
+        return read_predictions(services.settings.ml_predictions_path)
+    except (OSError, ValueError) as exc:
+        logger.error("Could not read the ML predictions: %s", exc)
+        raise BridgeError("No ML predictions yet.") from exc
+
+
 def _tradingview(services: Services, request: dict[str, Any]) -> Any:
     """The public site is shared by every visitor, so a login typed there would be used for everyone."""
     raise BridgeError("Signing in to TradingView from the page only works in the local app. "
@@ -137,6 +146,7 @@ HANDLERS: dict[str, Handler] = {
     "zone_results": _zone_results,
     "hh_hl_status": _hh_hl(status_only=True),
     "hh_hl_results": _hh_hl(status_only=False),
+    "ml_predictions": _ml_predictions,
 }
 
 

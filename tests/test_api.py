@@ -35,6 +35,7 @@ def settings(tmp_path: Path) -> Settings:
                    fundamentals_path=tmp_path / "data" / "fundamentals.json",
                    zone_trades_path=tmp_path / "data" / "zone_entry_trades.csv",
                    hh_hl_path=tmp_path / "data" / "hh_hl_entries.json",
+                   ml_predictions_path=tmp_path / "data" / "ml_predictions.json",
                    web_dir=PROJECT_ROOT / "web", batch_size=2, max_failed_share=0.5)
 
 
@@ -190,6 +191,16 @@ def test_zone_results_endpoint_returns_summary_trades_and_rules(client: FlaskCli
 
 HH_HL_FILE = ('{"data_date": "2026-11-20", "rules": "r", "status": {"A.NS": "HH2"}, "status_2h": {"B.NS": "HL1"}, "summary": [{"group": "Entry 1"}],'
               ' "comparison": [], "trend_split": [], "signals": [{"stock": "A.NS", "r1": null}]}')
+
+
+def test_ml_predictions_endpoint_returns_the_saved_scores(client: FlaskClient, settings: Settings) -> None:
+    assert client.get("/api/ml-predictions").status_code == 500   # the job has not run yet: a clear error, no crash
+    settings.ml_predictions_path.parent.mkdir(parents=True, exist_ok=True)
+    settings.ml_predictions_path.write_text('{"data_date": "2026-11-30", "predictions": [{"ticker": "A.NS", "score": 0.61, "rank": 1}], "track": null}', encoding="utf-8")
+    data = client.get("/api/ml-predictions").get_json()["data"]
+    assert data["data_date"] == "2026-11-30" and data["predictions"][0] == {"ticker": "A.NS", "score": 0.61, "rank": 1}
+    settings.ml_predictions_path.write_text("[1, 2]", encoding="utf-8")
+    assert client.get("/api/ml-predictions").status_code == 500   # not the expected shape
 
 
 def test_hh_hl_endpoints_return_the_saved_analysis(client: FlaskClient, settings: Settings) -> None:

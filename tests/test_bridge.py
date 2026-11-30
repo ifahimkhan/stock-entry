@@ -41,6 +41,7 @@ def settings(tmp_path: Path) -> Settings:
                    fundamentals_path=tmp_path / "data" / "fundamentals.json",
                    zone_trades_path=tmp_path / "data" / "zone_entry_trades.csv",
                    hh_hl_path=tmp_path / "data" / "hh_hl_entries.json",
+                   ml_predictions_path=tmp_path / "data" / "ml_predictions.json",
                    web_dir=PROJECT_ROOT / "web", batch_size=2, max_failed_share=0.5)
 
 
@@ -226,6 +227,14 @@ def test_code_fingerprint_changes_with_the_python_code(tmp_path) -> None:
 def test_zone_results_op_reads_the_saved_trades(services: Services) -> None:
     body = call(services, "zone_results")
     assert body["error"] is None and body["data"]["summary"] == [] and body["data"]["max_sessions"] == 20
+
+
+def test_ml_predictions_op_reads_the_saved_scores(services: Services) -> None:
+    assert call(services, "ml_predictions")["error"]   # no file yet
+    path = services.settings.ml_predictions_path
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text('{"data_date": "2026-11-30", "predictions": [{"ticker": "A.NS", "score": 0.61, "rank": 1}], "track": null}', encoding="utf-8")
+    assert call(services, "ml_predictions")["data"]["predictions"][0]["ticker"] == "A.NS"
 
 
 def test_hh_hl_ops_read_the_saved_analysis(services: Services) -> None:

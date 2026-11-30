@@ -18,6 +18,7 @@ from stock_entry.services import Fetch, build_services
 from stock_entry.tickers import InvalidSymbolError, normalize_symbol
 from stock_entry.tv_login import TradingViewLogin, TradingViewLoginError
 from stock_entry.hh_hl import results as hh_hl_results
+from stock_entry.ml.store import read_predictions
 from stock_entry.zone_backtest import results as zone_results
 
 logger = logging.getLogger(__name__)
@@ -150,6 +151,15 @@ def create_app(settings: Settings, fetch: Fetch | None = None,
     def get_hh_hl_results() -> tuple[Response, int]:
         """The whole HH/HL entries study: summary tables, comparison and every signal."""
         return _hh_hl(status_only=False)
+
+    @app.get("/api/ml-predictions")
+    def get_ml_predictions() -> tuple[Response, int]:
+        """Today's ML score per stock and the model's track record (data/ml_predictions.json)."""
+        try:
+            return _ok(read_predictions(settings.ml_predictions_path))
+        except (OSError, ValueError) as exc:
+            logger.error("Could not read %s: %s", settings.ml_predictions_path.name, exc)
+            return _fail("No ML predictions yet. Run python -m stock_entry.ml.predict_job first.", 500)
 
     @app.get("/api/stocks/<symbol>")
     def get_stock(symbol: str) -> tuple[Response, int]:
