@@ -225,13 +225,18 @@ const CHANNEL_ALL = {
 const HIDDEN_DETAIL_TABS = {
   [ASCENDING_VIEW_ID]: ["swings1d"], channeldescending: ["swings2h"], channelhorizontal: ["swings2h"],
 };
+// Where values a channel tab lists (a tab not named here lists every one); the All tab always lists all.
+const CHANNEL_SHOWN_ZONES = { Horizontal: ["Near lower line", "Middle"] };
 const channelView = (kind) => ({
   id: `channel${kind.toLowerCase()}`, label: `Parallel Channel (1D): ${kind}`, mark: null, needsKey: "channel",
   chip: "Parallel Channel (1D)", tabGroup: "channel", tabLabel: kind, tabOf: CHANNEL_ALL.id,
   note: (row) => `${kind} channel since ${formatDate(row.channel_since)} · ${row.channel_zone} · ${formatPrice(row.channel_lower)} to ${formatPrice(row.channel_upper)}`,
   hint: `${CHANNEL_RULE} ${kind}: ${kind === "Horizontal" ? "the lines move less than 0.3% of the price per day" : `the lines ${kind === "Ascending" ? "rise" : "fall"} more than 0.3% of the price per day`}.`
-    + (kind === "Descending" ? ` ${DESCENDING_BREAKOUT}` : "") + ` ${CHANNEL_P_FINAL_RULE}`,
-  filter: (row) => row.channel === true && row.channel_type === kind,
+    + (kind === "Descending" ? ` ${DESCENDING_BREAKOUT}` : "")
+    + (CHANNEL_SHOWN_ZONES[kind] ? ` Only stocks whose Where is ${CHANNEL_SHOWN_ZONES[kind].join(" or ")} are listed; the others are in the All tab.` : "")
+    + ` ${CHANNEL_P_FINAL_RULE}`,
+  filter: (row) => row.channel === true && row.channel_type === kind
+    && (!CHANNEL_SHOWN_ZONES[kind] || CHANNEL_SHOWN_ZONES[kind].includes(row.channel_zone)),
   // Descending: the breakout level sits right after Where
   columns: [CHANNEL_COLUMNS[0], whereColumn(kind), ...(kind === "Descending" ? [CHANNEL_BREAKOUT_LEVEL] : []), ...CHANNEL_COLUMNS.slice(2)],
   sort: { key: "channel_position_pct", dir: "asc" },
