@@ -55,24 +55,35 @@ def test_a_close_outside_the_lines_is_a_breakout_or_a_breakdown() -> None:
 def test_touches_of_the_lower_line_need_a_cross_of_the_middle_in_between() -> None:
     from stock_entry.channel import lower_touches
 
-    low = np.array([1.0, 2.0, 1.5, 6.0, 2.0, 9.0, 2.4, 2.6])
+    low = np.array([1.0, 2.0, 1.5, 6.0, 0.8, 9.0, 2.4, 2.6])
     high = np.array([3.0, 4.0, 3.0, 7.0, 4.9, 9.5, 4.0, 4.0])
-    # width 10: a touch is a Low at or under 2.5, the middle a High at or above 5
+    # width 10: a touch is a Low at or under 2.5 (touch 2: 1.0), the middle a High at or above 5
     assert lower_touches(0.0, 0.0, 10.0, 0, len(low), high, low) == [0, 4, 6]   # bars 1, 2: no cross of the middle yet
     assert lower_touches(0.0, 0.0, 10.0, 0, 5, high, low) == [0, 4]            # `stop` leaves out the later bars
     assert lower_touches(0.0, 0.0, 10.0, 5, len(low), high, low) == [6]        # counted from the first anchor
+
+
+def test_the_touch_of_entry_1_must_come_within_a_tenth_of_the_width() -> None:
+    from stock_entry.channel import lower_touches
+
+    low = np.array([1.0, 6.0, 2.0, 0.9, 6.0, 2.0])
+    high = np.array([3.0, 7.0, 4.0, 3.0, 7.0, 4.0])
+    # width 10: touch 2 (Entry 1) is a Low at or under 1.0; touches 1 and 3 a Low at or under 2.5
+    assert lower_touches(0.0, 0.0, 10.0, 0, len(low), high, low) == [0, 3, 5]   # bar 2 (Low 2.0) is too far for Entry 1
+    assert lower_touches(0.0, 0.0, 10.0, 0, 3, high, low) == [0]
 
 
 def test_p_final_is_entry_1_on_touch_2_and_entry_2_on_touch_3() -> None:
     bars = zigzag(84, 0.0)                      # lows at 16, 32, 48, 64, 80; the channel starts at the low of bar 48
     day = lambda bar: pd.Timestamp(bars["Date"].iloc[bar]).strftime("%Y-%m-%d")   # noqa: E731
     flat = parallel_channel(bars)
-    # a touch is the first bar whose Low is in the lowest quarter: two bars before each swing low
+    # a touch is the first bar whose Low is in the lowest quarter: two bars before each swing low;
+    # touch 2 (Entry 1) needs the lowest tenth: the swing low itself
     assert (flat["channel_touches"], flat["channel_final"]) == (3, "Entry 2")
-    assert (flat["channel_entry1_at"], flat["channel_entry2_at"]) == (day(62), day(78))
+    assert (flat["channel_entry1_at"], flat["channel_entry2_at"]) == (day(64), day(78))
     assert (flat["channel_final_at"], flat["channel_final_days"]) == (day(78), 83 - 78)
     shorter = parallel_channel(bars.iloc[:70])   # the third touch has not come yet
-    assert (shorter["channel_touches"], shorter["channel_final"], shorter["channel_final_at"]) == (2, "Entry 1", day(62))
+    assert (shorter["channel_touches"], shorter["channel_final"], shorter["channel_final_at"]) == (2, "Entry 1", day(64))
     assert shorter["channel_entry2_at"] is None
     one = parallel_channel(zigzag(90, -1.0, start=200.0))
     assert one["channel_touches"] >= 1 and set(empty_channel()) == set(one)

@@ -9,7 +9,8 @@ lows, the parallel line passes through the farthest swing high and a second swin
     channel is dropped.
 
 Touches of the lower line, counted from the first anchor to the break (or the latest bar):
-  * a bar touches when its Low is within TOUCH_SHARE of the channel width of the lower line;
+  * a bar touches when its Low is within TOUCH_SHARE of the channel width of the lower line; touch 2
+    (Entry 1) must come closer, within daily.ENTRY_1_TOUCH_SHARE;
   * after a touch the price must cross the middle (a later bar's High at or above the middle line)
     before the next touch counts;
   * touch 2 is "Entry 1", touch 3 is "Entry 2" (the P-Final column of the Swings 2h table).

@@ -116,16 +116,17 @@ const WHERE_INFO = {
 const whereColumn = (kind) => ({ ...CHANNEL_COLUMNS[1], title: null, info: WHERE_INFO[kind] || WHERE_INFO.other });
 // P-Final of a daily channel (Descending, Horizontal): the rule of the rising 2-hour channel, on daily bars.
 const CHANNEL_P_FINAL_RULE = "P-Final: touches of the lower line are counted from the channel's first anchor to the first close outside the lines. "
-  + "A touch is a day whose Low is in the lowest quarter of the channel; between two touches a day's High must reach the middle line. "
+  + "A touch is a day whose Low is in the lowest quarter of the channel (touch 2, Entry 1: within 10% of its width of the lower line); between two touches a day's High must reach the middle line. "
   + "Touch 2 = Entry 1, touch 3 = Entry 2.";
 const CHANNEL_P_FINAL_INFO = {
   label: "What P-Final means", title: "P-Final: entries at the lower line of the channel",
   lines: ["Touches of the lower line are counted from the channel's first anchor, up to the first close outside the lines.",
     "A touch: a bar whose Low is in the lowest quarter of the channel (within 25% of its width of the lower line).",
+    "Touch 2 (Entry 1) must come closer: Low within 10% of the channel width of the lower line. A bar that only reaches the lowest quarter is passed over.",
     "After a touch the price must cross the middle: a later bar's High at or above the middle line. Only then the next touch counts.",
     "Descending and Horizontal channels use daily bars, Ascending ones 2-hour bars."],
   columns: ["P-Final", "Meaning"],
-  rows: [["Entry 1", "Touch 2 of the lower line."], ["Entry 2", "Touch 3 of the lower line."],
+  rows: [["Entry 1", "Touch 2 of the lower line (Low within 10% of the width)."], ["Entry 2", "Touch 3 of the lower line."],
     ["\u2014", "No touch or only one so far."]],
 };
 const CHANNEL_COLUMNS = [TICKER,
@@ -150,6 +151,9 @@ const ASCENDING = "Ascending";
 const ASCENDING_VIEW_ID = "channelascending";
 const TWO_HOUR_BARS_PER_DAY = 4;
 const isTwoHourAscending = (row) => row.ch2_channel === true;
+const BREAKDOWN_ZONE = "Breakdown";   // same word as BREAKDOWN in stock_entry/channel.py
+/** Rows of the Ascending tab: a channel that broke down is listed in the All tab only. */
+const isListedAscending = (row) => isTwoHourAscending(row) && row.ch2_zone !== BREAKDOWN_ZONE;
 /** Daily channels of the section: the daily Ascending ones are replaced by the 2-hour ones. */
 const isDailyChannel = (row) => row.channel === true && row.channel_type !== ASCENDING;
 /** A scan row as its 2-hour rising channel, under the field names of the daily channel columns. */
@@ -166,21 +170,23 @@ const barTimes = (column) => (column.type === "date" && column.key.startsWith("c
 const ASCENDING_RULE = "Rising parallel channel on 2-hour bars: the lower line joins the last two swing lows (pivots with 5 bars on each side), "
   + "the upper line is parallel through the farthest swing high and a second swing high must touch it. "
   + "Channel: 40 or more 2-hour bars long, 3% to 20% wide, rising more than 0.3% of the price per day, no bar outside the lines while it formed. "
-  + "P-Final: touch 2 of the lower line is Entry 1, touch 3 is Entry 2. A touch = a bar whose Low is in the lowest quarter of the channel; "
+  + "P-Final: touch 2 of the lower line is Entry 1, touch 3 is Entry 2. A touch = a bar whose Low is in the lowest quarter of the channel (touch 2, Entry 1: within 10% of its width of the lower line); "
   + "between two touches a bar's High must reach the middle line. "
-  + "Breakout up / Breakdown = the first close outside the lines, listed for 20 bars (5 sessions).";
+  + "Breakout up = the first close above the upper line, listed for 20 bars (5 sessions). "
+  + "Channels that broke down (a close below the lower line) are not listed here; they are in the All tab. "
+  + "Sorted by Entry bar, newest first.";
 const P_FINAL_INFO = {
   label: "What P-Final means", title: "P-Final: entries at the lower line of the rising 2-hour channel",
   lines: ["Touches of the lower line are counted from the channel's first anchor.",
     "A touch: a 2-hour bar whose Low is in the lowest quarter of the channel (within 25% of its width of the lower line).",
+    "Touch 2 (Entry 1) must come closer: Low within 10% of the channel width of the lower line. A bar that only reaches the lowest quarter is passed over.",
     "After a touch the price must cross the middle: a later bar's High at or above the middle line. Only then the next touch counts."],
   columns: ["P-Final", "Meaning"],
-  rows: [["Entry 1", "Touch 2 of the lower line."], ["Entry 2", "Touch 3 of the lower line."],
+  rows: [["Entry 1", "Touch 2 of the lower line (Low within 10% of the width)."], ["Entry 2", "Touch 3 of the lower line."],
     ["\u2014", "Only one touch so far."]],
 };
 const ASCENDING_WHERE_INFO = whereInfo("Where: Ascending channel (2-hour bars)", [...WHERE_INSIDE_ROWS,
-  ["Breakout up", "The first 2-hour close above the upper line. Listed for 20 bars (5 sessions), then the channel is dropped."],
-  ["Breakdown", "The first 2-hour close below the lower line. Listed for 20 bars (5 sessions), then the channel is dropped."]]);
+  ["Breakout up", "The first 2-hour close above the upper line. Listed for 20 bars (5 sessions), then the channel is dropped."]]);
 const ASCENDING_COLUMNS = [TICKER,
   { key: "ch2_zone", label: "Where", info: ASCENDING_WHERE_INFO },
   { key: "ch2_final", label: "P-Final", type: "text", info: P_FINAL_INFO },
@@ -203,22 +209,29 @@ const ASCENDING_VIEW = {
   chip: "Parallel Channel (1D)", tabGroup: "channel", tabLabel: ASCENDING, tabOf: "channelall",
   note: (row) => `Rising 2h channel since ${formatBarTime(row.ch2_since)} \u00b7 ${row.ch2_zone}${row.ch2_final ? ` \u00b7 ${row.ch2_final} ${formatBarTime(row.ch2_final_at)}` : ""}`,
   hint: ASCENDING_RULE,
-  filter: isTwoHourAscending,
+  filter: isListedAscending,
   columns: ASCENDING_COLUMNS,
-  sort: { key: "ch2_final_bars", dir: "asc" },
+  sort: { key: "ch2_final_at", dir: "desc" },   // newest entry bar first; stocks without an entry go last
 };
-const CHANNEL_TYPE = { key: "channel_type", label: "Type", type: "text", title: "Ascending, Descending or Horizontal" };
+// The All tab is a short list: stock, Where and these columns (the tab of each direction has every column).
+const CHANNEL_ENTRY_KEY = "channel_final_at";
+const CHANNEL_ALL_KEYS = ["channel_final", CHANNEL_ENTRY_KEY, PB.key, "channel_break_date"];
+/** The entry column of a list that mixes daily and 2-hour channels: a day or a 2-hour bar. */
+const asEntryBar = (column) => (column.key === CHANNEL_ENTRY_KEY
+  ? { ...column, label: "Entry bar", title: "Day (daily channel) or 2-hour bar (Ascending) of the entry shown in P-Final" } : column);
 // First tab of the section (the one its chip opens): every channel, whatever its direction.
 const CHANNEL_ALL = {
   id: "channelall", label: "Parallel Channel (1D): All", mark: null, needsKey: "channel",
   chip: "Parallel Channel (1D)", tabGroup: "channel", tabLabel: "All",
   note: (row) => `${row.channel_type} channel since ${formatDate(row.channel_since)} \u00b7 ${row.channel_zone} \u00b7 ${formatPrice(row.channel_lower)} to ${formatPrice(row.channel_upper)}`,
-  hint: `${CHANNEL_RULE} All: ascending, descending and horizontal channels together (see the Type column). `
-    + "Ascending channels are built on 2-hour bars (see the Ascending tab); for them Days counts sessions and Since / Break on show the bar.",
+  hint: `${CHANNEL_RULE} All: ascending, descending and horizontal channels together (the other tabs show one direction each, with every column). `
+    + "Ascending channels are built on 2-hour bars (see the Ascending tab); for them Entry bar / Break on show the bar. "
+    + "Sorted by Entry bar, newest first.",
   rowsOf: (scanRows) => [...scanRows.filter(isDailyChannel), ...scanRows.filter(isTwoHourAscending).map(asTwoHourChannel)],
   filter: (row) => isDailyChannel(row) || isTwoHourAscending(row),
-  columns: [CHANNEL_COLUMNS[0], CHANNEL_TYPE, whereColumn("all"), ...CHANNEL_COLUMNS.slice(2).map(barTimes)],
-  sort: { key: "channel_position_pct", dir: "asc" },
+  columns: [CHANNEL_COLUMNS[0], whereColumn("all"),
+    ...CHANNEL_ALL_KEYS.map((key) => CHANNEL_COLUMNS.find((column) => column.key === key)).map(barTimes).map(asEntryBar)],
+  sort: { key: CHANNEL_ENTRY_KEY, dir: "desc" },   // newest entry first; channels without an entry go last
 };
 // Tabs of the stock page left out when it is opened from a list: each channel is drawn on one timeframe,
 // so the swings of the other one are hidden (Ascending: 2-hour bars; Descending and Horizontal: daily bars).

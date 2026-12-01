@@ -25,7 +25,8 @@ still ends the channel after BREAK_MAX_AGE trading days.
 
 Touches of the lower line (the P-Final column), counted from the first anchor to the first close outside
 the lines (or the latest day):
-  * a bar touches when its Low is within TOUCH_SHARE of the channel width of the lower line;
+  * a bar touches when its Low is within TOUCH_SHARE of the channel width of the lower line; touch 2
+    (Entry 1) must come closer, within ENTRY_1_TOUCH_SHARE;
   * after a touch the price must cross the middle (a later bar's High at or above the middle line) before
     the next touch counts;
   * touch 2 is "Entry 1", touch 3 is "Entry 2". The rising 2-hour channel uses the same rule (channel_2h.py).
@@ -59,6 +60,8 @@ TOUCH_SHARE = 0.25        # a second swing point within this share of the width 
 MIDDLE_SHARE = 0.5        # High at or above this share of the width: the middle is crossed (between two touches)
 ENTRY_1, ENTRY_2 = "Entry 1", "Entry 2"
 ENTRY_OF_TOUCH = {2: ENTRY_1, 3: ENTRY_2}   # P-Final: the touch of the lower line that is an entry
+ENTRY_1_TOUCH_SHARE = 0.10                  # Entry 1 asks for a closer touch: Low within this share of the width
+TOUCH_SHARE_OF = {2: ENTRY_1_TOUCH_SHARE}   # touch number -> its share of the width; every other touch: TOUCH_SHARE
 TOLERANCE = 0.10          # a bar may reach outside the lines by this share of the channel width
 FLAT_SLOPE_PCT = 0.30     # slope within +/- this percent of the price per day: horizontal
 BREAK_MAX_AGE = 5         # a break is listed while it is fewer than this many trading days old
@@ -130,12 +133,14 @@ def _holds(found: dict[str, Any], high: np.ndarray, low: np.ndarray) -> bool:
 def lower_touches(slope: float, lower: float, width: float, first: int, stop: int,
                   high: np.ndarray, low: np.ndarray) -> list[int]:
     """Bars first .. stop - 1 that touch the lower line (`lower` = its value at bar 0), in order: touch 1,
-    touch 2, ... Between two touches a bar's High must reach the middle line."""
+    touch 2, ... Between two touches a bar's High must reach the middle line. Touch 2 (Entry 1) needs a Low
+    within ENTRY_1_TOUCH_SHARE of the width; a bar that only comes within TOUCH_SHARE is passed over."""
     found: list[int] = []
     armed = True
     for bar in range(first, stop):
         line = slope * bar + lower
-        if armed and low[bar] <= line + TOUCH_SHARE * width:
+        share = TOUCH_SHARE_OF.get(len(found) + 1, TOUCH_SHARE)
+        if armed and low[bar] <= line + share * width:
             found.append(bar)
             armed = False
         elif not armed and high[bar] >= line + MIDDLE_SHARE * width:
