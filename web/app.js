@@ -87,8 +87,6 @@ const DESCENDING_BREAKOUT = "Breakout up in a Descending channel: the latest dai
   + "(the Clean swing label of the Swings 1D table). It shows while the close stays above that level; Break on = the first day of that run. "
   + "A close above the upper line alone is not a breakout here (Where = Above upper line). "
   + "Breakdown is still the first close below the lower line.";
-const CHANNEL_BREAKOUT_LEVEL = { key: "channel_breakout_level", label: "Breakout above", type: "price",
-  title: "Highest High of the 4 candles just before the latest LL: a close above it is the Breakout up of a Descending channel" };
 // The "i" button of the Where column: every value it can show. Same numbers as NEAR_LINE_PCT, BREAK_MAX_AGE
 // and LL_HIGH_BARS in stock_entry/channel.py.
 const WHERE_POSITION = "Position = where the latest close sits between the two lines: 0% on the lower line, 100% on the upper line.";
@@ -98,9 +96,9 @@ const WHERE_INSIDE_ROWS = [
   ["Near upper line", "The close is inside the channel, in its top quarter (position 75% to 100%)."],
 ];
 const WHERE_LINE_BREAKOUT = ["Breakout up", "The first daily close above the upper line. Listed for 5 trading days, then the channel is dropped."];
-const WHERE_LL_BREAKOUT = ["Breakout up", "The latest daily close is above the Breakout above price: the highest High of the 4 candles just before the latest LL. "
+const WHERE_LL_BREAKOUT = ["Breakout up", "The latest daily close is above the highest High of the 4 candles just before the latest LL. "
   + "Shows for as long as the close stays above it; Break on is the first day of that run."];
-const WHERE_ABOVE_UPPER = ["Above upper line", "The close is over the upper line (position above 100%) but not above the Breakout above price, so it is not a breakout yet. "
+const WHERE_ABOVE_UPPER = ["Above upper line", "The close is over the upper line (position above 100%) but not above the highest High of the 4 candles just before the latest LL, so it is not a breakout yet. "
   + "The channel is dropped 5 trading days after that close."];
 const WHERE_BREAKDOWN = ["Breakdown", "The first daily close below the lower line. Listed for 5 trading days, then the channel is dropped."];
 const whereInfo = (title, rows, lines = []) => ({ label: "What the values of the Where column mean", title, lines: [WHERE_POSITION, ...lines], columns: ["Where", "Meaning"], rows });
@@ -129,23 +127,14 @@ const CHANNEL_P_FINAL_INFO = {
   rows: [["Entry 1", "Touch 2 of the lower line (Low within 10% of the width)."], ["Entry 2", "Touch 3 of the lower line."],
     ["\u2014", "No touch or only one so far."]],
 };
+// Every tab of the section shows the same columns: stock, Where, P-Final, Entry bar, P/B, Break on.
+const CHANNEL_ENTRY_KEY = "channel_final_at";
 const CHANNEL_COLUMNS = [TICKER,
   { key: "channel_zone", label: "Where", title: "Near lower line: position 25% or less. Near upper line: 75% or more. Above upper line: a falling channel closed over its upper line. Or the break of the channel" },
   { key: "channel_final", label: "P-Final", type: "text", info: CHANNEL_P_FINAL_INFO },
-  { key: "channel_final_at", label: "Entry day", type: "date", title: "Day of the entry shown in P-Final" },
-  { key: "channel_final_days", label: "Days ago", type: "int", title: "Trading days since that entry (0 = the latest day)" },
-  { key: "channel_touches", label: "Touches", type: "int", title: "Touches of the lower line so far (a cross of the middle between two of them)" },
-  { key: "channel_position_pct", label: "Position", type: "pctplain", title: "Latest close inside the channel: 0% = lower line, 100% = upper line" },
+  { key: CHANNEL_ENTRY_KEY, label: "Entry bar", type: "date", title: "Daily bar (the day) of the entry shown in P-Final" },
   PB,
-  { key: "channel_lower", label: "Lower line", type: "price", title: "Value of the lower line on the latest day" },
-  { key: "channel_upper", label: "Upper line", type: "price", title: "Value of the upper line on the latest day" },
-  CLOSE,
-  { key: "channel_width_pct", label: "Width", type: "pctplain", title: "Distance between the lines, in percent of the middle line" },
-  { key: "channel_slope_pct", label: "Slope / day", type: "pct", title: "Rise or fall of the lines per trading day, in percent of the price" },
-  { key: "channel_since", label: "Since", type: "date", title: "First anchor of the channel" },
-  { key: "channel_days", label: "Days", type: "int", title: "Trading days from the first anchor to the latest day" },
-  { key: "channel_break_date", label: "Break on", type: "date", title: "Day of the first close outside the lines" },
-  RSI, CAP];
+  { key: "channel_break_date", label: "Break on", type: "date", title: "Day of the first close outside the lines" }];
 // ---- Ascending: built on 2-hour bars, with the entries at the lower line (stock_entry/channel_2h.py; fields ch2_*)
 const ASCENDING = "Ascending";
 const ASCENDING_VIEW_ID = "channelascending";
@@ -191,19 +180,8 @@ const ASCENDING_COLUMNS = [TICKER,
   { key: "ch2_zone", label: "Where", info: ASCENDING_WHERE_INFO },
   { key: "ch2_final", label: "P-Final", type: "text", info: P_FINAL_INFO },
   { key: "ch2_final_at", label: "Entry bar", type: "bartime", title: "2-hour bar of the entry shown in P-Final" },
-  { key: "ch2_final_bars", label: "Bars ago", type: "int", title: "2-hour bars since that entry (0 = the latest bar)" },
-  { key: "ch2_touches", label: "Touches", type: "int", title: "Touches of the lower line so far (a cross of the middle between two of them)" },
-  { key: "ch2_position_pct", label: "Position", type: "pctplain", title: "Latest close inside the channel: 0% = lower line, 100% = upper line" },
   PB,
-  { key: "ch2_lower", label: "Lower line", type: "price", title: "Value of the lower line on the latest 2-hour bar" },
-  { key: "ch2_upper", label: "Upper line", type: "price", title: "Value of the upper line on the latest 2-hour bar" },
-  CLOSE,
-  { key: "ch2_width_pct", label: "Width", type: "pctplain", title: "Distance between the lines, in percent of the middle line" },
-  { key: "ch2_slope_pct", label: "Slope / day", type: "pct", title: "Rise of the lines per trading day (4 two-hour bars), in percent of the price" },
-  { key: "ch2_since", label: "Since", type: "bartime", title: "First anchor of the channel" },
-  { key: "ch2_bars", label: "Bars", type: "int", title: "2-hour bars from the first anchor to the latest bar" },
-  { key: "ch2_break_at", label: "Break on", type: "bartime", title: "Bar of the first close outside the lines" },
-  RSI, CAP];
+  { key: "ch2_break_at", label: "Break on", type: "bartime", title: "Bar of the first close outside the lines" }];
 const ASCENDING_VIEW = {
   id: ASCENDING_VIEW_ID, label: "Parallel Channel (2h): Ascending", mark: null, needsKey: "ch2_channel",
   chip: "Parallel Channel (1D)", tabGroup: "channel", tabLabel: ASCENDING, tabOf: "channelall",
@@ -213,24 +191,20 @@ const ASCENDING_VIEW = {
   columns: ASCENDING_COLUMNS,
   sort: { key: "ch2_final_at", dir: "desc" },   // newest entry bar first; stocks without an entry go last
 };
-// The All tab is a short list: stock, Where and these columns (the tab of each direction has every column).
-const CHANNEL_ENTRY_KEY = "channel_final_at";
-const CHANNEL_ALL_KEYS = ["channel_final", CHANNEL_ENTRY_KEY, PB.key, "channel_break_date"];
 /** The entry column of a list that mixes daily and 2-hour channels: a day or a 2-hour bar. */
 const asEntryBar = (column) => (column.key === CHANNEL_ENTRY_KEY
-  ? { ...column, label: "Entry bar", title: "Day (daily channel) or 2-hour bar (Ascending) of the entry shown in P-Final" } : column);
+  ? { ...column, title: "Day (daily channel) or 2-hour bar (Ascending) of the entry shown in P-Final" } : column);
 // First tab of the section (the one its chip opens): every channel, whatever its direction.
 const CHANNEL_ALL = {
   id: "channelall", label: "Parallel Channel (1D): All", mark: null, needsKey: "channel",
   chip: "Parallel Channel (1D)", tabGroup: "channel", tabLabel: "All",
   note: (row) => `${row.channel_type} channel since ${formatDate(row.channel_since)} \u00b7 ${row.channel_zone} \u00b7 ${formatPrice(row.channel_lower)} to ${formatPrice(row.channel_upper)}`,
-  hint: `${CHANNEL_RULE} All: ascending, descending and horizontal channels together (the other tabs show one direction each, with every column). `
+  hint: `${CHANNEL_RULE} All: ascending, descending and horizontal channels together (the other tabs show one direction each). `
     + "Ascending channels are built on 2-hour bars (see the Ascending tab); for them Entry bar / Break on show the bar. "
     + "Sorted by Entry bar, newest first.",
   rowsOf: (scanRows) => [...scanRows.filter(isDailyChannel), ...scanRows.filter(isTwoHourAscending).map(asTwoHourChannel)],
   filter: (row) => isDailyChannel(row) || isTwoHourAscending(row),
-  columns: [CHANNEL_COLUMNS[0], whereColumn("all"),
-    ...CHANNEL_ALL_KEYS.map((key) => CHANNEL_COLUMNS.find((column) => column.key === key)).map(barTimes).map(asEntryBar)],
+  columns: [CHANNEL_COLUMNS[0], whereColumn("all"), ...CHANNEL_COLUMNS.slice(2).map(barTimes).map(asEntryBar)],
   sort: { key: CHANNEL_ENTRY_KEY, dir: "desc" },   // newest entry first; channels without an entry go last
 };
 // Tabs of the stock page left out when it is opened from a list: each channel is drawn on one timeframe,
@@ -247,12 +221,11 @@ const channelView = (kind) => ({
   hint: `${CHANNEL_RULE} ${kind}: ${kind === "Horizontal" ? "the lines move less than 0.3% of the price per day" : `the lines ${kind === "Ascending" ? "rise" : "fall"} more than 0.3% of the price per day`}.`
     + (kind === "Descending" ? ` ${DESCENDING_BREAKOUT}` : "")
     + (CHANNEL_SHOWN_ZONES[kind] ? ` Only stocks whose Where is ${CHANNEL_SHOWN_ZONES[kind].join(" or ")} are listed; the others are in the All tab.` : "")
-    + ` ${CHANNEL_P_FINAL_RULE}`,
+    + ` ${CHANNEL_P_FINAL_RULE} Sorted by Entry bar, newest first.`,
   filter: (row) => row.channel === true && row.channel_type === kind
     && (!CHANNEL_SHOWN_ZONES[kind] || CHANNEL_SHOWN_ZONES[kind].includes(row.channel_zone)),
-  // Descending: the breakout level sits right after Where
-  columns: [CHANNEL_COLUMNS[0], whereColumn(kind), ...(kind === "Descending" ? [CHANNEL_BREAKOUT_LEVEL] : []), ...CHANNEL_COLUMNS.slice(2)],
-  sort: { key: "channel_position_pct", dir: "asc" },
+  columns: [CHANNEL_COLUMNS[0], whereColumn(kind), ...CHANNEL_COLUMNS.slice(2)],
+  sort: { key: CHANNEL_ENTRY_KEY, dir: "desc" },   // newest entry first; channels without an entry go last
 });
 const entryColumns = (fall) => [TICKER,
   { key: "tight_entry_date", label: "Breakout", type: "date", title: "Day the close broke above the range" },
