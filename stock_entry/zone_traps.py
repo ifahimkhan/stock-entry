@@ -9,8 +9,10 @@ Each rule looks at one clean HH (the Zone Entry) and the swings since the previo
    next HH after this one (so also after this HH, while no new HH has formed)
 4. two LLs next to each other more than MAX_LL_GAP_DAYS calendar days apart
 5. after the HH an HL formed and a later close is below that HL's close
+6. an HL sits between the last LL and the HH: the price already bounced and pulled back, so the HH is the
+   top of the second leg up and comes late
 
-Rules 1, 2 and 4 are fixed once the HH is known; rules 3 and 5 can turn true on a later bar.
+Rules 1, 2, 4 and 6 are fixed once the HH is known; rules 3 and 5 can turn true on a later bar.
 """
 from __future__ import annotations
 
@@ -27,6 +29,7 @@ TRAP_REASONS = {
     3: "Rule 3: closed above the previous HH's high after the LH breakout",
     4: f"Rule 4: more than {MAX_LL_GAP_DAYS} days between two LLs",
     5: "Rule 5: closed below the HL that followed the HH",
+    6: "Rule 6: an HL between the last LL and the HH (late HH)",
 }
 
 
@@ -76,6 +79,8 @@ def zone_trap_rules(frame: pd.DataFrame, pos: int) -> list[int]:
             rules.append(4)
     if _closed_below_hl(clean, close, pos):
         rules.append(5)
+    if len(lls) and np.any(clean[lls[-1] + 1:pos] == HL):
+        rules.append(6)
     return rules
 
 

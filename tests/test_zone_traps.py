@@ -83,6 +83,15 @@ def test_rule_5_close_below_the_hl_after_the_hh() -> None:
     assert zone_trap_rules(frame(other_label_first), HH_POS) == []
 
 
+def test_rule_6_an_hl_between_the_last_ll_and_the_hh() -> None:
+    late = [*CLEAN[:8], (96, "HL"), CLEAN[9]]                  # LL, breakout, a pullback to an HL, then the HH
+    assert zone_trap_rules(frame(late), HH_POS) == [6]
+    before_the_last_ll = [*CLEAN[:5], (97, "HL"), *CLEAN[6:]]   # an HL earlier in the fall: the HH still comes off the last LL
+    assert zone_trap_rules(frame(before_the_last_ll), HH_POS) == []
+    no_ll = [(120, "HH"), (110, "LH"), (104, "HL"), (112, "HH")]   # nothing to count from
+    assert zone_trap_rules(frame(no_ll), len(no_ll) - 1) == []
+
+
 def test_only_the_swings_since_the_previous_hh_count() -> None:
     older = [(200, "HH"), (190, "LH", "HH"), (180, "LH", "HH"), (170, "LH", "HH"), *CLEAN]
     assert zone_trap_rules(frame(older), len(older) - 1) == []
