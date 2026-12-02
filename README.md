@@ -19,6 +19,12 @@ from TradingView. To update the live site, re-run the notebook loop and push the
 workflow then recomputes the 2-hour fields of the saved scan (`python -m stock_entry.apply_two_hour_csv`, no
 downloads) and commits it. `TBC_all_stocks_summary.csv` is the notebook's one-row-per-stock view of the same data.
 
+**Pullback in Uptrend (1D):** strong, liquid stocks in an uptrend that dipped 8-20% under their 20-session closing
+high (`stock_entry/pullback.py` has the exact rules). The scan fills the fields; `python -m stock_entry.pullback`
+works them out again for the saved scan from `data/daily_bars.csv`, without downloads. In a backtest on the stored
+bars these setups beat the average stock by about one point over 20 sessions and fewer than half won: a list to
+research, not a buy signal.
+
 **Zone Entry win rate:** `python -m stock_entry.zone_backtest` replays the TBC Zone Entry lists (1D from
 `data/daily_bars.csv`, 2h from `TBC_all_stocks_bars.csv`) without hindsight: each HH is checked only on the
 bars known on the day it could be listed, with the same rules as the app (3LL-HH / 4LL-HH, 15 sessions /
