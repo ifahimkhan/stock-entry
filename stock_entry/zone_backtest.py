@@ -11,6 +11,10 @@ Trade rules (written on the page too):
   opens beyond either level the trade fills at that open. Both levels inside one candle count as a loss.
 - Timeout: neither level within MAX_SESSIONS sessions (entry day included); return at that close.
 - Open: fewer than MAX_SESSIONS sessions so far and no level hit; not counted in the win rate.
+
+Each daily trade also carries `trap`: the trap rules (zone_traps.py) its HH broke on the signal day, seen
+with the bars of that day only ("none" = no rule). The page counts only the trades the list would have
+shown: no trap rule, and not hidden by its P/B filter. The 2-hour list has no trap rules.
 """
 from __future__ import annotations
 
@@ -24,6 +28,7 @@ import pandas as pd
 from stock_entry.analysis import DAILY_SWING_BARS, at_closing_high
 from stock_entry.intraday import analyze_swings
 from stock_entry.swings import HH, PIVOT_RIGHT, hh_change_from_lh, hh_pattern
+from stock_entry.zone_traps import zone_trap_rules
 
 logger = logging.getLogger(__name__)
 
@@ -34,10 +39,12 @@ WARMUP_BARS = 100              # fewer bars than this: LL counts and the closing
 WINDOW_BARS = 500              # bars a live scan sees (daily store keeps 500; the 2-hour CSV keeps 500)
 MAX_BARS_AGO = {"1d": 15, "2h": 12}   # the app's list windows (BEFORE_ENTRY_MAX_SESSIONS / _BARS)
 PATTERNS = ("3LL-HH", "4LL-HH")
+TRAP_TIMEFRAME = "1d"          # only the daily list has trap rules
+NO_TRAP = "none"               # a daily trade that broke no trap rule on its signal day
 
 REPLAY_OVERLAP_DAYS = 7      # a daily update replays this many calendar days before the latest signal
 TRADE_COLUMNS = ["timeframe", "ticker", "hh_at", "signal_at", "pattern", "hh_close", "change_pct",
-                 "entry_at", "entry", "outcome", "exit_at", "exit", "return_pct", "sessions"]
+                 "entry_at", "entry", "outcome", "exit_at", "exit", "return_pct", "sessions", "trap"]
 FINISHED = ("win", "loss", "timeout")
 
 
@@ -50,6 +57,7 @@ class Signal:
     pattern: str
     hh_close: float
     change_pct: float | None
+    trap: str | None = None   # daily: the trap rules broken on the signal day ("4,6") or NO_TRAP
 
 
 def _zone_entry(asof: pd.DataFrame, max_bars_ago: int) -> tuple[int, str] | None:
@@ -64,10 +72,19 @@ def _zone_entry(asof: pd.DataFrame, max_bars_ago: int) -> tuple[int, str] | None
     return pos, pattern
 
 
+def signal_trap(timeframe: str, asof: pd.DataFrame, pos: int) -> str | None:
+    """Trap rules the HH at `pos` breaks with the bars of `asof` only: "4,6", NO_TRAP, or None when the
+    timeframe has no trap rules."""
+    if timeframe != TRAP_TIMEFRAME:
+        return None
+    return ",".join(str(rule) for rule in zone_trap_rules(asof, pos)) or NO_TRAP
+
+
 def _signal(timeframe: str, ticker: str, asof: pd.DataFrame, pos: int, pattern: str) -> Signal:
     change = hh_change_from_lh(asof).iloc[pos]
     return Signal(timeframe, ticker, asof["Date"].iloc[pos], asof["Date"].iloc[-1], pattern,
-                  float(asof["Close"].iloc[pos]), None if pd.isna(change) else round(float(change), 2))
+                  float(asof["Close"].iloc[pos]), None if pd.isna(change) else round(float(change), 2),
+                  signal_trap(timeframe, asof, pos))
 
 
 def confirm_signals(timeframe: str, ticker: str, bars: pd.DataFrame,
@@ -133,7 +150,7 @@ def score(signal: Signal, daily: pd.DataFrame, target: float = TARGET, stop: flo
     after = daily[pd.to_datetime(daily["Date"]).dt.normalize() > day].head(max_sessions)
     base = {"timeframe": signal.timeframe, "ticker": signal.ticker, "hh_at": signal.hh_at,
             "signal_at": signal.signal_at, "pattern": signal.pattern, "hh_close": signal.hh_close,
-            "change_pct": signal.change_pct}
+            "change_pct": signal.change_pct, "trap": signal.trap}
     if after.empty:
         return {**base, "entry_at": None, "entry": None, "outcome": "open", "exit_at": None, "exit": None,
                 "return_pct": None, "sessions": 0}
@@ -218,6 +235,8 @@ def read_trades(path) -> pd.DataFrame:
     if not path.is_file():
         return pd.DataFrame(columns=TRADE_COLUMNS)
     trades = pd.read_csv(path)
+    if "trap" not in trades.columns:   # a file saved before the trap rules were kept: fill_traps works them out
+        trades = trades.assign(trap=None)
     for column in ("hh_at", "signal_at", "entry_at", "exit_at"):
         trades[column] = pd.to_datetime(trades[column], errors="coerce")
     return trades
@@ -239,9 +258,38 @@ def rescore(trades: pd.DataFrame, daily: dict[str, pd.DataFrame]) -> pd.DataFram
             rows.append(row)
             continue
         signal = Signal(row["timeframe"], row["ticker"], row["hh_at"], row["signal_at"], row["pattern"],
-                        row["hh_close"], None if pd.isna(row["change_pct"]) else row["change_pct"])
+                        row["hh_close"], None if pd.isna(row["change_pct"]) else row["change_pct"],
+                        None if pd.isna(row["trap"]) else row["trap"])
         rows.append(score(signal, bars))
     return pd.DataFrame(rows, columns=TRADE_COLUMNS)
+
+
+def _trap_as_of(row: dict, bars: pd.DataFrame) -> str | None:
+    """Trap rules of one saved daily trade, with the bars up to its signal day; None when they cannot be found."""
+    bars = bars.dropna(subset=["High", "Low", "Close"]).sort_values("Date").reset_index(drop=True)
+    known = np.flatnonzero(pd.to_datetime(bars["Date"]) <= row["signal_at"])
+    if not len(known):
+        return None
+    end = int(known[-1])
+    asof = analyze_swings(bars.iloc[max(0, end + 1 - WINDOW_BARS):end + 1]).reset_index(drop=True)
+    at = np.flatnonzero(pd.to_datetime(asof["Date"]) == row["hh_at"])
+    return signal_trap(row["timeframe"], asof, int(at[0])) if len(at) else None
+
+
+def fill_traps(trades: pd.DataFrame, daily: dict[str, pd.DataFrame]) -> pd.DataFrame:
+    """A new frame whose daily trades without `trap` (saved before it was kept) have it worked out."""
+    values = []
+    for row in trades.to_dict("records"):
+        bars = daily.get(row["ticker"])
+        if row["timeframe"] != TRAP_TIMEFRAME or not pd.isna(row["trap"]) or bars is None:
+            values.append(row["trap"])
+            continue
+        try:
+            values.append(_trap_as_of(row, bars))
+        except Exception:  # one bad stock must not stop the update
+            logger.exception("Trap rules failed for %s", row["ticker"])
+            values.append(None)
+    return trades.assign(trap=pd.Series(values, index=trades.index, dtype=object))
 
 
 def _replay_one(args: tuple) -> list[dict]:
@@ -278,12 +326,13 @@ def update(daily: dict[str, pd.DataFrame], two_hour: dict[str, pd.DataFrame], sa
     else:
         results = [_replay_one(job) for job in jobs]
     fresh = pd.DataFrame([row for rows in results for row in rows], columns=TRADE_COLUMNS)
-    return rescore(merge_trades(saved, fresh), daily)
+    return rescore(fill_traps(merge_trades(saved, fresh), daily), daily)
 
 
 RULES = (f"Entry at the open of the session after the stock enters the list. Win = +{TARGET:.0%} before "
          f"-{STOP:.0%} (daily highs / lows; a gap through a level fills at the open; both in one candle counts as "
          f"a loss). Timeout = neither within {MAX_SESSIONS} sessions. Win rate = wins / (wins + losses). "
+         "A daily trade also keeps the trap rules its HH broke on the day it entered the list. "
          "Replayed without hindsight on the current stock list, so stocks that were dropped are missing; "
          "the 2-hour replay covers only the bars in TBC_all_stocks_bars.csv (about 4 months).")
 

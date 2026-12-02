@@ -978,7 +978,9 @@ function renderZoneWinRate(view) {
     return;
   }
   const caps = new Map(rows().map((row) => [row.ticker, row.cap_category || ""]));
-  renderWinRate(dom.winRate, zoneResults, view.tf, (ticker) => openStock(ticker), (ticker) => caps.get(ticker) || "");
+  const hidden = new Set(rows().filter((row) => !pbShown(row)).map((row) => row.ticker));   // the P/B filter of every list
+  renderWinRate(dom.winRate, zoneResults, view.tf, (ticker) => openStock(ticker), (ticker) => caps.get(ticker) || "",
+    (ticker) => !hidden.has(ticker));
 }
 
 /** Stocks ticked in each list (view id -> pick keys); kept while the page is open. */

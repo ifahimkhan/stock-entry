@@ -33,7 +33,10 @@ open, win = +5 % before -3 % on daily highs / lows (both in one candle = loss), 
 Trades are kept in `data/zone_entry_trades.csv`; normally only the new bars are replayed and open trades
 scored again (seconds). `--full` replays every bar but keeps saved trades; after changing a rule use
 `--rebuild` (starts from an empty file, a few minutes). Both workflows run it, and
-the Zone Entry lists show the win rate and every trade.
+the Zone Entry lists show the win rate and every trade. Each daily trade keeps the trap rules its HH broke
+on the day it entered the list (`trap`: `none`, or the rule numbers); the page counts only the trades the
+list would have shown (no trap rule, not hidden by the P/B filter) and gives the win rate before those
+filters in one more row.
 
 **Daily bars on disk:** `data/daily_bars.csv` keeps the latest 500 daily bars (about 2 years) of every
 stock (`stock_entry/daily_store.py`). The first scan downloads the full history from Yahoo; after that a scan

@@ -112,3 +112,47 @@ def test_a_closing_high_day_delays_the_signal_to_the_next_listed_bar(monkeypatch
     for replay in (confirm_signals, brute_force_signals):
         [later] = replay("1d", "A.NS", bars, skip=skip_day)
         assert later.hh_at == signal.hh_at and later.signal_at > signal.signal_at   # listed the next day
+
+
+def test_a_daily_signal_carries_its_trap_rules_and_a_2_hour_one_does_not(monkeypatch: pytest.MonkeyPatch) -> None:
+    from stock_entry import zone_backtest
+    from stock_entry.zone_backtest import NO_TRAP, confirm_signals, signal_trap
+
+    monkeypatch.setattr(zone_backtest, "WARMUP_BARS", 20)
+    [signal] = confirm_signals("1d", "A.NS", four_ll_then_hh())
+    assert signal.trap == "1,3"                                  # the rise took back the whole fall
+    assert score(signal, four_ll_then_hh())["trap"] == "1,3"
+    monkeypatch.setattr(zone_backtest, "zone_trap_rules", lambda frame, pos: [])
+    [clean] = confirm_signals("1d", "A.NS", four_ll_then_hh())
+    assert clean.trap == NO_TRAP
+    assert signal_trap("2h", four_ll_then_hh(), 0) is None      # the 2-hour list has no trap rules
+
+
+def test_fill_traps_works_out_the_missing_daily_ones_only(monkeypatch: pytest.MonkeyPatch) -> None:
+    from stock_entry import zone_backtest
+    from stock_entry.zone_backtest import confirm_signals, fill_traps
+
+    monkeypatch.setattr(zone_backtest, "WARMUP_BARS", 20)
+    bars = four_ll_then_hh()
+    [signal] = confirm_signals("1d", "A.NS", bars)
+    at = {"hh": str(signal.hh_at)[:10]}
+    rows = [{**trade("A.NS", "open", 0, **at), "signal_at": signal.signal_at, "trap": None},
+            {**trade("A.NS", "open", 0, **at), "signal_at": signal.signal_at, "trap": None, "timeframe": "2h"},
+            {**trade("A.NS", "win", 5, hh="2025-01-02"), "signal_at": signal.signal_at, "trap": "1"},   # saved: kept
+            {**trade("GONE.NS", "loss", -3, **at), "signal_at": signal.signal_at, "trap": None},        # no bars
+            {**trade("A.NS", "loss", -3, hh="2024-01-01"), "signal_at": signal.signal_at, "trap": None}]  # HH not in the bars
+    saved = pd.DataFrame(rows, columns=TRADE_COLUMNS)
+    filled = fill_traps(saved, {"A.NS": bars})
+    assert filled["trap"].iloc[0] == signal.trap == "1,3" and filled["trap"].iloc[2] == "1"
+    assert filled["trap"].iloc[[1, 3, 4]].isna().all() and pd.isna(saved["trap"].iloc[0])   # the input is left alone
+
+
+def test_saved_trades_without_a_trap_column_can_still_be_read(tmp_path) -> None:
+    from stock_entry.zone_backtest import read_trades, results, write_trades
+
+    old = pd.DataFrame([trade("A.NS", "win", 5)]).drop(columns="trap", errors="ignore")
+    path = tmp_path / "trades.csv"
+    old.to_csv(path, index=False)
+    assert read_trades(path)["trap"].isna().all()
+    write_trades(read_trades(path).assign(trap="4,6"), path)
+    assert results(path)["trades"][0]["trap"] == "4,6" and "trap rule" in results(path)["rules"]
