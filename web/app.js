@@ -667,6 +667,9 @@ const ALL_VIEWS = [
       { key: "ml_rank", label: "Rank", type: "int", title: "Place among all scored stocks (1 = highest score). Numbers are skipped where a stock is hidden by the RSI or P/B filter." },
       { key: "ml_score", label: "Up probability", type: "pctplain",
         title: "The model's probability that the close 5 sessions from now is above the latest close. Not a price target." },
+      { key: "ml_predicted_at", label: "Predicted on", type: "datetime",
+        title: "When the model was run on this machine to make this score (the time of this computer)" },
+      { key: "ml_data_date", label: "Bars up to", type: "date", title: "Latest daily bar the score was made from" },
       CAP, CLOSE, CHANGE, RSI],
     sort: { key: "ml_rank", dir: "asc" },
   },
@@ -745,7 +748,7 @@ const stageFields = (row) => {
     [`${DAILY}hhhl_status`]: daily, [`${DAILY}hhhl_rank`]: HHHL_RANK[daily] || 0 };
 };
 let staged = { scan: null, status: null, ml: null, rows: [] };
-/** Scan rows, each with its HH/HL stage (hhhl_status, hhhl_rank) and ML score (ml_score in %, ml_rank) once loaded. */
+/** Scan rows, each with its HH/HL stage (hhhl_status, hhhl_rank) and ML score (ml_score in %, ml_rank, ml_predicted_at, ml_data_date) once loaded. */
 const rows = () => {
   if (!state.scan) return [];
   if (!hhhlStatus && !mlData) return state.scan.rows;
@@ -754,7 +757,8 @@ const rows = () => {
     staged = { scan: state.scan, status: hhhlStatus, ml: mlData, rows: state.scan.rows.map((row) => {
       const scored = scores.get(row.ticker);
       return { ...row, ...stageFields(row),
-        ml_score: scored ? scored.score * PERCENT : null, ml_rank: scored ? scored.rank : null };
+        ml_score: scored ? scored.score * PERCENT : null, ml_rank: scored ? scored.rank : null,
+        ml_predicted_at: scored ? mlData.generated_at ?? null : null, ml_data_date: scored ? mlData.data_date ?? null : null };
     }) };
   }
   return staged.rows;
@@ -777,7 +781,7 @@ function mlHint() {
       + `average return after cost ${two(track.top_net_ret_pct)}% (${two(track.top_excess_ret_pct)}% against the average stock of the same day). `
       + `Rank correlation of score and return ${isNumber(track.rank_ic) ? track.rank_ic.toFixed(3) : DASH} (0 = no link, 1 = perfect). ${noEdge}`
     : " No track record saved yet. ";
-  return `The ${ML_TOP} stocks with RSI above ${ML_MIN_RSI} that a ${String(mlData.model).toLowerCase()} scores highest for closing above the latest close ${horizon} sessions from now (daily bars up to ${formatDate(scoredOn)}). `
+  return `The ${ML_TOP} stocks with RSI above ${ML_MIN_RSI} that a ${String(mlData.model).toLowerCase()} scores highest for closing above the latest close ${horizon} sessions from now (predicted on ${formatDateTime(mlData.generated_at)} from daily bars up to ${formatDate(scoredOn)}). `
     + `It is trained on this machine on every stock's past ${horizon}-session outcomes; "Up probability" is its score, not a price target.${stale}${past}Past results do not predict future performance. Not investment advice.`;
 }
 /** Rows of a list before the market-cap filter. */
