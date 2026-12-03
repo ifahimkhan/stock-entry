@@ -29,7 +29,7 @@ logger = logging.getLogger(__name__)
 
 BRIDGE_CLIENT = "api.streamlit.js"
 MAX_ID_LENGTH = 64
-PAGE_FILES = ("index.html", "app.js", "cards.js", "chart.js", "detail.js", "format.js", "market.js", "table.js", "theme.js", "winrate.js", "export.js", "chartzoom.js", "hhhl.js", "infotip.js", "overviewinfo.js", "styles.css")
+PAGE_FILES = ("index.html", "app.js", "cards.js", "chart.js", "detail.js", "format.js", "market.js", "table.js", "theme.js", "winrate.js", "mlrecord.js", "export.js", "chartzoom.js", "hhhl.js", "infotip.js", "overviewinfo.js", "styles.css")
 
 
 class BridgeError(Exception):
@@ -127,7 +127,7 @@ def _hh_hl(status_only: bool) -> Handler:
 
 def _ml_predictions(services: Services, request: dict[str, Any]) -> Any:
     try:
-        return read_predictions(services.settings.ml_predictions_path)
+        return read_predictions(services.settings.ml_predictions_path, services.settings.ml_live_path)
     except (OSError, ValueError) as exc:
         logger.error("Could not read the ML predictions: %s", exc)
         raise BridgeError("No ML predictions yet.") from exc

@@ -32,6 +32,9 @@ class Settings:
     hh_hl_path: Path = PROJECT_ROOT / "data" / "hh_hl_entries.json"   # written by analysis/hh_hl_entries.py
     # Today's ML scores, written on this machine by python -m stock_entry.ml.predict_job
     ml_predictions_path: Path = PROJECT_ROOT / "data" / "ml_predictions.json"
+    # The stocks the ML Prediction list showed each day, and how they did (python -m stock_entry.ml.live_record)
+    ml_history_path: Path = PROJECT_ROOT / "data" / "ml_history.csv"
+    ml_live_path: Path = PROJECT_ROOT / "data" / "ml_live.json"
     # Swing scan (TradingView.ipynb): TradingView 2-hour bars (TV_USERNAME / TV_PASSWORD), latest 500.
     swing_bars: int = 500            # same as the notebook's n_bars
     swing_detail_points: int = 30    # swing points listed in the single-stock view

@@ -38,6 +38,14 @@ on the day it entered the list (`trap`: `none`, or the rule numbers); the page c
 list would have shown (no trap rule, not hidden by the P/B filter) and gives the win rate before those
 filters in one more row.
 
+**ML Prediction accuracy:** `python -m stock_entry.ml.predict_job` (this machine; needs
+`requirements-ml.txt`) writes the scores of the ML Prediction list and keeps the stocks the list showed that
+day in `data/ml_history.csv`. `python -m stock_entry.ml.live_record` (pandas only; the daily scan runs it)
+checks every kept list against the closes that followed and writes `data/ml_live.json`: the share of each
+list that closed higher on the next session and after the model's horizon (5 sessions), its average return,
+and the same for every stock. The list's Accuracy tab shows it. A list is only good when it beats the
+all-stock number, and a few days say little.
+
 **Daily bars on disk:** `data/daily_bars.csv` keeps the latest 500 daily bars (about 2 years) of every
 stock (`stock_entry/daily_store.py`). The first scan downloads the full history from Yahoo; after that a scan
 asks only for the days it is missing (5 days to a few months, grouped by how far behind each stock is),

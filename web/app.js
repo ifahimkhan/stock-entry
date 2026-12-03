@@ -11,6 +11,7 @@ import { MARKET_HOURS_TEXT, isMarketHours } from "./market.js";
 import { DASH, el, formatAngle, formatBarTime, formatDate, formatDateTime, formatPercent, formatPrice, isNumber } from "./format.js";
 import { renderTable, sortRows } from "./table.js";
 import { renderWinRate } from "./winrate.js";
+import { renderMlRecord } from "./mlrecord.js";
 import { renderHhHl } from "./hhhl.js";
 import { downloadCsv, exportDate, toCsv } from "./export.js";
 import { initThemeToggle } from "./theme.js";
@@ -29,7 +30,7 @@ const RSI = { key: "rsi", label: "RSI", type: "num2" };
 const CAP = { key: "cap_category", label: "Cap", type: "text" };
 // Low price-to-book stocks of these market-cap groups are left out of every list (Large caps are not filtered).
 // A stock without a P/B stays; search still opens a hidden stock. Empty the set to list them all again.
-const ML_TOP = 30;            // ML Prediction: this many best-scored stocks are listed
+const ML_TOP = 10;            // ML Prediction: this many best-scored stocks are listed
 const ML_MIN_RSI = 45;        // ML Prediction: only stocks with a daily RSI above this are listed
 const ML_T_RELIABLE = 2;      // |t| of the rank correlation below this: no better than chance
 const MIN_PB = 2;
@@ -657,21 +658,22 @@ const ALL_VIEWS = [
   {
     id: "ml", label: `ML Prediction: top ${ML_TOP}`, mark: null,
     chip: "ML Prediction",
-    note: (row) => `Up probability ${isNumber(row.ml_score) ? `${row.ml_score.toFixed(1)}%` : DASH} · rank ${row.ml_rank ?? DASH}`,
+    note: (row) => `Up probability ${isNumber(row.ml_score) ? `${row.ml_score.toFixed(1)}%` : DASH} · rank ${row.ml_place ?? DASH} (${row.ml_rank ?? DASH} of all scored)`,
     hint: "The stocks a random forest scores highest for closing higher 5 sessions from now.",
     hintOf: () => mlHint(),
-    // The best ML_TOP of the stocks the page shows with RSI above ML_MIN_RSI (both filters run first, so the list is full).
+    // The RSI and P/B filters run first, the ranking after: ml_place 1 is the best score among the stocks that pass.
     rowsOf: (all) => all.filter((row) => isNumber(row.ml_rank) && pbShown(row) && isNumber(row.rsi) && row.rsi > ML_MIN_RSI)
-      .sort((a, b) => a.ml_rank - b.ml_rank).slice(0, ML_TOP),
+      .sort((a, b) => a.ml_rank - b.ml_rank).slice(0, ML_TOP).map((row, index) => ({ ...row, ml_place: index + 1 })),
     columns: [TICKER,
-      { key: "ml_rank", label: "Rank", type: "int", title: "Place among all scored stocks (1 = highest score). Numbers are skipped where a stock is hidden by the RSI or P/B filter." },
+      { key: "ml_place", label: "Rank", type: "int", title: `Place among the stocks that pass the filters (RSI above ${ML_MIN_RSI}, not hidden by the P/B filter): 1 = highest score of those.` },
+      { key: "ml_rank", label: "Of all scored", type: "int", title: "Place among every scored stock, before the RSI and P/B filters" },
       { key: "ml_score", label: "Up probability", type: "pctplain",
         title: "The model's probability that the close 5 sessions from now is above the latest close. Not a price target." },
       { key: "ml_predicted_at", label: "Predicted on", type: "datetime",
         title: "When the model was run on this machine to make this score (the time of this computer)" },
       { key: "ml_data_date", label: "Bars up to", type: "date", title: "Latest daily bar the score was made from" },
       CAP, CLOSE, CHANGE, RSI],
-    sort: { key: "ml_rank", dir: "asc" },
+    sort: { key: "ml_place", dir: "asc" },
   },
   {
     id: "all", label: "All stocks", mark: null,
@@ -910,8 +912,11 @@ let zoneResultsAsked = false;
 let zoneResultsError = null;
 const ZONE_TABS = [{ id: "stocks", label: "Stocks" }, { id: "winrate", label: "Win rate" }];
 const HHHL_TABS = [{ id: "stocks", label: "Stocks" }, { id: "winrate", label: "Results" }];
-/** Lists with a second tab beside the stocks: TBC Zone Entry (win rate) and TBC Zone Entry Sequence (results). */
-const tabsOf = (view) => (view.group === "before" ? ZONE_TABS : view.group === "hhhl" ? HHHL_TABS : null);
+const ML_TABS = [{ id: "stocks", label: "Stocks" }, { id: "winrate", label: "Accuracy" }];
+/** Lists with a second tab beside the stocks: TBC Zone Entry (win rate), TBC Zone Entry Sequence (results)
+ *  and ML Prediction (how the earlier lists did). */
+const tabsOf = (view) => (view.group === "before" ? ZONE_TABS : view.group === "hhhl" ? HHHL_TABS
+  : view.id === "ml" ? ML_TABS : null);
 let hhhlResults = null;
 let hhhlResultsAsked = false;
 let hhhlResultsError = null;
@@ -964,6 +969,10 @@ function renderZoneWinRate(view) {
   if (!show) return;
   if (view.group === "hhhl") {
     renderHhHlResults();
+    return;
+  }
+  if (view.id === "ml") {
+    renderMlRecord(dom.winRate, mlData, mlError, (ticker) => openStock(ticker));
     return;
   }
   if (!zoneResultsAsked) {

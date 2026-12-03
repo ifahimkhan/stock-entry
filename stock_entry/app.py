@@ -156,7 +156,7 @@ def create_app(settings: Settings, fetch: Fetch | None = None,
     def get_ml_predictions() -> tuple[Response, int]:
         """Today's ML score per stock and the model's track record (data/ml_predictions.json)."""
         try:
-            return _ok(read_predictions(settings.ml_predictions_path))
+            return _ok(read_predictions(settings.ml_predictions_path, settings.ml_live_path))
         except (OSError, ValueError) as exc:
             logger.error("Could not read %s: %s", settings.ml_predictions_path.name, exc)
             return _fail("No ML predictions yet. Run python -m stock_entry.ml.predict_job first.", 500)

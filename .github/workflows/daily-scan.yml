@@ -58,6 +58,9 @@ jobs:
         # Rewrites data/hh_hl_entries.json from the daily bars (about 2 minutes); never fails the scan commit.
         run: python analysis/hh_hl_entries.py --app-only || echo "HH/HL entries study failed; the scan is still committed."
 
+      - name: ML Prediction accuracy (how the earlier lists did)
+        run: python -m stock_entry.ml.live_record || echo "ML list record failed; the scan is still committed."
+
       - name: Commit scan results
         env:
           FORCE: ${{ inputs.force }}   # empty on scheduled runs
@@ -79,7 +82,7 @@ jobs:
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/scan_latest.json data/fundamentals.json data/daily_bars.csv data/zone_entry_trades.csv data/hh_hl_entries.json
+          git add data/scan_latest.json data/fundamentals.json data/daily_bars.csv data/zone_entry_trades.csv data/hh_hl_entries.json data/ml_history.csv data/ml_live.json
           git commit -m "$message"
           for attempt in 1 2 3; do   # someone may push at the same moment: rebase onto it and try again
             if git pull --rebase && git push; then

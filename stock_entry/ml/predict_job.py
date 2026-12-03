@@ -5,7 +5,8 @@
 
 Runs on this machine, not on the live site: it trains the random forest of stock_entry/ml on
 data/daily_bars.csv (every row whose outcome is known) and scores the latest day. The file it writes,
-data/ml_predictions.json, is what the page reads; commit and push it to publish.
+data/ml_predictions.json, is what the page reads; commit and push it to publish. The job then keeps today's
+list in data/ml_history.csv and checks the earlier lists (stock_entry/ml/live_record.py -> data/ml_live.json).
 
 The same file carries the model's walk-forward track record (trained only on the past, scored on the days
 that followed), so the page shows how the scores did before, next to the scores of today.
@@ -109,6 +110,10 @@ def run(settings: Settings, cfg: MlConfig, with_track: bool = True) -> int:
     path.write_text(json.dumps(result, separators=(",", ":")), encoding="utf-8")
     best = ", ".join(f"{row['ticker']} {row['score']:.2f}" for row in result["predictions"][:5])
     logger.info("Saved %d scores for %s to %s. Highest: %s", len(result["predictions"]), result["data_date"], path.name, best)
+    from stock_entry.ml.live_record import run as keep_record   # imported here: live_record reads this file's output
+
+    if keep_record(settings) != 0:   # the scores are saved; only the record of the lists is missing
+        logger.warning("The record of the published lists was not updated")
     return 0
 
 
