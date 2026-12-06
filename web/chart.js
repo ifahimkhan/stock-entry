@@ -22,6 +22,11 @@ const ENTRY_GAP = 12;             // px an E1 / E2 text sits under the HL / LL t
 const TIME_LENGTH = 16;           // "2026-11-25 13:15": a bar with a time of day (2-hour bars)
 const SWING_ABOVE = new Set(["HH", "LH"]);   // swing highs are written above the candle, swing lows below
 const SWING_UP = new Set(["HH", "HL"]);      // higher high / higher low: the up colour
+const MOON_FILL = { Blue: "var(--moon-blue, #3b82f6)", Red: "var(--moon-red, #ef4444)" };   // MFinal of a daily bar
+const MOON_TINT = 0.07;          // opacity of the background behind the bars of a moon phase
+const MOON_RADIUS = 5;           // the circle on the first bar of a moon phase
+const MOON_GAP = 10;             // px between the candle and the centre of its moon circle
+const MOON_LABEL_ROOM = 14;      // more room when a swing label, an MRI mark or an entry mark sits on that side
 const STATUS_TEXT ={ entry: "Entry", wait: "Wait", breakout: "Breakout (valid)" };
 // The breakout / wait / entry marks of the daily cycle: kept in the code, not drawn (as the hidden
 // Entry today / Waiting lists). Set to true to draw them and their legend again.
@@ -151,6 +156,39 @@ function drawMarks(root, bars, scales, width, markY) {
   root.append(label);
 }
 
+/** Centre of the moon circle of a bar: above its high after a new moon, under its low after a full moon. */
+function moonY(bar, scales, candles) {
+  const bullishMri = Boolean(bar.mri_mark) && bar.mri_mark.endsWith("bull");
+  const swingAbove = Boolean(bar.swing_label) && SWING_ABOVE.has(bar.swing_label);
+  const swingBelow = Boolean(bar.swing_label) && !swingAbove;
+  if (bar.moon_event === "New Moon") {
+    const texts = (swingAbove ? 1 : 0) + (candles && bar.mri_mark && !bullishMri ? 2 : 0);
+    return Math.max(MOON_RADIUS + 1, scales.y(candles ? bar.High : bar.Close) - MOON_GAP - texts * MOON_LABEL_ROOM);
+  }
+  const texts = (swingBelow ? 1 : 0) + (candles && bullishMri ? 1 : 0) + (bar.entry_mark ? 1 : 0);
+  return Math.min(scales.height - MOON_RADIUS - 1, scales.y(candles ? bar.Low : bar.Close) + MOON_GAP + texts * MOON_LABEL_ROOM);
+}
+
+/** Moon phases of daily bars (bar.mfinal, bar.moon_event): a faint red background from a new moon to the
+ *  full moon and a blue one after it; a red circle above the high of the first bar after a new moon, a blue one
+ *  under the low of the first bar after a full moon (beyond any text written at that candle). Bars without mfinal (2-hour bars) draw nothing. */
+function drawMoon(root, bars, scales, candles) {
+  const left = MARGIN.left;
+  const right = MARGIN.left + scales.plotWidth;
+  bars.forEach((bar, index) => {
+    const fill = MOON_FILL[bar.mfinal];
+    if (!fill) return;
+    const from = Math.max(left, scales.x(index) - scales.slot / 2);
+    const to = Math.min(right, scales.x(index) + scales.slot / 2);
+    root.append(svg("rect", { x: from, y: MARGIN.top, width: Math.max(0, to - from), height: scales.plotHeight },
+      `fill: ${fill}; opacity: ${MOON_TINT}; stroke: none`));
+    if (!bar.moon_event) return;
+    const cy = moonY(bar, scales, candles);
+    const circle = svg("circle", { cx: scales.x(index), cy, r: MOON_RADIUS }, `fill: ${fill}; opacity: 0.85; stroke: var(--surface); stroke-width: 1`);
+    root.append(circle);
+  });
+}
+
 /** MRI marks on candles: "SPV" / "PV" under the low of a bullish candle, over the marks of a bearish one. */
 function drawMriMarks(root, bars, scales) {
   bars.forEach((bar, index) => {
@@ -208,6 +246,7 @@ function tooltipContent(bar, candles) {
     kind && el("div", { class: "badge" }, [el("span", { class: `mark ${kind}` }), el("span", { text: STATUS_TEXT[kind] })]),
     bar.swing_label && el("div", { class: "tip-date", text: `Swing ${bar.swing_label}` }),
     bar.entry_text && el("div", { class: "tip-date", text: `P-Final ${bar.entry_text}` }),
+    bar.mfinal && el("div", { class: "tip-date", text: `MFinal ${bar.mfinal}${bar.moon_event ? ` · ${bar.moon_event}` : ""}` }),
     [bar.mri_mark && `MRI ${bar.mri_mark}`, bar.smc_event, bar.ma_signal && `EMA ${bar.ma_signal}`].some(Boolean)
       && el("div", { class: "tip-date", text: [bar.mri_mark && `MRI ${bar.mri_mark}`, bar.smc_event, bar.ma_signal && `EMA ${bar.ma_signal}`].filter(Boolean).join(" · ") }),
   ];
@@ -272,6 +311,7 @@ export function renderChart(container, history, mode = "candles", height = HEIGH
     viewBox: `0 0 ${width} ${height}`, height, role: "img",
     "aria-label": `${kind} from ${formatDate(bars[0].Date, true)} to ${formatDate(bars[bars.length - 1].Date, true)} ${SHOW_CYCLE_MARKS ? " with breakout, wait and entry marks" : ""}. The same data is in the table below.`,
   });
+  drawMoon(root, bars, scales, candles);   // behind everything else
   drawAxes(root, bars, scales, width);
   if (candles) drawCandles(root, bars, scales);
   else drawLine(root, bars, scales);

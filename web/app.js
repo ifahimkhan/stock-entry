@@ -687,11 +687,15 @@ const ALL_VIEWS = [
   },
 ];
 // List columns kept in the code but not shown (remove a type here to show them again): the LL\u2192LL and LL\u2192HL angles.
+const MFINAL = { key: `${DAILY}mfinal`, label: "MFinal", type: "moon",
+  title: "Moon phase of the latest day: Red from a new moon to the full moon, Blue from the full moon to the next new moon. The same for every stock on the same day." };
 const HIDDEN_COLUMN_TYPES = new Set(["angle"]);
 const VIEWS = ALL_VIEWS.filter((view) => !HIDDEN_VIEWS.has(view.id))
   .map((view) => {
     const shown = view.columns.filter((column) => !HIDDEN_COLUMN_TYPES.has(column.type));
-    return { ...view, columns: shown.includes(PB) ? shown : [...shown, PB] };
+    const withPb = shown.includes(PB) ? shown : [...shown, PB];
+    // Every list of the 1-day swing analysis ends with MFinal, the moon phase of the latest day.
+    return { ...view, columns: view.prefix === DAILY ? [...withPb, MFINAL] : withPb };
   });
 
 const $ = (id) => document.getElementById(id);

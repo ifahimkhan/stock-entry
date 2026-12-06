@@ -117,3 +117,7 @@ Tests: `.venv\Scripts\python -m pytest --cov=stock_entry`
 - `tests/` - pytest suite
 
 Not investment advice.
+
+## MFinal (moon phase)
+
+`stock_entry/moon.py` ports TradingView's "Moon phases" indicator to the daily bars. **MFinal** is `Red` from a new moon to the full moon and `Blue` from the full moon to the next new moon; it changes on the first day that closes after the moon. It is shown as a column of every 1-day swing list and of the Swings 1D table, and as a red / blue background with a circle on the change day in the daily chart. The phase depends on the date only, so every stock has the same MFinal on the same day. `python -m stock_entry.moon` fills the saved scan without downloads.

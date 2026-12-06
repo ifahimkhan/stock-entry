@@ -124,6 +124,8 @@ function legendItems(drawn, channel, swings, twoHour = false, entries = twoHour)
     ...(swings ? [item(el("span", { class: "tag", text: "HH" }), `HH / HL / LH / LL swing label (${twoHour ? "2h" : "1D"}, Clean)`)] : []),
     ...(entries ? [item(el("span", { class: "tag", text: "E1" }), "E1 / E2: Entry 1 / Entry 2 at the lower line (P-Final)")] : []),
     ...(channel ? [item(el("span", { class: "line channel" }), channel)] : []),
+    ...(!twoHour ? [item(el("span", { class: "mark moon-blue" }), "MFinal Blue: first day after a full moon (under the candle); blue background until the new moon"),
+      item(el("span", { class: "mark moon-red" }), "MFinal Red: first day after a new moon (above the candle); red background until the full moon")] : []),
   ];
 }
 
@@ -243,6 +245,10 @@ const P_FINAL_COLUMN = { key: "p_final", label: "P-Final", type: "text",
   title: "Rising 2-hour parallel channel: Entry 1 = touch 2 of its lower line, Entry 2 = touch 3 (a bar's High must reach the middle line between two touches)" };
 const DAILY_P_FINAL_COLUMN = { ...P_FINAL_COLUMN,
   title: "Daily parallel channel (Descending / Horizontal): Entry 1 = touch 2 of its lower line, Entry 2 = touch 3 (a day's High must reach the middle line between two touches)" };
+// Daily table only: the moon phase of the day (stock_entry/moon.py), a confirmation next to Final.
+// Written on the first day of a phase only; the days after it keep that colour until the next one.
+const MFINAL_COLUMN = { key: "mfinal_first", label: "MFinal", type: "moon",
+  title: "Moon phase, written on its first day: Red on the first day that closes after a new moon, Blue on the first day that closes after a full moon. The days after it stay in that phase until the next one." };
 const barColumns = (frame, pFinal = false) => [
   { key: "time", label: frame.prefix ? "Day" : "2h bar", type: frame.timeType },
   { key: "open", label: "Open", type: "price" },
@@ -254,6 +260,7 @@ const barColumns = (frame, pFinal = false) => [
   { key: "raw_label", label: "Status", type: "text", title: "status: the raw HH / HL / LH / LL label" },
   { key: "label", label: "Clean", type: "text", title: "status_clean: the label after the clean-up" },
   { key: "final", label: "Final", type: "text", title: FINAL_TITLE },
+  ...(frame.prefix ? [MFINAL_COLUMN] : []),
   ...(pFinal ? [frame.prefix ? DAILY_P_FINAL_COLUMN : P_FINAL_COLUMN] : []),
   { key: "ang_ll_ll", label: "LL→LL", type: "angle", title: "ang_LL_LL" },
   { key: "ang_ll_hl", label: "LL→HL", type: "angle", title: "ang_LL_HL" },
@@ -272,7 +279,7 @@ const barRow = (bar) => {
     bar.entry_2 && ENTRY_2,
     bar.lh_breakout && `LH breakout > ${formatPrice(bar.lh_breakout_level)}`,
   ].filter(Boolean);
-  return { ...bar, final: merged.length ? merged.join(", ") : null };
+  return { ...bar, final: merged.length ? merged.join(", ") : null, mfinal_first: bar.moon_event ? bar.mfinal : null };
 };
 
 /** The stock's Final status of the daily bars: the latest day whose Final cell (Swings 1D) is filled.

@@ -202,6 +202,10 @@ input[type="search"] {
 .mark.entry { background: var(--good); clip-path: polygon(50% 0, 100% 100%, 0 100%); }
 .mark.wait { background: var(--warning); border-radius: 2px; }
 .mark.breakout { background: var(--series); border-radius: 50%; }
+.mark.moon-blue { background: var(--moon-blue, #3b82f6); border-radius: 50%; }
+.mark.moon-red { background: var(--moon-red, #ef4444); border-radius: 50%; }
+td.moon-blue { color: var(--moon-blue, #3b82f6); font-weight: 600; }
+td.moon-red { color: var(--moon-red, #ef4444); font-weight: 600; }
 
 /* The table is the wide-screen list; phones use the cards. */
 .list-pane .table-wrap { display: none; }
