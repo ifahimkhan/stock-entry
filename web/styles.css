@@ -197,6 +197,11 @@ input[type="search"] {
 .badge-entry, .badge-wait, .badge-breakout { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 6px; border: 1px solid; }
 .badge-entry { color: var(--up-text); border-color: rgba(16, 185, 129, 0.35); background: rgba(16, 185, 129, 0.12); }
 .badge-wait { color: var(--warn-text); border-color: rgba(245, 158, 11, 0.35); background: rgba(245, 158, 11, 0.12); }
+.badge-exit { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 6px; border: 1px solid rgba(239, 68, 68, 0.35); color: var(--down-text); background: rgba(239, 68, 68, 0.12); }
+td .badge { white-space: nowrap; }
+.rules { margin: 0 0 10px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); font-size: 12.5px; color: var(--ink-2); }
+.rules summary { cursor: pointer; font-weight: 600; color: var(--ink); }
+.rules ol { margin: 8px 0 2px; padding-left: 20px; display: grid; gap: 4px; }
 .badge-breakout { color: var(--info-text); border-color: rgba(59, 130, 246, 0.35); background: rgba(59, 130, 246, 0.12); }
 .mark { width: 9px; height: 9px; flex: none; display: inline-block; }
 .mark.entry { background: var(--good); clip-path: polygon(50% 0, 100% 100%, 0 100%); }

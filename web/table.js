@@ -32,6 +32,7 @@ function cell(column, row) {
     case "crore": return el("td", { class: "num", text: isNumber(value) ? CRORE.format(value) : DASH });
     case "num2": return el("td", { class: "num", text: isNumber(value) ? value.toFixed(2) : DASH });
     case "screens": return el("td", { text: row.screens || DASH, class: row.screens ? "" : "dim" });
+    case "badge": return el("td", {}, value ? [el("span", { class: `badge badge-${column.kinds[value] || "breakout"}`, text: value })] : [el("span", { class: "dim", text: DASH })]);
     case "moon": return el("td", { text: value || DASH, class: value ? `moon-${String(value).toLowerCase()}` : "dim" });
     case "flag": return el("td", { text: value === true ? "Yes" : DASH, class: value === true ? "" : "dim" });
     case "date": return el("td", { text: formatDate(value) });

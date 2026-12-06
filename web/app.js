@@ -7,6 +7,7 @@ import {
 } from "./api.js";
 import { renderDetail, renderDetailMessage } from "./detail.js";
 import { renderCards } from "./cards.js";
+import { gapUpViews } from "./gapup.js";
 import { MARKET_HOURS_TEXT, isMarketHours } from "./market.js";
 import { DASH, el, formatAngle, formatBarTime, formatDate, formatDateTime, formatPercent, formatPrice, isNumber } from "./format.js";
 import { renderTable, sortRows } from "./table.js";
@@ -655,6 +656,7 @@ const ALL_VIEWS = [
   CHANNEL_ALL, ASCENDING_VIEW, channelView("Descending"), channelView("Horizontal"),
   ENTRY_FIRED_VIEW,
   PULLBACK_VIEW,
+  ...gapUpViews({ TICKER, CLOSE, RSI, CAP }),
   {
     id: "ml", label: `ML Prediction: top ${ML_TOP}`, mark: null,
     chip: "ML Prediction",
@@ -706,7 +708,7 @@ const dom = {
   toTop: $("to-top"), confirm: $("scan-confirm"), confirmText: $("confirm-text"), confirmRun: $("confirm-run"),
   confirmCancel: $("confirm-cancel"), marketWarning: $("market-warning"), marketWarningText: $("market-warning-text"),
   searchForm: $("search-form"), searchInput: $("search-input"), tickerList: $("ticker-list"),
-  listTitle: $("list-title"), listCount: $("list-count"), listHint: $("list-hint"), winRate: $("win-rate"),
+  listTitle: $("list-title"), listCount: $("list-count"), listHint: $("list-hint"), listRules: $("list-rules"), listRulesItems: $("list-rules-items"), winRate: $("win-rate"),
   listTabs: $("list-tabs"), listPane: document.querySelector(".list-pane"),
   pickBar: $("pick-bar"),
   table: $("stock-table"), listEmpty: $("list-empty"), detail: $("detail"), capFilter: $("cap-filter"),
@@ -1081,6 +1083,8 @@ function renderList() {
   }
   if (view.tf && view.tf !== "1d" && state.scan) hint += sourceNote(rows());
   dom.listHint.textContent = hint;
+  dom.listRules.hidden = !view.rules;   // the collapsible Strategy Rules banner of a list that has rules
+  dom.listRulesItems.replaceChildren(...(view.rules || []).map((rule) => el("li", { text: rule })));
   renderListTabs(view);
   renderZoneWinRate(view);
   const shown = state.query.trim() ? `${visible.length} of ${inView.length}` : String(inView.length);

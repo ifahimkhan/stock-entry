@@ -8,6 +8,7 @@ from typing import Callable
 
 import pandas as pd
 
+from stock_entry import gap_up
 from stock_entry.config import Settings
 from stock_entry.daily_store import DailyBarStore
 from stock_entry.fundamentals import FetchOne, FundamentalsService, fetch_from_yahoo
@@ -22,6 +23,18 @@ from stock_entry.two_hour_csv import CsvFirstTwoHourBars, CsvTwoHourBars
 
 Fetch = Callable[[list[str]], dict[str, pd.DataFrame]]
 logger = logging.getLogger(__name__)
+
+
+def after_scan_steps(daily_store: DailyBarStore, settings: Settings) -> Callable[[], None]:
+    """What runs once a scan is saved: write the daily bars, then the steps that need every stock's bars
+    together (the market state of the Positive Gap-Up Screener)."""
+    def steps() -> None:
+        daily_store.save()
+        try:
+            gap_up.run(settings)
+        except Exception:   # the scan itself is saved; only the market state of the gap-up list is missing
+            logger.exception("Gap-up market state failed")
+    return steps
 
 
 @dataclass(frozen=True)
@@ -80,7 +93,7 @@ def build_services(settings: Settings, fetch: Fetch | None = None,
                                        settings.fundamentals_max_age_days, settings.fundamentals_workers)
     scanner = Scanner(load_universe, fetch, store, settings.batch_size, settings.max_failed_share,
                       enrich=fundamentals.enrich, refetch=refetch, swing_fetch=swing_fetch,
-                      after_scan=daily_store.save if daily_store is not None else None)
+                      after_scan=after_scan_steps(daily_store, settings) if daily_store is not None else None)
     history = HistoryService(fetch, settings.history_cache_seconds, settings.detail_rows,
                              swing_fetch=swing_fetch, swing_points=settings.swing_detail_points,
                              two_hour_rows=settings.two_hour_detail_rows,
