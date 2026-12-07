@@ -8,6 +8,7 @@ import {
 import { renderDetail, renderDetailMessage } from "./detail.js";
 import { renderCards } from "./cards.js";
 import { gapUpViews } from "./gapup.js";
+import { mriZoneViews } from "./mrizones.js";
 import { MARKET_HOURS_TEXT, isMarketHours } from "./market.js";
 import { DASH, el, formatAngle, formatBarTime, formatDate, formatDateTime, formatPercent, formatPrice, isNumber } from "./format.js";
 import { renderTable, sortRows } from "./table.js";
@@ -655,6 +656,7 @@ const ALL_VIEWS = [
   ENTRY_FIRED_VIEW,
   PULLBACK_VIEW,
   ...gapUpViews({ TICKER, CLOSE, RSI, CAP }),
+  ...mriZoneViews({ TICKER, CLOSE, RSI, CAP }),
   {
     id: "ml", label: `ML Prediction: top ${ML_TOP}`, mark: null,
     chip: "ML Prediction",

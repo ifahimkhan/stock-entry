@@ -1,0 +1,84 @@
+"""Near PV / SPV zone: stocks whose price is inside or just above an active bullish SPV or PV zone."""
+from __future__ import annotations
+
+import json
+from dataclasses import replace
+
+import pandas as pd
+import pytest
+
+from stock_entry.mri_zones import (APPROACHING, INSIDE_ZONE, LEAVING, NEAR_PCT, PV, SPV, empty_zones, safe_zone_fields,
+                                   zone_fields)
+from stock_entry.smc import PV_BULL, SPV_BEAR, SPV_BULL
+
+pytestmark = pytest.mark.unit
+
+
+def frame(closes: list[float], marks: dict[int, tuple[str, float, float]], lows: dict[int, float] | None = None) -> pd.DataFrame:
+    """Bars with the given closes (low = close - 1, high = close + 1); marks: confirm bar -> (label, zone high, zone low)."""
+    data = pd.DataFrame({"Date": pd.bdate_range("2026-01-01", periods=len(closes)), "Close": closes})
+    data["High"], data["Low"] = data["Close"] + 1, data["Close"] - 1
+    for at, low in (lows or {}).items():
+        data.loc[at, "Low"] = low
+    data["mri_signal"], data["mri_zone_high"], data["mri_zone_low"], data["mri_zone_bar"] = "", float("nan"), float("nan"), float("nan")
+    for at, (label, high, low) in marks.items():
+        data.loc[at, ["mri_signal", "mri_zone_high", "mri_zone_low", "mri_zone_bar"]] = [label, high, low, at - 1]
+    return data
+
+
+FALL = [120.0, 118.0, 116.0, 114.0, 112.0, 110.0, 108.0, 106.0, 104.0, 102.0]
+
+
+def test_a_price_just_above_an_active_zone_is_near_it() -> None:
+    found = zone_fields(frame(FALL, {2: (SPV_BULL, 100.0, 96.0)}))
+    assert (found["zone_near"], found["zone_kind"], found["zone_position"]) == (True, SPV, "Above")
+    assert (found["zone_high"], found["zone_low"], found["zone_date"], found["zone_sessions"]) == (100.0, 96.0, "2026-01-02", 7)
+    assert found["zone_distance_pct"] == round((102.0 - 100.0) / 102.0 * 100, 2) and found["zone_move"] == APPROACHING
+    assert found["spv_near"] is True and found["pv_near"] is False and set(found) == set(empty_zones())
+    far = zone_fields(frame([value + 10 for value in FALL], {2: (SPV_BULL, 100.0, 96.0)}))
+    assert far["zone_near"] is False and far["spv_near_distance_pct"] > NEAR_PCT        # the distance is still told
+
+
+def test_inside_a_zone_and_moving_away_from_it() -> None:
+    inside = zone_fields(frame(FALL[:-1] + [99.0], {2: (PV_BULL, 100.0, 97.5)}))
+    assert (inside["zone_kind"], inside["zone_position"], inside["zone_distance_pct"], inside["zone_move"]) == (PV, "Inside", 0.0, INSIDE_ZONE)
+    rising = [100.5, 100.6, 100.8, 101.0, 101.2, 101.4, 101.6, 101.8, 102.0, 102.2]
+    assert zone_fields(frame(rising, {1: (SPV_BULL, 100.0, 96.0)}))["zone_move"] == LEAVING
+
+
+def test_a_zone_that_was_traded_through_or_is_bearish_does_not_count() -> None:
+    broken = zone_fields(frame(FALL, {2: (SPV_BULL, 100.0, 96.0)}, lows={5: 95.0}))
+    assert broken == empty_zones() and broken["zone_near"] is False
+    assert zone_fields(frame(FALL, {2: (SPV_BEAR, 100.0, 96.0)})) == empty_zones()
+    assert zone_fields(frame(FALL, {})) == empty_zones()
+    assert zone_fields(frame(FALL, {2: (SPV_BULL, 100.0, 96.0)}).drop(columns="mri_signal")) == empty_zones()
+
+
+def test_the_nearest_zone_of_each_kind_is_used() -> None:
+    marks = {1: (SPV_BULL, 80.0, 76.0), 2: (SPV_BULL, 100.5, 97.0), 3: (PV_BULL, 99.0, 95.0)}
+    found = zone_fields(frame(FALL, marks))
+    assert (found["spv_near_high"], found["pv_near_high"], found["zone_kind"], found["zone_high"]) == (100.5, 99.0, SPV, 100.5)
+    assert found["spv_near"] is True and found["pv_near"] is True and found["zone_both"] is True
+    assert found["pv_near_distance_pct"] == round((102.0 - 99.0) / 102.0 * 100, 2)
+
+
+def test_a_failure_never_drops_the_stock_and_the_scan_gets_the_fields(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from stock_entry import mri_zones
+    from stock_entry.analysis import analyze, build_row
+    from stock_entry.config import Settings
+    from stock_entry.tickers import Ticker
+
+    assert safe_zone_fields(None) == empty_zones() and safe_zone_fields(pd.DataFrame()) == empty_zones()
+    days = pd.bdate_range("2025-01-01", periods=260)
+    prices = pd.DataFrame({"Date": days, "Open": 100.0, "High": 101.0, "Low": 99.0, "Close": 100.0, "Volume": 1000.0})
+    assert build_row(Ticker("A.NS"), analyze(prices))["zone_near"] is False
+    settings = replace(Settings(), scan_path=tmp_path / "scan.json", daily_bars_path=tmp_path / "bars.csv")
+    assert mri_zones.run(settings) == 1
+    settings.scan_path.write_text(json.dumps({"rows": [{"ticker": "A.NS"}, {"ticker": "B.NS"}]}), encoding="utf-8")
+    assert mri_zones.run(settings) == 1
+    prices.assign(Ticker="A.NS")[["Ticker", "Date", "Open", "High", "Low", "Close", "Volume"]].to_csv(settings.daily_bars_path, index=False)
+    assert mri_zones.run(settings) == 0
+    rows = json.loads(settings.scan_path.read_text(encoding="utf-8"))["rows"]
+    assert rows[0]["zone_near"] is False and rows[1] == {"ticker": "B.NS", **empty_zones()}
+    monkeypatch.setattr(mri_zones, "zone_fields", lambda bars: 1 / 0)
+    assert safe_zone_fields(prices) == empty_zones()

@@ -1,0 +1,153 @@
+"""Near PV / SPV zone: stocks whose price is inside, or just above, an active bullish SPV or PV zone.
+
+The zones are those of the MRI marks (stock_entry/smc.py): a bullish SPV is an order block candle that
+starts a fair value gap after a structure break up, a bullish PV the first fair-value-gap candle after it.
+The zone is that candle's range (mri_zone_low to mri_zone_high). It is active while no later bar has
+traded below its low.
+
+Of every active bullish zone of a kind, the one nearest to the latest close is used: the close is inside
+it, or above it by the smallest distance, (close - zone high) / close. A stock is "near" a zone when that
+distance is NEAR_PCT or less. zone_move tells whether the price has come closer to the zone over the
+latest MOVE_DAYS sessions ("Approaching"), moved away ("Leaving") or is in it ("Inside").
+
+Bullish zones only (demand under the price); bearish ones are not listed. A list to research, not a buy
+signal: the rule has not been backtested.
+
+Run `python -m stock_entry.mri_zones` to work the fields out again for the saved scan.
+"""
+from __future__ import annotations
+
+import logging
+import sys
+from typing import Any
+
+import numpy as np
+import pandas as pd
+
+from stock_entry.config import Settings
+from stock_entry.daily_store import read_store
+from stock_entry.smc import PV_BULL, SPV_BULL
+from stock_entry.store import ScanStore
+
+logger = logging.getLogger(__name__)
+NEAR_PCT = 3.0              # near: the close is this much above the zone's high, or less, or inside the zone
+MOVE_DAYS = 5               # the approach is measured against the close this many sessions ago
+PRICE_DECIMALS = 2
+PERCENT = 100.0
+SPV, PV = "SPV", "PV"
+LABEL_OF = {SPV: SPV_BULL, PV: PV_BULL}
+PREFIX_OF = {SPV: "spv_near", PV: "pv_near"}
+ABOVE, INSIDE = "Above", "Inside"
+APPROACHING, LEAVING, INSIDE_ZONE = "Approaching", "Leaving", "Inside"
+REQUIRED = ("Date", "Close", "Low", "mri_signal", "mri_zone_high", "mri_zone_low", "mri_zone_bar")
+ZONE_KEYS = ("date", "sessions", "high", "low", "position", "distance_pct", "move")
+
+
+def _empty_kind(prefix: str) -> dict[str, Any]:
+    return {prefix: False, **{f"{prefix}_{key}": None for key in ZONE_KEYS}}
+
+
+def empty_zones() -> dict[str, Any]:
+    return {"zone_near": False, "zone_both": False, "zone_kind": None, **{f"zone_{key}": None for key in ZONE_KEYS},
+            **_empty_kind(PREFIX_OF[SPV]), **_empty_kind(PREFIX_OF[PV])}
+
+
+def _distance(close: float, high: float) -> float:
+    """How far `close` is above the zone's high, as a percent of the close; 0 inside the zone."""
+    return max(0.0, float((close - high) / close * PERCENT))
+
+
+def _nearest(frame: pd.DataFrame, label: str) -> dict[str, Any] | None:
+    """The active zone of the marks `label` nearest to the latest close; None when there is none."""
+    low = frame["Low"].to_numpy(dtype=float)
+    close = frame["Close"].to_numpy(dtype=float)
+    last = len(frame) - 1
+    floor_after = np.minimum.accumulate(low[::-1])[::-1]        # lowest low from each bar to the latest one
+    best = None
+    for at in np.flatnonzero((frame["mri_signal"] == label).to_numpy()):
+        zone_high, zone_low = float(frame["mri_zone_high"].iloc[at]), float(frame["mri_zone_low"].iloc[at])
+        active = at == last or floor_after[at + 1] >= zone_low
+        if not active or not (zone_low <= zone_high) or close[last] < zone_low:
+            continue
+        distance = _distance(close[last], zone_high)
+        if best is None or distance < best["distance"] or (distance == best["distance"] and at > best["at"]):
+            best = {"at": int(at), "high": zone_high, "low": zone_low, "distance": distance}
+    if best is None:
+        return None
+    inside = bool(close[last] <= best["high"])
+    before = close[max(0, last - MOVE_DAYS)]
+    move = INSIDE_ZONE if inside else (APPROACHING if _distance(before, best["high"]) > best["distance"] else LEAVING)
+    candle = int(frame["mri_zone_bar"].iloc[best["at"]])
+    return {"date": pd.Timestamp(frame["Date"].iloc[candle]).strftime("%Y-%m-%d"), "sessions": last - best["at"],
+            "high": round(best["high"], PRICE_DECIMALS), "low": round(best["low"], PRICE_DECIMALS),
+            "position": INSIDE if inside else ABOVE, "distance_pct": round(best["distance"], PRICE_DECIMALS), "move": move}
+
+
+def zone_fields(bars: pd.DataFrame) -> dict[str, Any]:
+    """Zone fields of the latest bar of `bars` (the analysed daily bars: Date, Close, Low and the mri_
+    columns; oldest first). spv_near_* / pv_near_*: the nearest active zone of each kind; zone_*: the nearer
+    of the two, when it is within NEAR_PCT. Empty fields without bars, marks or an active zone."""
+    if not set(REQUIRED) <= set(bars.columns):
+        return empty_zones()
+    clean = bars.dropna(subset=["Close", "Low"]).reset_index(drop=True)
+    if clean.empty:
+        return empty_zones()
+    found = {kind: _nearest(clean, LABEL_OF[kind]) for kind in (SPV, PV)}
+    fields = empty_zones()
+    for kind, zone in found.items():
+        if zone is not None:
+            prefix = PREFIX_OF[kind]
+            fields = {**fields, prefix: bool(zone["distance_pct"] <= NEAR_PCT), **{f"{prefix}_{key}": zone[key] for key in ZONE_KEYS}}
+    near = [(zone["distance_pct"], kind) for kind, zone in found.items() if zone is not None and zone["distance_pct"] <= NEAR_PCT]
+    if not near:
+        return fields
+    kind = min(near)[1]                                        # the nearer zone; SPV when both are as near
+    return {**fields, "zone_near": True, "zone_both": len(near) == 2, "zone_kind": kind,
+            **{f"zone_{key}": found[kind][key] for key in ZONE_KEYS}}
+
+
+def safe_zone_fields(bars: pd.DataFrame | None) -> dict[str, Any]:
+    """zone_fields, or empty fields on any failure: a zone problem never drops the stock from the scan."""
+    if bars is None or bars.empty:
+        return empty_zones()
+    try:
+        return zone_fields(bars)
+    except Exception:
+        logger.exception("PV / SPV zone fields failed")
+        return empty_zones()
+
+
+def apply_to_scan(scan: dict[str, Any], frames: dict[str, pd.DataFrame]) -> tuple[dict[str, Any], int]:
+    """A new scan whose rows carry the zone fields of their daily bars; stocks without bars get empty fields."""
+    from stock_entry.analysis import analyze   # here, not at the top: analysis imports this module
+
+    rows = []
+    for row in scan["rows"]:
+        frame = frames.get(row["ticker"])
+        try:
+            analyzed = None if frame is None or frame.empty else analyze(frame.sort_values("Date"))
+        except (ValueError, KeyError, TypeError):
+            logger.exception("Analysis failed for %s", row["ticker"])
+            analyzed = None
+        rows.append({**row, **safe_zone_fields(analyzed)})
+    return {**scan, "rows": rows}, sum(1 for row in rows if row["zone_near"])
+
+
+def run(settings: Settings) -> int:
+    store = ScanStore(settings.scan_path)
+    scan = store.load()
+    if scan is None:
+        logger.error("No saved scan at %s: run a scan first", settings.scan_path)
+        return 1
+    if not settings.daily_bars_path.is_file():
+        logger.error("%s not found", settings.daily_bars_path)
+        return 1
+    updated, found = apply_to_scan(scan, read_store(settings.daily_bars_path))
+    store.save(updated)
+    logger.info("Near a PV / SPV zone: %d of %d stocks", found, len(updated["rows"]))
+    return 0
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    sys.exit(run(Settings()))

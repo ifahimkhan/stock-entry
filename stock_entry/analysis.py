@@ -13,6 +13,7 @@ from stock_entry.indicators import indicator_columns
 from stock_entry.intraday import analyze_swings
 from stock_entry.gap_up import safe_gap_up_fields
 from stock_entry.moon import safe_moon_fields
+from stock_entry.mri_zones import safe_zone_fields
 from stock_entry.pullback import safe_pullback_fields
 from stock_entry.signals import add_entry_signals, clean_bars
 from stock_entry.smc import smc_columns, smc_summary
@@ -76,6 +77,7 @@ def build_row(ticker: Ticker, analyzed: pd.DataFrame, swings: pd.DataFrame | Non
         **safe_pullback_fields(analyzed),
         **safe_moon_fields(analyzed),
         **safe_gap_up_fields(analyzed),
+        **safe_zone_fields(analyzed),
         **parallel_channel(analyzed),
         **two_hour_channel(two_hour_bars),
         **_swing_fields(ticker.symbol, swings),
