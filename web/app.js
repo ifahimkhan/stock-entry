@@ -213,6 +213,7 @@ const CHANNEL_ALL = {
 // so the swings of the other one are hidden (Ascending: 2-hour bars; Descending and Horizontal: daily bars).
 const HIDDEN_DETAIL_TABS = {
   [ASCENDING_VIEW_ID]: ["swings1d"], channeldescending: ["swings2h"], channelhorizontal: ["swings2h"],
+  fired: ["swings2h"],   // TBC Zone Entry 5+LL is a daily list
 };
 // Where values a channel tab lists (a tab not named here lists every one); the All tab always lists all.
 const CHANNEL_SHOWN_ZONES = { Horizontal: ["Near lower line", "Middle"] };
@@ -360,12 +361,9 @@ const ENTRY_FIRED_VIEW = {
     { key: `${DAILY}final`, label: "Final", type: "text", title: "Final status of the daily bars: Entry1, Entry2 or both on the same day" },
     { key: `${DAILY}final_at`, label: "Entry day", type: "date" },
     { key: `${DAILY}final_bars`, label: "Sessions ago", type: "int", title: "Daily bars since the entry candle (0 = the latest day)" },
-    { key: `${DAILY}final_close`, label: "Entry close", type: "price", title: "Close of the entry candle" },
-    { key: `${DAILY}before_entry_at`, label: "HH day", type: "date", title: "The latest daily HH (the Zone Entry HH the entry followed)" },
-    CLOSE, CHANGE,
     { key: `${DAILY}before_entry_pattern`, label: "Pattern", type: "pattern", llKey: `${DAILY}before_entry_ll`,
       title: "Lower lows between the previous HH and the latest daily HH" },
-    CAP, RSI],
+    RSI],
   sort: { key: `${DAILY}final_bars`, dir: "asc" },
 };
 
