@@ -50,7 +50,7 @@ class Settings:
     exclude_banks: bool = True              # banks are left out (stock_entry.tickers.is_bank)
     exclude_financials: bool = True         # ... and financial and insurance companies (tickers.is_financial)
     history_cache_seconds: int = 600
-    detail_rows: int = 130           # bars returned for the single-stock view
+    detail_rows: int = 252           # daily bars returned for the single-stock view: 12 months, the longest chart period
     # Streamlit (public) only: how soon a visitor may start another scan. Prices are daily, so a
     # fresh scan rarely changes, and back-to-back scans get the server rate-limited by Yahoo.
     scan_cooldown_seconds: int = 600

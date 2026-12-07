@@ -8,8 +8,9 @@ import { DASH, el, formatAngle, formatBarTime, formatDate, formatPercent, format
 import { renderTable } from "./table.js";
 
 const HISTORY_ROWS = 40;
-const RANGES = [{ label: "1M", bars: 22 }, { label: "3M", bars: 66 }, { label: "6M", bars: null }];
-const DEFAULT_RANGE = "3M";
+// Sessions per period (about 21 a month); 12M shows every bar the page was given (Settings.detail_rows).
+const RANGES = [{ label: "1M", bars: 22 }, { label: "3M", bars: 66 }, { label: "6M", bars: 126 }, { label: "9M", bars: 189 }, { label: "12M", bars: null }];
+const DEFAULT_RANGE = "6M";
 // Chart of the 2-hour bars (a stock opened from the Ascending list): 4 bars a session
 const TWO_HOUR_RANGES = [{ label: "1W", bars: 20 }, { label: "2W", bars: 40 }, { label: "All", bars: null }];
 const TWO_HOUR_DEFAULT_RANGE = "All";
