@@ -656,7 +656,7 @@ const ALL_VIEWS = [
   ENTRY_FIRED_VIEW,
   PULLBACK_VIEW,
   ...gapUpViews({ TICKER, CLOSE, RSI, CAP }),
-  ...mriZoneViews({ TICKER, CLOSE, RSI, CAP }),
+  ...mriZoneViews({ TICKER, CLOSE, RSI, CAP, PB }),
   {
     id: "ml", label: `ML Prediction: top ${ML_TOP}`, mark: null,
     chip: "ML Prediction",

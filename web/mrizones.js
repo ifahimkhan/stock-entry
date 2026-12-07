@@ -26,21 +26,24 @@ const text = (row, prefix, kind) => {
 };
 
 /** Columns of one list; `prefix`: "zone_" (the nearer zone), "spv_near_" or "pv_near_". */
-const columns = ({ TICKER, CLOSE, RSI, CAP }, prefix, withKind) => [TICKER,
+const columns = ({ TICKER, CLOSE, RSI, CAP, PB }, prefix, withKind) => [TICKER,
+  { key: "d1_final", label: "Final", type: "text", title: "Latest Final status of the daily bars (Swings 1D): Before Entry, Entry1, Entry2 or LH breakout" },
+  { key: "d1_mfinal", label: "MFinal", type: "moon", title: "Moon phase of the latest day: Red from a new moon to the full moon, Blue from the full moon to the next new moon" },
   { key: `${prefix}noticed`, label: "Noticed on", type: "dateyear", title: "The day the stock got near this zone: first day of the latest unbroken run of days within 3% of it" },
   ...(withKind ? [{ key: "zone_kind", label: "Zone", type: "text", title: "SPV or PV: the nearer of the two active zones" }] : []),
   { key: `${prefix}date`, label: "Zone candle", type: "dateyear", title: "Day of the SPV / PV candle" },
-  { key: `${prefix}low`, label: "Zone low", type: "price", title: "The zone stays active while price does not trade below this" },
-  { key: `${prefix}high`, label: "Zone high", type: "price" },
   CLOSE,
   { key: `${prefix}position`, label: "Price is", type: "text", title: "Latest close against the zone: Inside it, or Above its high" },
   { key: `${prefix}distance_pct`, label: "Distance %", type: "num2", title: "Latest close above the zone's high, as % of the price (0 inside the zone)" },
   { key: `${prefix}move`, label: "Move", type: "badge", kinds: MOVE_KINDS, title: "Against the close 5 sessions ago: Approaching the zone, Leaving it, or Inside it" },
   { key: `${prefix}sessions`, label: "Zone age", type: "int", title: "Sessions since the zone was confirmed" },
-  RSI, CAP];
+  RSI, CAP, PB,
+  // The zone's two prices come last, after every other column.
+  { key: `${prefix}high`, label: "Zone high", type: "price" },
+  { key: `${prefix}low`, label: "Zone low", type: "price", title: "The zone stays active while price does not trade below this" }];
 
 /**
- * @param {{TICKER: object, CLOSE: object, RSI: object, CAP: object}} shared  columns every list of the page uses
+ * @param {{TICKER: object, CLOSE: object, RSI: object, CAP: object, PB: object}} shared  columns every list of the page uses
  * @returns {object[]} the "All" list and its "SPV zone" / "PV zone" tabs
  */
 export function mriZoneViews(shared) {
