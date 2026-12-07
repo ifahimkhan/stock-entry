@@ -1,18 +1,24 @@
 // Near PV / SPV Zone (stock_entry/mri_zones.py): stocks whose price is inside, or just above, an active
 // bullish SPV or PV zone. The numbers in the texts are that module's constants, in words.
 
-import { formatDate, formatPrice } from "./format.js";
+import { formatDate, formatPrice, isNumber } from "./format.js";
 
 const NEAR_PCT = 3;
+// Lowest price-to-book a stock of each cap group may have to be listed here; a stock without a P/B stays.
+const MIN_PB = { Small: 4, Mid: 2, Large: 2 };
+const pbOk = (row) => !(isNumber(row.pb_ratio) && isNumber(MIN_PB[row.cap_category]) && row.pb_ratio < MIN_PB[row.cap_category]);
 const MOVE_KINDS = { Approaching: "wait", Inside: "entry", Leaving: "breakout" };
 const RULES = [
   "SPV zone: the range (low to high) of a bullish SPV candle, an order block candle that starts a fair value gap after a structure break up. PV zone: the range of the first fair-value-gap candle after it.",
   "Active zone: no later day has traded below the zone's low. A zone that was traded through is dropped.",
   `Near: the latest close is inside the zone, or above its high by ${NEAR_PCT}% of the price or less. Of all active zones of a kind, the one nearest to the price is used.`,
   "Move: Approaching = the price is closer to the zone than 5 sessions ago; Leaving = it has moved away; Inside = it is in the zone.",
+  "Noticed on: the day the stock got near this zone (the first day of the latest unbroken run of near days). The list is sorted by it, newest first.",
+  "Not listed: Small caps with a P/B under 4, Mid and Large caps with a P/B under 2.",
 ];
 const BASE_HINT = `Active = no later day traded below the zone's low. Near = the close is inside the zone or ${NEAR_PCT}% or less above its high. `
-  + "Bullish zones only (demand under the price). The rule has not been backtested: a list to research, not a buy signal. Not investment advice. Sorted by distance, nearest first.";
+  + "Small caps with a P/B under 4 and Mid / Large caps with a P/B under 2 are left out. "
+  + "Bullish zones only (demand under the price). The rule has not been backtested: a list to research, not a buy signal. Not investment advice. Sorted by the day the stock was noticed, newest first.";
 
 const text = (row, prefix, kind) => {
   const where = row[`${prefix}position`] === "Inside" ? "inside" : `${row[`${prefix}distance_pct`].toFixed(2)}% above`;
@@ -21,6 +27,7 @@ const text = (row, prefix, kind) => {
 
 /** Columns of one list; `prefix`: "zone_" (the nearer zone), "spv_near_" or "pv_near_". */
 const columns = ({ TICKER, CLOSE, RSI, CAP }, prefix, withKind) => [TICKER,
+  { key: `${prefix}noticed`, label: "Noticed on", type: "dateyear", title: "The day the stock got near this zone: first day of the latest unbroken run of days within 3% of it" },
   ...(withKind ? [{ key: "zone_kind", label: "Zone", type: "text", title: "SPV or PV: the nearer of the two active zones" }] : []),
   { key: `${prefix}date`, label: "Zone candle", type: "dateyear", title: "Day of the SPV / PV candle" },
   { key: `${prefix}low`, label: "Zone low", type: "price", title: "The zone stays active while price does not trade below this" },
@@ -42,15 +49,15 @@ export function mriZoneViews(shared) {
     ...base, id, label: `Near ${kind} Zone`, tabLabel: `${kind} zone`, tabOf: "mrizone",
     note: (row) => `Price ${text(row, prefix, kind)}`,
     hint: `Stocks whose latest close is near an active bullish ${kind} zone of the MRI marks (daily bars). ${BASE_HINT}`,
-    filter: (row) => row[prefix.slice(0, -1)] === true,
-    columns: columns(shared, prefix, false), sort: { key: `${prefix}distance_pct`, dir: "asc" },
+    filter: (row) => row[prefix.slice(0, -1)] === true && pbOk(row),
+    columns: columns(shared, prefix, false), sort: { key: `${prefix}noticed`, dir: "desc" },
   });
   return [
     { ...base, id: "mrizone", label: "Near PV / SPV Zone", tabLabel: "All",
       note: (row) => `Price ${text(row, "zone_", row.zone_kind)}${row.zone_both ? " · near both zones" : ""}`,
       hint: `Stocks whose latest close is near an active bullish SPV or PV zone of the MRI marks (daily bars); a stock near both is listed with the nearer one. ${BASE_HINT}`,
-      filter: (row) => row.zone_near === true,
-      columns: columns(shared, "zone_", true), sort: { key: "zone_distance_pct", dir: "asc" } },
+      filter: (row) => row.zone_near === true && pbOk(row),
+      columns: columns(shared, "zone_", true), sort: { key: "zone_noticed", dir: "desc" } },
     kindView("SPV", "mrizonespv", "spv_near_"),
     kindView("PV", "mrizonepv", "pv_near_"),
   ];

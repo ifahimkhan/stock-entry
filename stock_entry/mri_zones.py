@@ -8,7 +8,9 @@ traded below its low.
 Of every active bullish zone of a kind, the one nearest to the latest close is used: the close is inside
 it, or above it by the smallest distance, (close - zone high) / close. A stock is "near" a zone when that
 distance is NEAR_PCT or less. zone_move tells whether the price has come closer to the zone over the
-latest MOVE_DAYS sessions ("Approaching"), moved away ("Leaving") or is in it ("Inside").
+latest MOVE_DAYS sessions ("Approaching"), moved away ("Leaving") or is in it ("Inside"). The noticed date
+is the day the stock got near this zone: the first day of the latest unbroken run of days whose close was
+within NEAR_PCT of it (not before the day the zone was confirmed).
 
 Bullish zones only (demand under the price); bearish ones are not listed. A list to research, not a buy
 signal: the rule has not been backtested.
@@ -40,7 +42,7 @@ PREFIX_OF = {SPV: "spv_near", PV: "pv_near"}
 ABOVE, INSIDE = "Above", "Inside"
 APPROACHING, LEAVING, INSIDE_ZONE = "Approaching", "Leaving", "Inside"
 REQUIRED = ("Date", "Close", "Low", "mri_signal", "mri_zone_high", "mri_zone_low", "mri_zone_bar")
-ZONE_KEYS = ("date", "sessions", "high", "low", "position", "distance_pct", "move")
+ZONE_KEYS = ("date", "sessions", "high", "low", "position", "distance_pct", "move", "noticed")
 
 
 def _empty_kind(prefix: str) -> dict[str, Any]:
@@ -78,9 +80,13 @@ def _nearest(frame: pd.DataFrame, label: str) -> dict[str, Any] | None:
     before = close[max(0, last - MOVE_DAYS)]
     move = INSIDE_ZONE if inside else (APPROACHING if _distance(before, best["high"]) > best["distance"] else LEAVING)
     candle = int(frame["mri_zone_bar"].iloc[best["at"]])
+    noticed = last                                             # walk back while the close was near this zone
+    while noticed > best["at"] and _distance(close[noticed - 1], best["high"]) <= NEAR_PCT:
+        noticed -= 1
     return {"date": pd.Timestamp(frame["Date"].iloc[candle]).strftime("%Y-%m-%d"), "sessions": last - best["at"],
             "high": round(best["high"], PRICE_DECIMALS), "low": round(best["low"], PRICE_DECIMALS),
-            "position": INSIDE if inside else ABOVE, "distance_pct": round(best["distance"], PRICE_DECIMALS), "move": move}
+            "position": INSIDE if inside else ABOVE, "distance_pct": round(best["distance"], PRICE_DECIMALS), "move": move,
+            "noticed": pd.Timestamp(frame["Date"].iloc[noticed]).strftime("%Y-%m-%d")}
 
 
 def zone_fields(bars: pd.DataFrame) -> dict[str, Any]:

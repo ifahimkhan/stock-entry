@@ -35,6 +35,12 @@ def test_a_price_just_above_an_active_zone_is_near_it() -> None:
     assert (found["zone_high"], found["zone_low"], found["zone_date"], found["zone_sessions"]) == (100.0, 96.0, "2026-01-02", 7)
     assert found["zone_distance_pct"] == round((102.0 - 100.0) / 102.0 * 100, 2) and found["zone_move"] == APPROACHING
     assert found["spv_near"] is True and found["pv_near"] is False and set(found) == set(empty_zones())
+    # noticed: the first day of the latest run of days near this zone (104 was 3.85% above it, 102 is 1.96%)
+    assert found["zone_noticed"] == found["spv_near_noticed"] == "2026-01-14"
+    longer = zone_fields(frame(FALL + [101.5, 103.0, 102.5], {2: (SPV_BULL, 100.0, 96.0)}))
+    assert longer["zone_noticed"] == "2026-01-14"                     # still the same run: every day since was near
+    again = zone_fields(frame(FALL + [104.0, 102.5], {2: (SPV_BULL, 100.0, 96.0)}))
+    assert again["zone_noticed"] == "2026-01-16"                      # it left (104) and came back: noticed again
     far = zone_fields(frame([value + 10 for value in FALL], {2: (SPV_BULL, 100.0, 96.0)}))
     assert far["zone_near"] is False and far["spv_near_distance_pct"] > NEAR_PCT        # the distance is still told
 
@@ -43,7 +49,8 @@ def test_inside_a_zone_and_moving_away_from_it() -> None:
     inside = zone_fields(frame(FALL[:-1] + [99.0], {2: (PV_BULL, 100.0, 97.5)}))
     assert (inside["zone_kind"], inside["zone_position"], inside["zone_distance_pct"], inside["zone_move"]) == (PV, "Inside", 0.0, INSIDE_ZONE)
     rising = [100.5, 100.6, 100.8, 101.0, 101.2, 101.4, 101.6, 101.8, 102.0, 102.2]
-    assert zone_fields(frame(rising, {1: (SPV_BULL, 100.0, 96.0)}))["zone_move"] == LEAVING
+    left = zone_fields(frame(rising, {1: (SPV_BULL, 100.0, 96.0)}))
+    assert (left["zone_move"], left["zone_noticed"]) == (LEAVING, "2026-01-02")   # near since the zone was confirmed
 
 
 def test_a_zone_that_was_traded_through_or_is_bearish_does_not_count() -> None:
