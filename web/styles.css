@@ -211,9 +211,9 @@ td .badge { white-space: nowrap; }
 .mark.wait { background: var(--warning); border-radius: 2px; }
 .mark.breakout { background: var(--series); border-radius: 50%; }
 .mark.moon-blue { background: var(--moon-blue, #3b82f6); border-radius: 50%; }
-.mark.moon-red { background: var(--moon-red, #ef4444); border-radius: 50%; }
+.mark.moon-red { background: var(--moon-red, #ff4fa3); border-radius: 50%; }
 td.moon-blue { color: var(--moon-blue, #3b82f6); font-weight: 600; }
-td.moon-red { color: var(--moon-red, #ef4444); font-weight: 600; }
+td.moon-red { color: var(--moon-red, #ff4fa3); font-weight: 600; }
 
 /* The table is the wide-screen list; phones use the cards. */
 .list-pane .table-wrap { display: none; }
@@ -319,6 +319,9 @@ body.sheet-open .detail { transform: none; visibility: visible; }
 .tag { font-size: 10px; font-weight: 700; color: var(--ink); padding: 0 4px; border-radius: 4px; background: var(--surface-2); border: 1px solid var(--border); }
 .legend .line { width: 16px; height: 2px; background: var(--series); display: inline-block; }
 .legend .line.channel { background: var(--channel, #7c5cff); }
+.legend .zone-swatch { display: inline-block; width: 14px; height: 10px; border: 1px solid; opacity: 0.7; }
+.legend .zone-swatch.spv { background: var(--good); border-color: var(--good); }
+.legend .zone-swatch.pv { background: var(--series); border-color: var(--series); }
 .chart-card { padding: 8px 4px 4px; border-radius: 12px; background: var(--page); border: 1px solid var(--border); }
 /* Full view: the chart and its controls over the whole screen (the view is moved to <body> while it is open). */
 .chart-view.full {

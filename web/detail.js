@@ -14,7 +14,10 @@ const DEFAULT_RANGE = "6M";
 // Chart of the 2-hour bars (a stock opened from the Ascending list): 4 bars a session
 const TWO_HOUR_RANGES = [{ label: "1W", bars: 20 }, { label: "2W", bars: 40 }, { label: "All", bars: null }];
 const TWO_HOUR_DEFAULT_RANGE = "All";
-const ENTRY_SHORT = { "Entry 1": "E1", "Entry 2": "E2" };   // P-Final of a bar, as written on the chart
+const ENTRY_SHORT = { "Entry 1": "P-Final E1", "Entry 2": "P-Final E2" };   // P-Final of a bar, as written on the chart
+const CHANNEL_AHEAD = 10;   // sessions the channel lines are drawn on after the latest bar
+const TWO_HOUR_BARS_PER_DAY = 4;   // 2-hour bars of one NSE session
+const BREAK_MARKS = new Set(["Breakout up", "Breakdown"]);   // channel statuses written at the bar of the break
 const MODES = [{ label: "Candles", mode: "candles" }, { label: "Line", mode: "line" }];
 const DEFAULT_MODE = "candles";
 const FULL_VIEW_MIN_HEIGHT = 320;   // px: the chart is never shorter than outside the full view
@@ -51,6 +54,34 @@ function withChannel(history, summary) {
   });
 }
 
+/** The Final names of one bar of a Swings table (stock_entry/swings.py swing_points), as chart fields. */
+function finalFields(point) {
+  const before = point.before_entry_1 === true;
+  return {
+    ...(before ? { final_before: true } : {}),
+    ...(point.entry === true && !before ? { final_entry1: true } : {}),
+    ...(point.entry_2 === true ? { final_entry2: true } : {}),
+    ...(point.lh_breakout === true ? { final_breakout: true } : {}),
+  };
+}
+
+/** History whose days carry the Final names of the Swings 1D table: Before Entry, Entry1, Entry2, LH breakout. */
+function withFinalTags(history, dailyBars) {
+  const tags = new Map((dailyBars || []).map((bar) => [String(bar.time).slice(0, 10), finalFields(bar)])
+    .filter(([, fields]) => Object.keys(fields).length));
+  if (!tags.size) return history;
+  return history.map((bar) => {
+    const fields = tags.get(String(bar.Date).slice(0, 10));
+    return fields ? { ...bar, ...fields } : bar;
+  });
+}
+
+/** History whose bar of the channel break carries "Breakout up" / "Breakdown". `when`: a day, or a 2-hour bar time. */
+function withBreakMark(history, when, status) {
+  if (typeof when !== "string" || !BREAK_MARKS.has(status)) return history;
+  return history.map((bar) => (String(bar.Date).slice(0, when.length) === when ? { ...bar, break_mark: status } : bar));
+}
+
 /** History whose days carry the cleaned daily swing label (HH / HL / LH / LL) of the Swings 1D tab, for the chart. */
 function withSwingLabels(history, dailyBars) {
   const labels = new Map((dailyBars || []).filter((bar) => bar.label).map((bar) => [String(bar.time).slice(0, 10), bar.label]));
@@ -75,6 +106,7 @@ function twoHourHistory(bars, summary) {
       Date: bar.time, Open: bar.open, High: bar.high, Low: bar.low, Close: bar.close, Volume: bar.volume,
       pct_change: isNumber(previous) && previous !== 0 ? ((bar.close - previous) / previous) * 100 : null,
       swing_label: bar.label || null, entry_mark: ENTRY_SHORT[bar.p_final] || null, entry_text: bar.p_final || null,
+      ...finalFields(bar),
       ...(last - index <= span ? { channel_lower: lower, channel_upper: lower + width } : {}),
     };
   });
@@ -111,7 +143,7 @@ function chartChannel(summary, preferTwoHour) {
   return hasDailyChannel(summary) ? { ...summary, legend: `${summary.channel_type} channel: lower, middle, upper line` } : null;
 }
 
-function legendItems(drawn, channel, swings, twoHour = false, entries = twoHour) {
+function legendItems(drawn, channel, swings, twoHour = false, entries = twoHour, more = {}) {
   const item = (mark, text) => el("span", { class: "badge" }, [mark, el("span", { text })]);
   const unit = twoHour ? "2h bar" : "day";
   const price = drawn === "candles"
@@ -123,10 +155,12 @@ function legendItems(drawn, channel, swings, twoHour = false, entries = twoHour)
       item(el("span", { class: "mark wait" }), "Wait"), item(el("span", { class: "mark entry" }), "Entry")] : []),
     ...(drawn === "candles" && !twoHour ? [item(el("span", { class: "tag", text: "SPV" }), "MRI SPV / PV candle")] : []),
     ...(swings ? [item(el("span", { class: "tag", text: "HH" }), `HH / HL / LH / LL swing label (${twoHour ? "2h" : "1D"}, Clean)`)] : []),
-    ...(entries ? [item(el("span", { class: "tag", text: "E1" }), "E1 / E2: Entry 1 / Entry 2 at the lower line (P-Final)")] : []),
-    ...(channel ? [item(el("span", { class: "line channel" }), channel)] : []),
+    ...(more.final ? [item(el("span", { class: "tag", text: "Final" }), "Before Entry / Entry1 / Entry2 / LH breakout (Final column)")] : []),
+    ...(entries ? [item(el("span", { class: "tag", text: "P-Final" }), "P-Final E1 / E2: Entry 1 / Entry 2 at the lower line")] : []),
+    ...(more.zones ? [item(el("span", { class: "zone-swatch spv" }), "Active bullish SPV zone"), item(el("span", { class: "zone-swatch pv" }), "Active bullish PV zone")] : []),
+    ...(channel ? [item(el("span", { class: "line channel" }), `${channel}; dashed: the next ${CHANNEL_AHEAD} sessions at the same slope`)] : []),
     ...(!twoHour ? [item(el("span", { class: "mark moon-blue" }), "MFinal Blue: first day after a full moon (under the candle); blue background until the new moon"),
-      item(el("span", { class: "mark moon-red" }), "MFinal Red: first day after a new moon (above the candle); red background until the full moon")] : []),
+      item(el("span", { class: "mark moon-red" }), "MFinal Red: first day after a new moon (pink, above the candle); pink background until the full moon")] : []),
   ];
 }
 
@@ -498,9 +532,15 @@ export function renderDetail(panel, detail, { hiddenTabs = [], twoHourChannel = 
   const twoHourBars = detail[SWING_FRAMES.twoHour.barsKey] || [];
   const twoHourChart = twoHourChannel && hasTwoHourChannel(summary) && twoHourBars.length > 1;
   const drawnChannel = chartChannel(summary, twoHourChannel);
+  const dailyBars = detail[SWING_FRAMES.daily.barsKey];
+  const dailyBreak = drawnChannel && drawnChannel.channel_since === summary.channel_since;   // the daily channel is the one drawn
   const dailyHistory = twoHourChart ? detail.history
-    : withDailyEntries(withSwingLabels(drawnChannel ? withChannel(detail.history, drawnChannel) : detail.history, detail[SWING_FRAMES.daily.barsKey]), summary);
-  const history = twoHourChart ? twoHourHistory(twoHourBars, summary) : dailyHistory;
+    : withBreakMark(withFinalTags(withDailyEntries(withSwingLabels(drawnChannel ? withChannel(detail.history, drawnChannel) : detail.history, dailyBars), summary), dailyBars),
+      dailyBreak ? summary.channel_break_date : null, summary.channel_status);
+  const history = twoHourChart ? withBreakMark(twoHourHistory(twoHourBars, summary), summary.ch2_break_at, summary.ch2_zone) : dailyHistory;
+  const zones = twoHourChart ? [] : (detail.zones || []);   // the SPV / PV zones are daily zones
+  const hasZones = zones.some((zone) => zone.bullish && !zone.end);
+  const hasFinal = history.some((bar) => bar.final_before || bar.final_entry1 || bar.final_entry2 || bar.final_breakout);
   const ranges = twoHourChart ? TWO_HOUR_RANGES : RANGES;
   const defaultRange = twoHourChart ? TWO_HOUR_DEFAULT_RANGE : DEFAULT_RANGE;
   const hasSwingLabels = history.some((bar) => bar.swing_label);
@@ -524,8 +564,10 @@ export function renderDetail(panel, detail, { hiddenTabs = [], twoHourChannel = 
     if (!chart.clientWidth) return;   // chart tab hidden: drawn when it is shown
     const period = periodBars();
     const shown = sliceWindow(period, zoom);
-    const drawn = renderChart(chart, shown, chartMode, fullView ? fullHeight() : undefined);
-    legend.replaceChildren(...legendItems(drawn, drawnChannel ? drawnChannel.legend : null, hasSwingLabels, twoHourChart, twoHourChart || dailyEntries(summary).size > 0));  // matches what was drawn, e.g. line when OHLC is missing
+    const latestShown = shown.length > 0 && shown[shown.length - 1] === history[history.length - 1];   // the channel is drawn on only from the latest bar
+    const drawn = renderChart(chart, shown, chartMode, fullView ? fullHeight() : undefined,
+      { zones, future: latestShown ? CHANNEL_AHEAD * (twoHourChart ? TWO_HOUR_BARS_PER_DAY : 1) : 0 });
+    legend.replaceChildren(...legendItems(drawn, drawnChannel ? drawnChannel.legend : null, hasSwingLabels, twoHourChart, twoHourChart || dailyEntries(summary).size > 0, { zones: hasZones, final: hasFinal }));  // matches what was drawn, e.g. line when OHLC is missing
     const zoomed = fitWindow(zoom, period.length).count < period.length;
     zoomInfo.textContent = zoomed
       ? `${shown.length} of ${period.length} ${twoHourChart ? "2-hour bars" : "days"} · drag to move, wheel to zoom`

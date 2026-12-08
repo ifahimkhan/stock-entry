@@ -7,7 +7,7 @@ from dataclasses import replace
 import pandas as pd
 import pytest
 
-from stock_entry.mri_zones import (APPROACHING, EMA_DAYS, INSIDE_ZONE, LEAVING, NEAR_PCT, PV, SPV, empty_zones, safe_zone_fields,
+from stock_entry.mri_zones import (APPROACHING, EMA_DAYS, chart_zones, INSIDE_ZONE, LEAVING, NEAR_PCT, PV, SPV, empty_zones, safe_zone_fields,
                                    zone_fields)
 from stock_entry.smc import PV_BULL, SPV_BEAR, SPV_BULL
 
@@ -108,3 +108,21 @@ def test_fewer_than_200_days_give_no_200_day_ema() -> None:
     short = zone_fields(frame([100.0 + day for day in range(EMA_DAYS - 1)], {}))
     assert short["zone_ema200"] is None and short["zone_above_ema200"] is None
     assert empty_zones()["zone_ema200"] is None and empty_zones()["zone_above_ema200"] is None
+
+
+def test_chart_zones_list_every_zone_with_the_day_it_was_traded_through() -> None:
+    #        0    1    2    3    4    5    6    7
+    closes = [100, 101, 102, 110, 111, 112, 113, 114]
+    bars = frame(closes, {3: (SPV_BULL, 103.0, 100.5), 5: (PV_BULL, 112.0, 110.0), 6: (SPV_BEAR, 115.0, 113.5)},
+                 lows={7: 109.0})   # the last day trades under the PV zone's low, not under the SPV zone's
+    spv, pv, bear = chart_zones(bars)
+    day = lambda at: bars["Date"].iloc[at].strftime("%Y-%m-%d")   # noqa: E731
+    assert spv == {"kind": SPV, "bullish": True, "date": day(2), "confirmed": day(3), "high": 103.0, "low": 100.5, "end": None}
+    assert pv == {"kind": PV, "bullish": True, "date": day(4), "confirmed": day(5), "high": 112.0, "low": 110.0, "end": day(7)}
+    assert bear["kind"] == SPV and bear["bullish"] is False and bear["end"] is None   # no later high above 115
+
+
+def test_chart_zones_are_empty_without_marks_or_columns() -> None:
+    assert chart_zones(frame([100.0, 101.0, 102.0], {})) == []
+    assert chart_zones(pd.DataFrame({"Date": [], "Close": []})) == []
+    assert chart_zones(None) == []

@@ -15,18 +15,20 @@ const CANDLE_MAX_WIDTH = 14;
 const CANDLE_MIN_WIDTH = 2;
 const CANDLE_FILL_SHARE = 0.62;  // share of each day's slot taken by the candle body
 const MARK_GAP = 11;             // px between a candle's high and its status mark
-const MRI_GAP = 14;              // px between a candle and its SPV / PV text
 const SWING_GAP_ABOVE = 5;       // px between a candle's high and its HH / LH text
 const SWING_GAP_BELOW = 13;      // px between a candle's low and its HL / LL text (text sits on its baseline)
-const ENTRY_GAP = 12;             // px an E1 / E2 text sits under the HL / LL text of the same candle
 const TIME_LENGTH = 16;           // "2026-11-25 13:15": a bar with a time of day (2-hour bars)
 const SWING_ABOVE = new Set(["HH", "LH"]);   // swing highs are written above the candle, swing lows below
 const SWING_UP = new Set(["HH", "HL"]);      // higher high / higher low: the up colour
-const MOON_FILL = { Blue: "var(--moon-blue, #3b82f6)", Red: "var(--moon-red, #ef4444)" };   // MFinal of a daily bar
+const MOON_FILL = { Blue: "var(--moon-blue, #3b82f6)", Red: "var(--moon-red, #ff4fa3)" };   // MFinal of a daily bar
 const MOON_TINT = 0.07;          // opacity of the background behind the bars of a moon phase
 const MOON_RADIUS = 5;           // the circle on the first bar of a moon phase
 const MOON_GAP = 10;             // px between the candle and the centre of its moon circle
-const MOON_LABEL_ROOM = 14;      // more room when a swing label, an MRI mark or an entry mark sits on that side
+const TEXT_LINE = 12;            // px between two texts stacked at the same candle
+const TEXT_COLOR = { up: "var(--good)", down: "var(--critical)", before: "var(--warning)", breakout: "var(--series)",
+  entry: "var(--good)", channel: "var(--channel, #7c5cff)", ink: "var(--ink)" };
+const ZONE_FILL = { SPV: "var(--good)", PV: "var(--series)" };   // bullish SPV / PV zones
+const ZONE_OPACITY = 0.16;
 const STATUS_TEXT ={ entry: "Entry", wait: "Wait", breakout: "Breakout (valid)" };
 // The breakout / wait / entry marks of the daily cycle: kept in the code, not drawn (as the hidden
 // Entry today / Waiting lists). Set to true to draw them and their legend again.
@@ -51,8 +53,9 @@ function niceTicks(min, max, count) {
 
 const hasCandle = (bar) => isNumber(bar.Open) && isNumber(bar.High) && isNumber(bar.Low);
 
-/** Scales for the plot. Candles get one equal slot per day; the line runs edge to edge. */
-function buildScales(bars, width, candles, height = HEIGHT) {
+/** Scales for the plot. Candles get one equal slot per day; the line runs edge to edge.
+ *  `future`: empty slots kept after the latest bar, for the channel lines drawn on into the next sessions. */
+function buildScales(bars, width, candles, height = HEIGHT, future = 0) {
   const low = Math.min(...bars.map((bar) => (candles ? bar.Low : bar.Close)));
   const high = Math.max(...bars.map((bar) => (candles ? bar.High : bar.Close)));
   const pad = (high - low) * (candles ? 0.12 : 0.08) || high * 0.02 || 1;
@@ -60,15 +63,16 @@ function buildScales(bars, width, candles, height = HEIGHT) {
   const yMax = high + pad;
   const plotWidth = width - MARGIN.left - MARGIN.right;
   const plotHeight = height - MARGIN.top - MARGIN.bottom;
-  const slot = plotWidth / bars.length;
-  const lineX = (index) => (bars.length === 1 ? plotWidth / 2 : (index / (bars.length - 1)) * plotWidth);
+  const slots = bars.length + future;
+  const slot = plotWidth / slots;
+  const lineX = (index) => (slots === 1 ? plotWidth / 2 : (index / (slots - 1)) * plotWidth);
   return {
-    yMin, yMax, plotWidth, plotHeight, slot, height,
+    yMin, yMax, plotWidth, plotHeight, slot, height, future,
     x: (index) => MARGIN.left + (candles ? (index + 0.5) * slot : lineX(index)),
     y: (value) => MARGIN.top + (1 - (value - yMin) / (yMax - yMin)) * plotHeight,
     indexAt: (pixelX) => {
       const ratio = (pixelX - MARGIN.left) / plotWidth;
-      const index = candles ? Math.floor(ratio * bars.length) : Math.round(ratio * (bars.length - 1));
+      const index = candles ? Math.floor(ratio * slots) : Math.round(ratio * (slots - 1));
       return Math.min(bars.length - 1, Math.max(0, index));
     },
   };
@@ -99,17 +103,59 @@ function drawLine(root, bars, scales) {
   root.append(svg("path", { d: path }, "fill: none; stroke: var(--series); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round"));
 }
 
-/** Parallel channel: the bars that carry channel_lower / channel_upper get the two lines and a dashed middle. */
+/** Parallel channel: the bars that carry channel_lower / channel_upper get the two lines and a dashed middle.
+ *  When the latest bar is in the channel, the lines are drawn on, dashed, over the `scales.future` sessions
+ *  ahead at the same slope, with the two line prices at the end. */
 function drawChannel(root, bars, scales) {
   const inside = bars.map((bar, index) => ({ bar, index })).filter(({ bar }) => isNumber(bar.channel_lower) && isNumber(bar.channel_upper));
   if (inside.length < 2) return;
+  const stroke = "fill: none; stroke: var(--channel, #7c5cff); stroke-width: 1.5;";
   const line = (value, dash) => {
     const path = inside.map(({ bar, index }, at) => `${at === 0 ? "M" : "L"}${scales.x(index).toFixed(1)},${scales.y(value(bar)).toFixed(1)}`).join(" ");
-    root.append(svg("path", { d: path, class: "channel-line" }, `fill: none; stroke: var(--channel, #7c5cff); stroke-width: 1.5;${dash ? " stroke-dasharray: 4 4; opacity: 0.6;" : ""}`));
+    root.append(svg("path", { d: path, class: "channel-line" }, `${stroke}${dash ? " stroke-dasharray: 4 4; opacity: 0.6;" : ""}`));
   };
   line((bar) => bar.channel_upper, false);
   line((bar) => bar.channel_lower, false);
   line((bar) => (bar.channel_upper + bar.channel_lower) / 2, true);
+  const latest = inside[inside.length - 1];
+  if (!scales.future || latest.index !== bars.length - 1) return;
+  const before = inside[inside.length - 2];
+  const rise = ((latest.bar.channel_lower - before.bar.channel_lower) / (latest.index - before.index)) * scales.future;
+  const end = latest.index + scales.future;
+  const ahead = (value, middle) => {
+    root.append(svg("line", { x1: scales.x(latest.index), y1: scales.y(value), x2: scales.x(end), y2: scales.y(value + rise), class: "channel-ahead" },
+      `${stroke} stroke-dasharray: ${middle ? "2 5" : "6 4"};${middle ? " opacity: 0.6;" : ""}`));
+    if (middle) return;
+    const label = svg("text", { x: scales.x(end), y: scales.y(value + rise) - 4, "text-anchor": "end", class: "label" }, "fill: var(--channel, #7c5cff)");
+    label.textContent = formatPrice(value + rise);
+    root.append(label);
+  };
+  ahead(latest.bar.channel_upper, false);
+  ahead(latest.bar.channel_lower, false);
+  ahead((latest.bar.channel_upper + latest.bar.channel_lower) / 2, true);
+}
+
+/** Active bullish SPV / PV zones as boxes: from the zone candle (or the left edge, when that is before the
+ *  first bar shown) to the right edge of the plot. `zones`: stock_entry/mri_zones.py chart_zones. */
+function drawZones(root, bars, scales, zones) {
+  const day = (bar) => String(bar.Date).slice(0, 10);
+  const right = MARGIN.left + scales.plotWidth;
+  const top = MARGIN.top;
+  const bottom = MARGIN.top + scales.plotHeight;
+  zones.filter((zone) => zone.bullish && !zone.end && isNumber(zone.high) && isNumber(zone.low)).forEach((zone) => {
+    if (zone.high < scales.yMin || zone.low > scales.yMax) return;   // outside the prices shown
+    const first = bars.findIndex((bar) => day(bar) >= zone.date);
+    if (first < 0) return;
+    const x = day(bars[first]) === zone.date ? scales.x(first) - scales.slot / 2 : MARGIN.left;
+    const y1 = Math.max(top, scales.y(zone.high));
+    const y2 = Math.min(bottom, scales.y(zone.low));
+    const fill = ZONE_FILL[zone.kind] || ZONE_FILL.PV;
+    root.append(svg("rect", { x, y: y1, width: Math.max(0, right - x), height: Math.max(1, y2 - y1), class: "zone-box" },
+      `fill: ${fill}; fill-opacity: ${ZONE_OPACITY}; stroke: ${fill}; stroke-opacity: 0.6; stroke-width: 1`));
+    const label = svg("text", { x: right - 4, y: Math.min(bottom - 2, (y1 + y2) / 2 + 4), "text-anchor": "end", class: "label" }, `fill: ${fill}`);
+    label.textContent = `${zone.kind} ${formatPrice(zone.low)} - ${formatPrice(zone.high)}`;
+    root.append(label);
+  });
 }
 
 /** One candle per day, filled: green on an up day, red on a down day. */
@@ -156,17 +202,49 @@ function drawMarks(root, bars, scales, width, markY) {
   root.append(label);
 }
 
-/** Centre of the moon circle of a bar: above its high after a new moon, under its low after a full moon. */
+/** The texts written at a candle, nearest first: {above: [{text, fill}], below: [...]}.
+ *  Above: HH / LH, Before Entry, Breakout up, a bearish SPV / PV. Below: HL / LL, a bullish SPV / PV, LH breakout,
+ *  Entry1, Entry2, P-Final E1 / E2, Breakdown. Each gets its own line, so none covers another. */
+function barTexts(bar, candles) {
+  const above = [];
+  const below = [];
+  const add = (list, text, kind) => list.push({ text, fill: TEXT_COLOR[kind] });
+  if (bar.swing_label) add(SWING_ABOVE.has(bar.swing_label) ? above : below, bar.swing_label, SWING_UP.has(bar.swing_label) ? "up" : "down");
+  if (bar.final_before) add(above, "Before Entry", "before");
+  if (bar.break_mark === "Breakout up") add(above, bar.break_mark, "channel");
+  if (candles && bar.mri_mark) add(bar.mri_mark.endsWith("bull") ? below : above, bar.mri_mark.split(" ")[0], "ink");
+  if (bar.final_breakout) add(below, "LH breakout", "breakout");
+  if (bar.final_entry1) add(below, "Entry1", "entry");
+  if (bar.final_entry2) add(below, "Entry2", "entry");
+  if (bar.entry_mark) add(below, bar.entry_mark, "channel");
+  if (bar.break_mark === "Breakdown") add(below, bar.break_mark, "channel");
+  return { above, below };
+}
+
+/** Centre of the moon circle of a bar: above its high after a new moon, under its low after a full moon,
+ *  beyond the texts stacked on that side. */
 function moonY(bar, scales, candles) {
-  const bullishMri = Boolean(bar.mri_mark) && bar.mri_mark.endsWith("bull");
-  const swingAbove = Boolean(bar.swing_label) && SWING_ABOVE.has(bar.swing_label);
-  const swingBelow = Boolean(bar.swing_label) && !swingAbove;
+  const texts = barTexts(bar, candles);
   if (bar.moon_event === "New Moon") {
-    const texts = (swingAbove ? 1 : 0) + (candles && bar.mri_mark && !bullishMri ? 2 : 0);
-    return Math.max(MOON_RADIUS + 1, scales.y(candles ? bar.High : bar.Close) - MOON_GAP - texts * MOON_LABEL_ROOM);
+    return Math.max(MOON_RADIUS + 1, scales.y(candles ? bar.High : bar.Close) - MOON_GAP - texts.above.length * TEXT_LINE);
   }
-  const texts = (swingBelow ? 1 : 0) + (candles && bullishMri ? 1 : 0) + (bar.entry_mark ? 1 : 0);
-  return Math.min(scales.height - MOON_RADIUS - 1, scales.y(candles ? bar.Low : bar.Close) + MOON_GAP + texts * MOON_LABEL_ROOM);
+  return Math.min(scales.height - MOON_RADIUS - 1, scales.y(candles ? bar.Low : bar.Close) + MOON_GAP + texts.below.length * TEXT_LINE);
+}
+
+/** Every text of every candle (see barTexts), stacked away from the candle and kept inside the plot. */
+function drawBarTexts(root, bars, scales, candles, width) {
+  bars.forEach((bar, index) => {
+    const { above, below } = barTexts(bar, candles);
+    const write = ({ text, fill }, y) => {
+      const half = (text.length * LABEL_CHAR_WIDTH) / 2;
+      const x = Math.min(Math.max(scales.x(index), MARGIN.left + half), width - MARGIN.right - half);
+      const label = svg("text", { x, y, "text-anchor": "middle", class: "label swing" }, `fill: ${fill}`);
+      label.textContent = text;
+      root.append(label);
+    };
+    above.forEach((item, line) => write(item, scales.y(candles ? bar.High : bar.Close) - SWING_GAP_ABOVE - line * TEXT_LINE));
+    below.forEach((item, line) => write(item, scales.y(candles ? bar.Low : bar.Close) + SWING_GAP_BELOW + line * TEXT_LINE));
+  });
 }
 
 /** Moon phases of daily bars (bar.mfinal, bar.moon_event): a faint red background from a new moon to the
@@ -189,48 +267,12 @@ function drawMoon(root, bars, scales, candles) {
   });
 }
 
-/** MRI marks on candles: "SPV" / "PV" under the low of a bullish candle, over the marks of a bearish one. */
-function drawMriMarks(root, bars, scales) {
-  bars.forEach((bar, index) => {
-    if (!bar.mri_mark) return;
-    const bullish = bar.mri_mark.endsWith("bull");
-    const y = bullish ? scales.y(bar.Low) + MRI_GAP : scales.y(bar.High) - MARK_GAP - MRI_GAP;
-    const label = svg("text", { x: scales.x(index), y, "text-anchor": "middle", class: "label" });
-    label.textContent = bar.mri_mark.split(" ")[0];
-    root.append(label);
-  });
-}
-
-/** HH / HL / LH / LL of the daily swings (bar.swing_label) as plain text at the candle: highs above, lows below. */
-function drawSwingLabels(root, bars, scales, candles) {
-  bars.forEach((bar, index) => {
-    if (!bar.swing_label) return;
-    const above = SWING_ABOVE.has(bar.swing_label);
-    const bullishMri = Boolean(bar.mri_mark) && bar.mri_mark.endsWith("bull");   // SPV / PV text under the candle
-    const y = above
-      ? scales.y(candles ? bar.High : bar.Close) - SWING_GAP_ABOVE
-      : scales.y(candles ? bar.Low : bar.Close) + SWING_GAP_BELOW + (candles && bullishMri ? MRI_GAP : 0);
-    const label = svg("text", { x: scales.x(index), y, "text-anchor": "middle", class: "label swing" },
-      `fill: var(${SWING_UP.has(bar.swing_label) ? "--good" : "--critical"})`);
-    label.textContent = bar.swing_label;
-    root.append(label);
-  });
-}
-
-/** E1 / E2 (bar.entry_mark: an entry at the lower line of the 2-hour channel) as text under the candle. */
-function drawEntryMarks(root, bars, scales, candles) {
-  bars.forEach((bar, index) => {
-    if (!bar.entry_mark) return;
-    const lowLabel = Boolean(bar.swing_label) && !SWING_ABOVE.has(bar.swing_label);   // HL / LL text under the same candle
-    const y = scales.y(candles ? bar.Low : bar.Close) + SWING_GAP_BELOW + (lowLabel ? ENTRY_GAP : 0);
-    const label = svg("text", { x: scales.x(index), y, "text-anchor": "middle", class: "label entry-mark" }, "fill: var(--channel, #7c5cff)");
-    label.textContent = bar.entry_mark;
-    root.append(label);
-  });
-}
-
 /** Day of a daily bar, day and time of a 2-hour bar. */
 const barWhen = (bar) => (typeof bar.Date === "string" && bar.Date.length >= TIME_LENGTH ? `${formatDate(bar.Date, true)}, ${formatBarTime(bar.Date).split(", ")[1]}` : formatDate(bar.Date, true));
+
+/** "Before Entry, Entry2, LH breakout": the Final names of a bar, as the Final column writes them. */
+const finalText = (bar) => [bar.final_before && "Before Entry", bar.final_entry1 && "Entry1", bar.final_entry2 && "Entry2",
+  bar.final_breakout && "LH breakout"].filter(Boolean).join(", ");
 
 function tooltipContent(bar, candles) {
   const kind = SHOW_CYCLE_MARKS ? statusKind(bar.entry_status, bar.valid) : "";
@@ -245,7 +287,9 @@ function tooltipContent(bar, candles) {
     el("div", { class: signClass(bar.pct_change), text: `${formatPercent(bar.pct_change)} vs previous close` }),
     kind && el("div", { class: "badge" }, [el("span", { class: `mark ${kind}` }), el("span", { text: STATUS_TEXT[kind] })]),
     bar.swing_label && el("div", { class: "tip-date", text: `Swing ${bar.swing_label}` }),
+    finalText(bar) && el("div", { class: "tip-date", text: `Final ${finalText(bar)}` }),
     bar.entry_text && el("div", { class: "tip-date", text: `P-Final ${bar.entry_text}` }),
+    bar.break_mark && el("div", { class: "tip-date", text: `Channel ${bar.break_mark}` }),
     bar.mfinal && el("div", { class: "tip-date", text: `MFinal ${bar.mfinal}${bar.moon_event ? ` · ${bar.moon_event}` : ""}` }),
     [bar.mri_mark && `MRI ${bar.mri_mark}`, bar.smc_event, bar.ma_signal && `EMA ${bar.ma_signal}`].some(Boolean)
       && el("div", { class: "tip-date", text: [bar.mri_mark && `MRI ${bar.mri_mark}`, bar.smc_event, bar.ma_signal && `EMA ${bar.ma_signal}`].filter(Boolean).join(" · ") }),
@@ -294,9 +338,11 @@ function addHover(container, root, bars, scales, width, candles) {
  *                pct_change: number|null, valid: boolean|null, entry_status: string}>} history
  * @param {"candles"|"line"} mode  candles fall back to the line when open/high/low are missing
  * @param {number} [height]  chart height in px (default 320); the full view passes the room it has
+ * @param {{future?: number, zones?: object[]}} [extras]  future: sessions the channel lines are drawn on
+ *   after the latest bar (only when that bar is in the channel); zones: the SPV / PV zones (chart_zones)
  * @returns {"candles"|"line"|null} the mode actually drawn, or null when there are too few bars
  */
-export function renderChart(container, history, mode = "candles", height = HEIGHT) {
+export function renderChart(container, history, mode = "candles", height = HEIGHT, extras = {}) {
   const bars = history.filter((bar) => isNumber(bar.Close));
   container.replaceChildren();
   if (bars.length < 2) {
@@ -305,7 +351,8 @@ export function renderChart(container, history, mode = "candles", height = HEIGH
   }
   const candles = mode === "candles" && bars.every(hasCandle);
   const width = Math.max(320, Math.round(container.clientWidth));
-  const scales = buildScales(bars, width, candles, height);
+  const inChannel = isNumber(bars[bars.length - 1].channel_lower) && isNumber(bars[bars.length - 1].channel_upper);
+  const scales = buildScales(bars, width, candles, height, inChannel ? Math.max(0, Math.round(extras.future || 0)) : 0);
   const kind = candles ? "Daily candlestick chart" : "Closing price";
   const root = svg("svg", {
     viewBox: `0 0 ${width} ${height}`, height, role: "img",
@@ -313,14 +360,13 @@ export function renderChart(container, history, mode = "candles", height = HEIGH
   });
   drawMoon(root, bars, scales, candles);   // behind everything else
   drawAxes(root, bars, scales, width);
+  drawZones(root, bars, scales, extras.zones || []);   // behind the candles
   if (candles) drawCandles(root, bars, scales);
   else drawLine(root, bars, scales);
   drawChannel(root, bars, scales);
   // On candles the marks sit above the day's high so they never cover the candle.
   if (SHOW_CYCLE_MARKS) drawMarks(root, bars, scales, width, (bar) => (candles ? scales.y(bar.High) - MARK_GAP : scales.y(bar.Close)));
-  if (candles) drawMriMarks(root, bars, scales);
-  drawSwingLabels(root, bars, scales, candles);
-  drawEntryMarks(root, bars, scales, candles);
+  drawBarTexts(root, bars, scales, candles, width);
   container.append(root);
   addHover(container, root, bars, scales, width, candles);
   return candles ? "candles" : "line";

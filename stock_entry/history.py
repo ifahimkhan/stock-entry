@@ -14,6 +14,7 @@ from stock_entry.intraday import analyze_swings
 from stock_entry.market_data import MarketDataError
 from stock_entry.summary import history_records
 from stock_entry.moon import with_moon
+from stock_entry.mri_zones import safe_chart_zones
 from stock_entry.swings import daily_points, swing_points
 from stock_entry.tickers import Ticker
 
@@ -80,6 +81,7 @@ class HistoryService:
         detail = {
             "summary": build_row(ticker, analyzed, swings, daily),
             "history": with_moon(history_records(analyzed, self._detail_rows), "Date"),   # daily chart: moon marks
+            "zones": safe_chart_zones(analyzed),   # SPV / PV zones drawn on the daily chart
             "swings": [] if swings is None else swing_points(swings, self._swing_points),
             "bars_2h": [] if swings is None else _with_p_final(
                 swing_points(swings, self._two_hour_rows, every_bar=True), entry_marks(swings)),

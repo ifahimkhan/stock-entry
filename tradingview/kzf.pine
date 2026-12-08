@@ -1,0 +1,897 @@
+//@version=5
+// KZF: swing labels and Final, PV / SPV zones, parallel channel with P-Final, moon phase.
+//
+// One indicator that draws what the stock-entry scanner works out, with the scanner's own names:
+//
+//   Swings   HH / HL / LH / LL on the swing points, after the scanner's clean-up (stock_entry/swings.py).
+//   Final    "LH breakout"  first close above the high of the last LH, after 3 or more LLs or LHs
+//            "Before Entry" the HH that comes right after an LH breakout
+//            "Entry1"       first 3-rule candle once that HH is confirmed (5 bars after its pivot)
+//            "Entry2"       first 3-rule candle after the labels LH, HH, HL, HH, closing below that last HH
+//            3-rule candle: higher high, higher low and a close above the previous bar's high.
+//   Zones    SPV = an order block candle that starts a fair value gap after an internal structure break;
+//            PV = the first fair-value-gap candle after the order block (stock_entry/smc.py). The box is that
+//            candle's range. A bullish zone is active until a later bar trades below its low (bearish: above
+//            its high).
+//   Channel  two parallel lines through swing points (stock_entry/channel.py): Ascending / Horizontal /
+//            Descending, with "Breakout up" / "Breakdown". P-Final: touch 2 of the lower line is "P-Final E1",
+//            touch 3 is "P-Final E2".
+//   Moon     MFinal: Red from a new moon to the full moon (red dot above the first bar), Blue from the full
+//            moon to the next new moon (blue dot below the first bar) (stock_entry/moon.py).
+//
+// How it works: everything except the moon is worked out again on the latest bar from the latest
+// "Bars to analyse" bars, exactly as the scanner does on its stored bars. So, like the scanner, labels can
+// change when new bars come: a swing point is only known 5 bars later, an HH can turn into LH, an HL can be
+// dropped, and the channel is fitted again on every bar. Use it to read the chart, not as a fixed signal.
+// The scanner analyses 500 daily bars; with another number of bars the oldest labels can differ.
+//
+// Not investment advice.
+indicator("KZF: Swings, Final, PV / SPV, Channel, Moon", shorttitle = "KZF", overlay = true, max_labels_count = 500, max_lines_count = 100, max_boxes_count = 200, max_bars_back = 1100)
+
+// ================================================================ inputs
+string G_MAIN = "General"
+int  barsInput = input.int(500, "Bars to analyse", minval = 100, maxval = 1000, group = G_MAIN, tooltip = "The scanner uses 500 daily bars.")
+bool showTable = input.bool(true, "Show the summary table", group = G_MAIN)
+bool skipWeekend = input.bool(true, "Leave out weekend sessions on daily charts", group = G_MAIN, tooltip = "The scanner's prices have no Saturday / Sunday special sessions (Muhurat trading, Budget day). One extra bar moves the swing points, so the channel and the labels can differ from the app. Ticked: those bars are not analysed, as in the app.")
+
+string G_SWING = "Swings and Final"
+bool showSwings   = input.bool(true, "Show HH / HL / LH / LL", group = G_SWING)
+bool showFinal    = input.bool(true, "Show Before Entry / Entry1 / Entry2 / LH breakout", group = G_SWING)
+int  pivotBars    = input.int(5, "Pivot bars on each side", minval = 1, maxval = 20, group = G_SWING)
+color upColor     = input.color(color.new(#089981, 0), "HH / HL", inline = "sw", group = G_SWING)
+color downColor   = input.color(color.new(#f23645, 0), "LH / LL", inline = "sw", group = G_SWING)
+color beforeColor = input.color(color.new(#ff9800, 0), "Before Entry", inline = "fin", group = G_SWING)
+color entryColor  = input.color(color.new(#089981, 0), "Entry1 / Entry2", inline = "fin", group = G_SWING)
+color breakColor  = input.color(color.new(#2962ff, 0), "LH breakout", inline = "fin", group = G_SWING)
+
+string G_ZONE = "PV / SPV zones"
+bool showBullZones = input.bool(true, "Show bullish zones", group = G_ZONE)
+bool showBearZones = input.bool(false, "Show bearish zones", group = G_ZONE)
+bool showUsedZones = input.bool(false, "Show zones that were traded through", group = G_ZONE)
+int  maxZones      = input.int(12, "Most zones drawn", minval = 1, maxval = 100, group = G_ZONE)
+color spvBullColor = input.color(color.new(#089981, 75), "SPV bullish", inline = "zb", group = G_ZONE)
+color pvBullColor  = input.color(color.new(#2962ff, 80), "PV bullish", inline = "zb", group = G_ZONE)
+color spvBearColor = input.color(color.new(#f23645, 75), "SPV bearish", inline = "zr", group = G_ZONE)
+color pvBearColor  = input.color(color.new(#ff9800, 80), "PV bearish", inline = "zr", group = G_ZONE)
+
+string G_CHANNEL = "Parallel channel"
+bool showChannel   = input.bool(true, "Show the parallel channel", group = G_CHANNEL)
+bool showPFinal    = input.bool(true, "Show P-Final E1 / E2", group = G_CHANNEL)
+int  extendSessions = input.int(10, "Extend the lines by this many sessions", minval = 0, maxval = 60, group = G_CHANNEL, tooltip = "The channel lines are drawn on into the next sessions (dashed), at the same slope. 0 = no extension.")
+int  channelBars   = input.int(250, "Bars the channel is looked for in", minval = 60, maxval = 1000, group = G_CHANNEL)
+int  barsPerDay    = input.int(4, "Bars per session on intraday charts", minval = 1, maxval = 400, group = G_CHANNEL, tooltip = "4 on a 2-hour NSE chart. On intraday charts only a rising channel is drawn, as the scanner's 2-hour channel.")
+color channelColor = input.color(color.new(#9c27b0, 0), "Channel lines", inline = "ch", group = G_CHANNEL)
+color pFinalColor  = input.color(color.new(#9c27b0, 0), "P-Final", inline = "ch", group = G_CHANNEL)
+
+string G_MOON = "Moon phase (MFinal)"
+bool showMoon     = input.bool(true, "Show the moon marks", group = G_MOON)
+bool showMoonTint = input.bool(false, "Tint the background Red / Blue", group = G_MOON)
+int  closeHour    = input.int(15, "Daily bar close: hour", minval = 0, maxval = 23, inline = "mc", group = G_MOON)
+int  closeMinute  = input.int(30, "minute", minval = 0, maxval = 59, inline = "mc", group = G_MOON, tooltip = "Close of a daily bar on the exchange clock: 15:30 for NSE.")
+color redMoon     = input.color(color.new(#ff4fa3, 0), "Red (pink)", inline = "mn", group = G_MOON)
+color blueMoon    = input.color(color.new(#2962ff, 0), "Blue", inline = "mn", group = G_MOON)
+
+// ================================================================ constants (same numbers as the scanner)
+int   SETUP_COUNT       = 3       // LLs or LHs needed before an LH breakout
+int   MAX_LOOKBACK      = 1000    // bars searched for the earlier zigzag points
+int   INTERNAL_LENGTH   = 5       // internal structure
+int   SWING_LENGTH      = 50      // swing structure
+float VOLATILITY_FACTOR = 2.0     // bar range >= 2 x ATR(200): its high and low are swapped for the order block
+int   GAP_CONFIRM_BARS  = 3
+int   MIN_DAYS          = 30      // shortest daily channel
+int   MIN_BARS_INTRADAY = 40      // shortest intraday channel
+float MIN_WIDTH_PCT     = 3.0
+float MAX_WIDTH_PCT     = 20.0
+float TOUCH_SHARE       = 0.25
+float ENTRY_1_SHARE     = 0.10
+float MIDDLE_SHARE      = 0.5
+float TOLERANCE         = 0.10
+float FLAT_SLOPE_PCT    = 0.30
+int   BREAK_MAX_AGE     = 5       // a Breakout up is shown this many sessions
+int   BREAKDOWN_MAX_AGE = 1       // a Breakdown is shown on its own session only
+float NEAR_LINE_PCT     = 25.0
+int   LL_HIGH_BARS      = 4
+
+// ================================================================ moon phase (every bar)
+moonPhaseTime(float k) =>
+    float t = k / 1236.85
+    float sun = math.toradians(359.2242 + 29.10535608 * k - 0.0000333 * t * t - 0.00000347 * t * t * t)
+    float moon = math.toradians(306.0253 + 385.81691806 * k + 0.0107306 * t * t + 0.00001236 * t * t * t)
+    float lat = math.toradians(21.2964 + 390.67050646 * k - 0.0016528 * t * t - 0.00000239 * t * t * t)
+    float dev = (0.1734 - 0.000393 * t) * math.sin(sun) + 0.0021 * math.sin(2 * sun)
+    dev := dev - 0.4068 * math.sin(moon) + 0.0161 * math.sin(2 * moon) - 0.0004 * math.sin(3 * moon)
+    dev := dev + 0.0104 * math.sin(2 * lat) - 0.0051 * math.sin(sun + moon) - 0.0074 * math.sin(sun - moon)
+    dev := dev + 0.0004 * math.sin(2 * lat + sun) - 0.0004 * math.sin(2 * lat - sun)
+    dev := dev - 0.0006 * math.sin(2 * lat + moon) + 0.0010 * math.sin(2 * lat - moon) + 0.0005 * math.sin(sun + 2 * moon)
+    float jd = 2415020.75933 + 29.53058868 * k + 0.0001178 * t * t - 0.000000155 * t * t * t
+    jd := jd + 0.00033 * math.sin(math.toradians(166.56) + math.toradians(132.87) * t - math.toradians(0.009173) * t * t) + dev
+    math.round((jd - 2440587.5) * 86400.0) * 1000.0
+
+// 1 = the latest phase before `whenMs` is a new moon (Red), 2 = a full moon (Blue).
+lastMoonKind(float whenMs, int yearOf, float dayOfYear) =>
+    float estimate = (dayOfYear / 364.25 + yearOf - 1900) * 12.3685
+    float k = math.floor(estimate / 0.5) * 0.5 + 0.5
+    int found = 0
+    for step = 0 to 4
+        if moonPhaseTime(k) < whenMs
+            found := k == math.floor(k) ? 1 : 2
+            break
+        k -= 0.5
+    found
+
+// The bar's close on the exchange clock, read as Universal Time (no time-zone shift, as the scanner does).
+int closeTime = time_close
+int wallYear  = timeframe.isdaily or na(closeTime) ? year : year(closeTime)
+int wallMonth = timeframe.isdaily or na(closeTime) ? month : month(closeTime)
+int wallDay   = timeframe.isdaily or na(closeTime) ? dayofmonth : dayofmonth(closeTime)
+int wallHour  = timeframe.isdaily or na(closeTime) ? closeHour : hour(closeTime)
+int wallMin   = timeframe.isdaily or na(closeTime) ? closeMinute : minute(closeTime)
+float wallMs    = timestamp("UTC", wallYear, wallMonth, wallDay, wallHour, wallMin, 0)
+float dayOfYear = math.floor((timestamp("UTC", wallYear, wallMonth, wallDay, 0, 0, 0) - timestamp("UTC", wallYear, 1, 1, 0, 0, 0)) / 86400000.0) + 1
+int moonKind = lastMoonKind(wallMs, wallYear, dayOfYear)
+bool moonTurned = moonKind != nz(moonKind[1], moonKind) and bar_index > 0
+
+// The moon dots are drawn with the other labels (latest bar section), stacked clear of HH / LH / HL / LL.
+bgcolor(showMoonTint ? color.new(moonKind == 1 ? redMoon : blueMoon, 93) : na, title = "MFinal tint")
+
+// ================================================================ swing labels (stock_entry/swings.py)
+// Raw HH / HL / LH / LL of every bar, written on the pivot bar ("" elsewhere).
+swingLabels(array<float> H, array<float> L, int lb, int rb) =>
+    int n = array.size(H)
+    array<string> out = array.new<string>(n, "")
+    array<int> dirArr = array.new<int>(n, 0)
+    array<float> zzArr = array.new<float>(n, na)
+    array<float> pts = array.new<float>(4, 0.0)
+    int dirLast = 0
+    float zzLast = na
+    if n > lb + rb
+        for i = lb + rb to n - 1
+            int c = i - rb
+            float hc = array.get(H, c)
+            float lc = array.get(L, c)
+            bool isHigh = true
+            bool isLow = true
+            for j = c - lb to c - 1
+                if array.get(H, j) > hc
+                    isHigh := false
+                if array.get(L, j) < lc
+                    isLow := false
+            for j = c + 1 to i
+                if array.get(H, j) >= hc
+                    isHigh := false
+                if array.get(L, j) <= lc
+                    isLow := false
+            int dir = isHigh ? 1 : isLow ? -1 : 0
+            float zz = isHigh ? hc : isLow ? lc : na
+            if dir == 1 and dirLast == 1 and isLow and not na(zzLast) and lc < zzLast
+                zz := na
+            if dir == 1 and dirLast == -1 and not na(zz) and not na(zzLast) and zz < zzLast
+                dir := 0
+            if dir == -1 and dirLast == 1 and not na(zzLast) and zz > zzLast
+                dir := 0
+            if dir == 0
+                zz := na
+            array.set(dirArr, i, dir)
+            array.set(zzArr, i, zz)
+            if dir != 0
+                dirLast := dir
+            if not na(zz)
+                zzLast := zz
+                // the four zigzag points before this one, alternating direction (0 when missing)
+                int start = 1
+                for step = 0 to 3
+                    int target = step % 2 == 0 ? -dir : dir
+                    float value = 0.0
+                    int back = start
+                    while back <= MAX_LOOKBACK and i - back >= 0
+                        int j = i - back
+                        if array.get(dirArr, j) == target and not na(array.get(zzArr, j))
+                            value := array.get(zzArr, j)
+                            start := back + 1
+                            break
+                        back += 1
+                    array.set(pts, step, value)
+                float a = zz
+                float b = array.get(pts, 0)
+                float c2 = array.get(pts, 1)
+                float d = array.get(pts, 2)
+                float e = array.get(pts, 3)
+                bool isHH = a > b and a > c2 and c2 > b and c2 > d
+                bool isLL = a < b and a < c2 and c2 < b and c2 < d
+                bool isHL = (a >= c2 and (b > c2 and b > d and d > c2 and d > e)) or (a < b and a > c2 and b < d)
+                bool isLH = (a <= c2 and (b < c2 and b < d and d < c2 and d < e)) or (a > b and a < c2 and b > d)
+                string tag = isHH ? "HH" : isLL ? "LL" : isHL ? "HL" : isLH ? "LH" : ""
+                if tag != ""
+                    array.set(out, c, tag)
+    out
+
+// The scanner's clean-up of the raw labels.
+cleanLabels(array<string> raw, array<float> H, array<float> C) =>
+    int n = array.size(raw)
+    array<string> out = array.copy(raw)
+    if n > 0
+        // 1. an HH becomes LH when a later close (up to the next HH) is below the close of the last LL before it
+        float lastLLClose = na
+        for i = 0 to n - 1
+            string tag = array.get(raw, i)
+            if tag == "LL"
+                lastLLClose := array.get(C, i)
+            else if tag == "HH" and not na(lastLLClose)
+                int j = i + 1
+                while j < n
+                    if array.get(raw, j) == "HH"
+                        break
+                    if array.get(C, j) < lastLLClose
+                        array.set(out, i, "LH")
+                        break
+                    j += 1
+        // 2. an HH closing below the high of the previous LH becomes LH
+        float lastLHHigh = na
+        for i = 0 to n - 1
+            string tag = array.get(out, i)
+            if tag == "LH"
+                lastLHHigh := array.get(H, i)
+            else if tag == "HH" and not na(lastLHHigh) and array.get(C, i) < lastLHHigh
+                array.set(out, i, "LH")
+                lastLHHigh := array.get(H, i)
+        // 3. an HL whose next label is LL or LH is dropped
+        string nextKept = ""
+        for i = n - 1 to 0
+            string tag = array.get(out, i)
+            if tag != ""
+                if tag == "HL" and (nextKept == "LL" or nextKept == "LH")
+                    array.set(out, i, "")
+                else
+                    nextKept := tag
+    out
+
+// LH breakout: first close above the high of the last LH after 3 or more LLs or LHs since the last HH.
+lhBreakouts(array<string> clean, array<float> H, array<float> C) =>
+    int n = array.size(clean)
+    array<bool> flags = array.new<bool>(n, false)
+    int llCount = 0
+    int lhCount = 0
+    float level = na
+    if n > 0
+        for i = 0 to n - 1
+            string tag = array.get(clean, i)
+            if tag == "LL"
+                llCount += 1
+            else if tag == "LH"
+                lhCount += 1
+                level := array.get(H, i)
+                continue
+            if (llCount >= SETUP_COUNT or lhCount >= SETUP_COUNT) and not na(level) and array.get(C, i) > level
+                array.set(flags, i, true)
+                llCount := 0
+                lhCount := 0
+                level := na
+                continue
+            if tag == "HH"
+                llCount := 0
+                lhCount := 0
+                level := na
+    flags
+
+// Before Entry: the HH right after an LH breakout (no other label between the breakout candle and the HH).
+beforeEntries(array<string> clean, array<bool> breakout) =>
+    int n = array.size(clean)
+    array<bool> flags = array.new<bool>(n, false)
+    bool armed = false
+    if n > 0
+        for i = 0 to n - 1
+            string tag = array.get(clean, i)
+            if array.get(breakout, i)
+                armed := true
+                if tag != "HH"
+                    continue
+            if tag == "HH"
+                array.set(flags, i, armed)
+            if tag != ""
+                armed := false
+    flags
+
+threeRule(array<float> H, array<float> L, array<float> C, int i) =>
+    i > 0 and array.get(H, i) > array.get(H, i - 1) and array.get(L, i) > array.get(L, i - 1) and array.get(C, i) > array.get(H, i - 1)
+
+// Entry1: the first 3-rule candle once a Before Entry HH is confirmed, until the next such HH is confirmed.
+entryOnes(array<bool> before, array<float> H, array<float> L, array<float> C, int rb) =>
+    int n = array.size(before)
+    array<bool> flags = array.new<bool>(n, false)
+    array<int> pivots = array.new<int>()
+    if n > 0
+        for i = 0 to n - 1
+            if array.get(before, i)
+                array.push(pivots, i)
+    int count = array.size(pivots)
+    if count > 0
+        for k = 0 to count - 1
+            int begin = array.get(pivots, k) + rb
+            int stop = k + 1 < count ? array.get(pivots, k + 1) + rb : n
+            stop := math.min(stop, n)
+            int i = begin
+            while i < stop
+                if threeRule(H, L, C, i)
+                    array.set(flags, i, true)
+                    break
+                i += 1
+    flags
+
+// Entry2: the first 3-rule candle after the labels LH, HH, HL, HH in a row, closing below the close of that last HH.
+entryTwos(array<string> clean, array<float> H, array<float> L, array<float> C, int rb) =>
+    int n = array.size(clean)
+    array<bool> flags = array.new<bool>(n, false)
+    array<int> marked = array.new<int>()
+    if n > 0
+        for i = 0 to n - 1
+            if array.get(clean, i) != ""
+                array.push(marked, i)
+    int count = array.size(marked)
+    if count >= 4
+        for k = 3 to count - 1
+            bool sequence = array.get(clean, array.get(marked, k - 3)) == "LH" and array.get(clean, array.get(marked, k - 2)) == "HH" and array.get(clean, array.get(marked, k - 1)) == "HL" and array.get(clean, array.get(marked, k)) == "HH"
+            if sequence
+                int pivot = array.get(marked, k)
+                int stop = k + 1 < count ? array.get(marked, k + 1) + rb : n
+                stop := math.min(stop, n)
+                int i = pivot + rb
+                while i < stop
+                    if threeRule(H, L, C, i) and array.get(C, i) < array.get(C, pivot)
+                        array.set(flags, i, true)
+                        break
+                    i += 1
+    flags
+
+// ================================================================ PV / SPV zones (stock_entry/smc.py)
+// Pivot level in force on every bar and the bar of that pivot, for one structure length.
+structureLevels(array<float> H, array<float> L, int length) =>
+    int n = array.size(H)
+    array<float> highLevel = array.new<float>(n, na)
+    array<int> highBar = array.new<int>(n, -1)
+    array<float> lowLevel = array.new<float>(n, na)
+    array<int> lowBar = array.new<int>(n, -1)
+    int leg = 0
+    int legBefore = 0
+    float curHigh = na
+    int curHighBar = -1
+    float curLow = na
+    int curLowBar = -1
+    if n > 0
+        for i = 0 to n - 1
+            if i >= length
+                float top = array.get(H, i)
+                float bottom = array.get(L, i)
+                for j = i - length + 1 to i
+                    top := math.max(top, array.get(H, j))
+                    bottom := math.min(bottom, array.get(L, j))
+                if array.get(H, i - length) > top
+                    leg := 0
+                else if array.get(L, i - length) < bottom
+                    leg := 1
+            if i >= length + 1
+                if leg - legBefore == 1
+                    curLow := array.get(L, i - length)
+                    curLowBar := i - length
+                else if leg - legBefore == -1
+                    curHigh := array.get(H, i - length)
+                    curHighBar := i - length
+            array.set(highLevel, i, curHigh)
+            array.set(highBar, i, curHighBar)
+            array.set(lowLevel, i, curLow)
+            array.set(lowBar, i, curLowBar)
+            legBefore := leg
+    [highLevel, highBar, lowLevel, lowBar]
+
+// ================================================================ parallel channel (stock_entry/channel.py)
+// Indexes of the swing highs (or lows): the single extreme of `bars` bars on each side.
+channelPivots(array<float> values, int bars, bool wantHigh) =>
+    int n = array.size(values)
+    array<int> found = array.new<int>()
+    if n >= 2 * bars + 1
+        for i = bars to n - bars - 1
+            float v = array.get(values, i)
+            bool isPivot = true
+            for j = i - bars to i + bars
+                if j != i
+                    float w = array.get(values, j)
+                    if wantHigh ? w >= v : w <= v
+                        isPivot := false
+                        break
+            if isPivot
+                array.push(found, i)
+    found
+
+// Channel from the last two `base` pivots and the farthest `other` pivot: [ok, slope, lower line at bar 0, width, first anchor, last anchor].
+channelCandidate(array<int> base, array<int> other, array<float> baseValues, array<float> otherValues, bool baseIsLow) =>
+    bool ok = false
+    float slope = na
+    float lower = na
+    float width = na
+    int firstAnchor = -1
+    int lastAnchor = -1
+    int count = array.size(base)
+    if count >= 2
+        int first = array.get(base, count - 2)
+        int latest = array.get(base, count - 1)
+        float s = (array.get(baseValues, latest) - array.get(baseValues, first)) / (latest - first)
+        float intercept = array.get(baseValues, first) - s * first
+        int third = -1
+        float offset = na
+        float best = na
+        int others = array.size(other)
+        if others > 0
+            for k = 0 to others - 1
+                int p = array.get(other, k)
+                if p >= first
+                    float distance = array.get(otherValues, p) - (s * p + intercept)
+                    float signed = baseIsLow ? distance : -distance
+                    if na(best) or signed > best
+                        best := signed
+                        third := p
+                        offset := distance
+        if third >= 0 and (baseIsLow ? offset > 0 : offset < 0)
+            float nearest = na
+            for k = 0 to others - 1
+                int p = array.get(other, k)
+                if p >= first and p != third
+                    float gap = math.abs(array.get(otherValues, p) - (s * p + intercept) - offset)
+                    nearest := na(nearest) ? gap : math.min(nearest, gap)
+            if not na(nearest) and nearest <= TOUCH_SHARE * math.abs(offset)
+                ok := true
+                slope := s
+                lower := baseIsLow ? intercept : intercept + offset
+                width := math.abs(offset)
+                firstAnchor := first
+                lastAnchor := math.max(latest, third)
+    [ok, slope, lower, width, firstAnchor, lastAnchor]
+
+// No bar between the first and the last anchor reaches outside the lines beyond the tolerance.
+channelHolds(float slope, float lower, float width, int first, int last, array<float> H, array<float> L) =>
+    bool holds = true
+    float slack = TOLERANCE * width
+    for i = first to last
+        float base = slope * i + lower
+        if array.get(L, i) < base - slack or array.get(H, i) > base + width + slack
+            holds := false
+            break
+    holds
+
+// [ok, kind (1 rising, 0 flat, -1 falling), status, break bar, P-Final E1 bar, P-Final E2 bar, width %]
+channelDescribe(float slope, float lower, float width, int first, int lastAnchor, array<float> H, array<float> L, array<float> C, float flat, int minBars, int ageUp, int ageDown, int llBar) =>
+    int n = array.size(C)
+    int lastBar = n - 1
+    bool ok = true
+    int kind = 0
+    string status = "Inside"
+    int breakBar = -1
+    int e1 = -1
+    int e2 = -1
+    float lowerNow = slope * lastBar + lower
+    float middle = lowerNow + width / 2
+    float widthPct = width / middle * 100
+    if lastBar - first + 1 < minBars or lowerNow <= 0 or widthPct < MIN_WIDTH_PCT or widthPct > MAX_WIDTH_PCT
+        ok := false
+    if ok
+        float slopePct = slope / middle * 100
+        kind := slopePct > flat ? 1 : slopePct < -flat ? -1 : 0
+        int leftBar = -1
+        bool leftUp = false
+        if lastAnchor + 1 <= lastBar
+            for b = lastAnchor + 1 to lastBar
+                float base = slope * b + lower
+                float c = array.get(C, b)
+                if c > base + width or c < base
+                    leftBar := b
+                    leftUp := c > base + width
+                    break
+        if leftBar >= 0 and lastBar - leftBar >= (leftUp ? ageUp : ageDown)
+            ok := false
+        if ok
+            if leftBar >= 0 and not leftUp
+                status := "Breakdown"
+                breakBar := leftBar
+            else if leftBar >= 0 and kind != -1
+                status := "Breakout up"
+                breakBar := leftBar
+            if kind == -1 and llBar >= 0
+                status := "Breakout up"
+                breakBar := llBar
+            // touches of the lower line: touch 2 = P-Final E1, touch 3 = P-Final E2
+            int stop = leftBar >= 0 ? leftBar : n
+            int touches = 0
+            bool armed = true
+            if first <= stop - 1
+                for b = first to stop - 1
+                    float base = slope * b + lower
+                    float share = touches + 1 == 2 ? ENTRY_1_SHARE : TOUCH_SHARE
+                    if armed and array.get(L, b) <= base + share * width
+                        touches += 1
+                        armed := false
+                        if touches == 2
+                            e1 := b
+                        if touches == 3
+                            e2 := b
+                    else if not armed and array.get(H, b) >= base + MIDDLE_SHARE * width
+                        armed := true
+    [ok, kind, status, breakBar, e1, e2, widthPct]
+
+// ================================================================ drawing helpers
+addWords(array<string> words, int i, string more) =>
+    string now = array.get(words, i)
+    array.set(words, i, now == "" ? more : now + "\n" + more)
+
+var array<label> drawnLabels = array.new<label>()
+var array<line>  drawnLines  = array.new<line>()
+var array<box>   drawnBoxes  = array.new<box>()
+var table summary = table.new(position.top_right, 2, 5, bgcolor = color.new(color.gray, 85), border_width = 1, border_color = color.new(color.gray, 60))
+
+float atrSeries = ta.atr(200)
+
+// ================================================================ everything, on the latest bar
+if barstate.islast
+    // ---- remove what the previous run drew
+    if array.size(drawnLabels) > 0
+        for i = 0 to array.size(drawnLabels) - 1
+            label.delete(array.get(drawnLabels, i))
+        array.clear(drawnLabels)
+    if array.size(drawnLines) > 0
+        for i = 0 to array.size(drawnLines) - 1
+            line.delete(array.get(drawnLines, i))
+        array.clear(drawnLines)
+    if array.size(drawnBoxes) > 0
+        for i = 0 to array.size(drawnBoxes) - 1
+            box.delete(array.get(drawnBoxes, i))
+        array.clear(drawnBoxes)
+
+    // ---- the latest n analysed bars, oldest first: index 0 .. n - 1; chart bar of index i = X[i]
+    int wantedBars = math.min(barsInput, bar_index + 1)
+    array<int>   X = array.new<int>()
+    array<float> O = array.new<float>()
+    array<float> H = array.new<float>()
+    array<float> L = array.new<float>()
+    array<float> C = array.new<float>()
+    array<float> A = array.new<float>()
+    array<int>   M = array.new<int>()   // 1 = the Red phase starts on this bar, 2 = the Blue phase, 0 = no change
+    int back = 0
+    while array.size(X) < wantedBars and back <= bar_index and back < 1090
+        int weekday = dayofweek(time[back])
+        bool weekend = weekday == dayofweek.saturday or weekday == dayofweek.sunday
+        // a weekend session of a daily chart is left out, as it is missing in the scanner's prices
+        if not (skipWeekend and timeframe.isdaily and weekend and back < bar_index)
+            array.push(X, bar_index - back)
+            array.push(O, open[back])
+            array.push(H, high[back])
+            array.push(L, low[back])
+            array.push(C, close[back])
+            array.push(A, atrSeries[back])
+            array.push(M, moonTurned[back] ? moonKind[back] : 0)
+        else if moonTurned[back] and array.size(M) > 0
+            // the phase changed on a bar that is left out: the mark goes to the next bar, when that has none
+            if array.get(M, array.size(M) - 1) == 0
+                array.set(M, array.size(M) - 1, moonKind[back])
+        back += 1
+    array.reverse(X)
+    array.reverse(O)
+    array.reverse(H)
+    array.reverse(L)
+    array.reverse(C)
+    array.reverse(A)
+    array.reverse(M)
+    int n = array.size(X)
+
+    array<string> topWords = array.new<string>(n, "")
+    array<string> lowWords = array.new<string>(n, "")
+    array<color>  topColor = array.new<color>(n, na)
+    array<color>  lowColor = array.new<color>(n, na)
+
+    // ---- swings and Final
+    array<string> raw = swingLabels(H, L, pivotBars, pivotBars)
+    array<string> clean = cleanLabels(raw, H, C)
+    array<bool> breakout = lhBreakouts(clean, H, C)
+    array<bool> before = beforeEntries(clean, breakout)
+    array<bool> entry1 = entryOnes(before, H, L, C, pivotBars)
+    array<bool> entry2 = entryTwos(clean, H, L, C, pivotBars)
+    string finalNow = "-"
+    int finalBar = -1
+    for i = 0 to n - 1
+        string tag = array.get(clean, i)
+        bool isBefore = array.get(before, i)
+        bool isEntry1 = array.get(entry1, i) and not isBefore
+        bool isEntry2 = array.get(entry2, i)
+        bool isBreak = array.get(breakout, i)
+        if showSwings and (tag == "HH" or tag == "LH")
+            addWords(topWords, i, tag)
+        if showSwings and (tag == "HL" or tag == "LL")
+            addWords(lowWords, i, tag)
+        if showFinal and isBefore
+            addWords(topWords, i, "Before Entry")
+            array.set(topColor, i, beforeColor)
+        if showFinal and isBreak
+            addWords(lowWords, i, "LH breakout")
+            array.set(lowColor, i, breakColor)
+        if showFinal and isEntry1
+            addWords(lowWords, i, "Entry1")
+            array.set(lowColor, i, entryColor)
+        if showFinal and isEntry2
+            addWords(lowWords, i, "Entry2")
+            array.set(lowColor, i, entryColor)
+        if isBefore or isEntry1 or isEntry2 or isBreak
+            string names = isBefore ? "Before Entry" : isEntry1 ? "Entry1" : ""
+            if isEntry2
+                names := names == "" ? "Entry2" : names + ", Entry2"
+            if isBreak
+                names := names == "" ? "LH breakout" : names + ", LH breakout"
+            finalNow := names
+            finalBar := i
+
+    // ---- PV / SPV zones
+    int zonesDrawn = 0
+    string nearZone = "-"
+    if showBullZones or showBearZones
+        [swingHigh, swingHighBar, swingLow, swingLowBar] = structureLevels(H, L, SWING_LENGTH)
+        [innerHigh, innerHighBar, innerLow, innerLowBar] = structureLevels(H, L, INTERNAL_LENGTH)
+        array<float> parsedHigh = array.new<float>(n, na)
+        array<float> parsedLow = array.new<float>(n, na)
+        array<int> gaps = array.new<int>(n, 0)
+        for i = 0 to n - 1
+            float h = array.get(H, i)
+            float l = array.get(L, i)
+            float atr = array.get(A, i)
+            bool volatile = not na(atr) and h - l >= VOLATILITY_FACTOR * atr
+            array.set(parsedHigh, i, volatile ? l : h)
+            array.set(parsedLow, i, volatile ? h : l)
+            if i >= 2
+                bool middleUp = array.get(C, i - 1) > array.get(O, i - 1)
+                bool middleDown = array.get(C, i - 1) < array.get(O, i - 1)
+                if l > array.get(H, i - 2) and array.get(C, i - 1) > array.get(H, i - 2) and middleUp
+                    array.set(gaps, i, 1)
+                else if h < array.get(L, i - 2) and array.get(C, i - 1) < array.get(L, i - 2) and middleDown
+                    array.set(gaps, i, -1)
+        // internal structure breaks: bar, direction (1 up, -1 down), the pivot bar that was broken
+        array<int> breakBars = array.new<int>()
+        array<int> breakBias = array.new<int>()
+        array<int> breakPivot = array.new<int>()
+        int crossedHighBar = -1
+        int crossedLowBar = -1
+        if n >= 2
+            for i = 1 to n - 1
+                float c = array.get(C, i)
+                float cBefore = array.get(C, i - 1)
+                float levelHigh = array.get(innerHigh, i)
+                float levelLow = array.get(innerLow, i)
+                float levelHighBefore = array.get(innerHigh, i - 1)
+                float levelLowBefore = array.get(innerLow, i - 1)
+                float swingHighNow = array.get(swingHigh, i)
+                float swingLowNow = array.get(swingLow, i)
+                bool differsHigh = na(levelHigh) or na(swingHighNow) or levelHigh != swingHighNow
+                bool differsLow = na(levelLow) or na(swingLowNow) or levelLow != swingLowNow
+                bool crossedUp = not na(levelHigh) and not na(levelHighBefore) and c > levelHigh and cBefore <= levelHighBefore
+                bool crossedDown = not na(levelLow) and not na(levelLowBefore) and c < levelLow and cBefore >= levelLowBefore
+                if crossedUp and array.get(innerHighBar, i) != crossedHighBar and differsHigh
+                    crossedHighBar := array.get(innerHighBar, i)
+                    array.push(breakBars, i)
+                    array.push(breakBias, 1)
+                    array.push(breakPivot, crossedHighBar)
+                if crossedDown and array.get(innerLowBar, i) != crossedLowBar and differsLow
+                    crossedLowBar := array.get(innerLowBar, i)
+                    array.push(breakBars, i)
+                    array.push(breakBias, -1)
+                    array.push(breakPivot, crossedLowBar)
+        // newest break first, so the latest zones are the ones drawn
+        array<int> seen = array.new<int>()
+        float closeNow = array.get(C, n - 1)
+        float nearDistance = na
+        int breaks = array.size(breakBars)
+        if breaks > 0
+            for k = breaks - 1 to 0
+                int bar = array.get(breakBars, k)
+                int bias = array.get(breakBias, k)
+                int pivot = array.get(breakPivot, k)
+                if pivot < 0 or pivot >= bar
+                    continue
+                // the order block: the extreme candle between the broken pivot and the break bar
+                int block = pivot
+                for j = pivot to bar - 1
+                    if bias == 1 ? array.get(parsedLow, j) < array.get(parsedLow, block) : array.get(parsedHigh, j) > array.get(parsedHigh, block)
+                        block := j
+                // the first gap of the same direction that starts on or after the order block
+                int startBar = -1
+                int lastThird = math.min(bar + GAP_CONFIRM_BARS, n - 1)
+                if block + 2 <= lastThird
+                    for third = block + 2 to lastThird
+                        if array.get(gaps, third) == bias
+                            startBar := third - 2
+                            break
+                if startBar < 0
+                    continue
+                int key = startBar * 2 + (bias == 1 ? 1 : 0)
+                if array.includes(seen, key)
+                    continue
+                array.push(seen, key)
+                int confirm = math.max(bar, startBar + 2)
+                bool isSpv = startBar == block
+                float zoneHigh = math.max(array.get(parsedHigh, startBar), array.get(parsedLow, startBar))
+                float zoneLow = math.min(array.get(parsedHigh, startBar), array.get(parsedLow, startBar))
+                int usedBar = -1
+                if confirm + 1 <= n - 1
+                    for j = confirm + 1 to n - 1
+                        if bias == 1 ? array.get(L, j) < zoneLow : array.get(H, j) > zoneHigh
+                            usedBar := j
+                            break
+                bool active = usedBar < 0
+                // the nearest active bullish zone under or around the price, for the table
+                if active and bias == 1 and closeNow >= zoneLow
+                    float distance = math.max(0.0, (closeNow - zoneHigh) / closeNow * 100)
+                    if na(nearDistance) or distance < nearDistance
+                        nearDistance := distance
+                        nearZone := (isSpv ? "SPV " : "PV ") + str.tostring(zoneLow, format.mintick) + " - " + str.tostring(zoneHigh, format.mintick) + (distance == 0 ? " (inside)" : " (" + str.tostring(distance, "#.##") + "% above)")
+                bool wanted = (bias == 1 ? showBullZones : showBearZones) and (active or showUsedZones)
+                if wanted and zonesDrawn < maxZones
+                    color tint = bias == 1 ? (isSpv ? spvBullColor : pvBullColor) : (isSpv ? spvBearColor : pvBearColor)
+                    color edge = color.new(tint, active ? 20 : 70)
+                    string name = (isSpv ? "SPV" : "PV") + (bias == 1 ? "" : " bear") + (active ? "" : " (used)")
+                    box zone = box.new(array.get(X, startBar), zoneHigh, array.get(X, active ? n - 1 : usedBar), zoneLow, border_color = edge, border_width = 1, bgcolor = active ? tint : color.new(tint, 92), extend = active ? extend.right : extend.none, text = name, text_size = size.small, text_color = edge, text_halign = text.align_right, text_valign = text.align_center)
+                    array.push(drawnBoxes, zone)
+                    zonesDrawn += 1
+
+    // ---- parallel channel, on the latest m bars: index 0 .. m - 1 = bars n - m .. n - 1
+    string channelNow = "-"
+    string pFinalNow = "-"
+    if showChannel or showPFinal
+        int m = math.min(channelBars, n)
+        int shift = n - m
+        array<float> cH = array.copy(array.slice(H, shift, n))
+        array<float> cL = array.copy(array.slice(L, shift, n))
+        array<float> cC = array.copy(array.slice(C, shift, n))
+        bool intraday = timeframe.isintraday
+        float flat = intraday ? FLAT_SLOPE_PCT / barsPerDay : FLAT_SLOPE_PCT
+        int minBars = intraday ? MIN_BARS_INTRADAY : MIN_DAYS
+        int ageUp = intraday ? BREAK_MAX_AGE * barsPerDay : BREAK_MAX_AGE
+        int ageDown = intraday ? BREAKDOWN_MAX_AGE * barsPerDay : BREAKDOWN_MAX_AGE
+        // falling channel: its breakout is a close above the highest High of the 4 candles before the latest LL
+        int llBar = -1
+        float llLevel = na
+        if not intraday
+            int at = -1
+            for i = m - 1 to 0
+                if array.get(clean, shift + i) == "LL"
+                    at := i
+                    break
+            if at >= LL_HIGH_BARS
+                llLevel := array.get(cH, at - 1)
+                for j = at - LL_HIGH_BARS to at - 1
+                    llLevel := math.max(llLevel, array.get(cH, j))
+                if at + 1 <= m - 1 and array.get(cC, m - 1) > llLevel
+                    int run = m - 1
+                    while run - 1 >= at + 1 and array.get(cC, run - 1) > llLevel
+                        run -= 1
+                    llBar := run
+        array<int> highs = channelPivots(cH, 5, true)
+        array<int> lows = channelPivots(cL, 5, false)
+        bool found = false
+        float fSlope = na
+        float fLower = na
+        float fWidth = na
+        float fWidthPct = na
+        int fFirst = -1
+        int fKind = 0
+        string fStatus = ""
+        int fBreak = -1
+        int fE1 = -1
+        int fE2 = -1
+        // rising or flat: from the swing lows
+        [okA, slopeA, lowerA, widthA, firstA, lastA] = channelCandidate(lows, highs, cL, cH, true)
+        if okA
+            if channelHolds(slopeA, lowerA, widthA, firstA, lastA, cH, cL)
+                [ok, kind, status, breakBar, e1, e2, widthPct] = channelDescribe(slopeA, lowerA, widthA, firstA, lastA, cH, cL, cC, flat, minBars, ageUp, ageDown, -1)
+                if ok and (intraday ? kind == 1 : kind >= 0)
+                    found := true
+                    fSlope := slopeA
+                    fLower := lowerA
+                    fWidth := widthA
+                    fWidthPct := widthPct
+                    fFirst := firstA
+                    fKind := kind
+                    fStatus := status
+                    fBreak := breakBar
+                    fE1 := e1
+                    fE2 := e2
+        // falling or flat: from the swing highs (daily and above only); of two flat ones the narrower
+        if not intraday
+            [okB, slopeB, lowerB, widthB, firstB, lastB] = channelCandidate(highs, lows, cH, cL, false)
+            if okB
+                if channelHolds(slopeB, lowerB, widthB, firstB, lastB, cH, cL)
+                    [ok, kind, status, breakBar, e1, e2, widthPct] = channelDescribe(slopeB, lowerB, widthB, firstB, lastB, cH, cL, cC, flat, minBars, ageUp, ageDown, llBar)
+                    if ok and kind <= 0 and (not found or widthPct < fWidthPct)
+                        found := true
+                        fSlope := slopeB
+                        fLower := lowerB
+                        fWidth := widthB
+                        fWidthPct := widthPct
+                        fFirst := firstB
+                        fKind := kind
+                        fStatus := status
+                        fBreak := breakBar
+                        fE1 := e1
+                        fE2 := e2
+        if found
+            float lowerStart = fSlope * fFirst + fLower
+            float lowerEnd = fSlope * (m - 1) + fLower
+            float place = (array.get(cC, m - 1) - lowerEnd) / fWidth * 100
+            string where = fStatus != "Inside" ? fStatus : place <= NEAR_LINE_PCT ? "Near lower line" : place > 100 ? "Above upper line" : place >= 100 - NEAR_LINE_PCT ? "Near upper line" : "Middle"
+            string kindName = fKind == 1 ? "Ascending" : fKind == -1 ? "Descending" : "Horizontal"
+            channelNow := kindName + " · " + where
+            pFinalNow := fE2 >= 0 ? "Entry 2" : fE1 >= 0 ? "Entry 1" : "-"
+            int x1 = array.get(X, shift + fFirst)
+            int x2 = array.get(X, shift + m - 1)
+            if showChannel
+                array.push(drawnLines, line.new(x1, lowerStart, x2, lowerEnd, color = channelColor, width = 2))
+                array.push(drawnLines, line.new(x1, lowerStart + fWidth, x2, lowerEnd + fWidth, color = channelColor, width = 2))
+                array.push(drawnLines, line.new(x1, lowerStart + fWidth / 2, x2, lowerEnd + fWidth / 2, color = color.new(channelColor, 50), width = 1, style = line.style_dashed))
+                // the next sessions: the same lines carried on at the same slope, dashed
+                int ahead = math.min(extendSessions * (intraday ? barsPerDay : 1), 480)
+                if ahead > 0
+                    float rise = fSlope * ahead
+                    array.push(drawnLines, line.new(x2, lowerEnd, x2 + ahead, lowerEnd + rise, color = channelColor, width = 2, style = line.style_dashed))
+                    array.push(drawnLines, line.new(x2, lowerEnd + fWidth, x2 + ahead, lowerEnd + fWidth + rise, color = channelColor, width = 2, style = line.style_dashed))
+                    array.push(drawnLines, line.new(x2, lowerEnd + fWidth / 2, x2 + ahead, lowerEnd + fWidth / 2 + rise, color = color.new(channelColor, 50), width = 1, style = line.style_dotted))
+                    array.push(drawnLabels, label.new(x2 + ahead, lowerEnd + fWidth + rise, str.tostring(lowerEnd + fWidth + rise, format.mintick), style = label.style_label_left, color = color.new(channelColor, 100), textcolor = channelColor, size = size.small))
+                    array.push(drawnLabels, label.new(x2 + ahead, lowerEnd + rise, str.tostring(lowerEnd + rise, format.mintick), style = label.style_label_left, color = color.new(channelColor, 100), textcolor = channelColor, size = size.small))
+                array.push(drawnLabels, label.new(x2, lowerEnd + fWidth, kindName + " channel · " + where, style = label.style_label_lower_left, color = color.new(channelColor, 80), textcolor = channelColor, size = size.small))
+                if fBreak >= 0 and fStatus == "Breakdown"
+                    addWords(lowWords, shift + fBreak, fStatus)
+                    array.set(lowColor, shift + fBreak, channelColor)
+                if fBreak >= 0 and fStatus != "Breakdown"
+                    addWords(topWords, shift + fBreak, fStatus)
+                    array.set(topColor, shift + fBreak, channelColor)
+                if fKind == -1 and not na(llLevel)
+                    array.push(drawnLines, line.new(x2 - 10, llLevel, x2, llLevel, color = color.new(channelColor, 30), width = 1, style = line.style_dotted, extend = extend.right))
+            if showPFinal and fE1 >= 0
+                addWords(lowWords, shift + fE1, "P-Final E1")
+                array.set(lowColor, shift + fE1, pFinalColor)
+            if showPFinal and fE2 >= 0
+                addWords(lowWords, shift + fE2, "P-Final E2")
+                array.set(lowColor, shift + fE2, pFinalColor)
+
+    // ---- one label above and one below each bar that has words
+    for i = 0 to n - 1
+        string above = array.get(topWords, i)
+        string below = array.get(lowWords, i)
+        if above != ""
+            color mark = array.get(topColor, i)
+            bool plain = na(mark)
+            color ink = str.startswith(above, "HH") ? upColor : downColor
+            array.push(drawnLabels, label.new(array.get(X, i), array.get(H, i), above, style = label.style_label_down, color = plain ? color.new(ink, 100) : mark, textcolor = plain ? ink : color.white, size = size.small))
+        if below != ""
+            color mark = array.get(lowColor, i)
+            bool plain = na(mark)
+            color ink = str.startswith(below, "HL") ? upColor : downColor
+            array.push(drawnLabels, label.new(array.get(X, i), array.get(L, i), below, style = label.style_label_up, color = plain ? color.new(ink, 100) : mark, textcolor = plain ? ink : color.white, size = size.small))
+
+    // ---- moon dots: above the bar for Red, below it for Blue, pushed clear of the words on that side
+    if showMoon
+        for i = 0 to n - 1
+            int phase = array.get(M, i)
+            if phase == 1
+                string words = array.get(topWords, i)
+                string pad = words == "" ? "" : str.repeat("\n", array.size(str.split(words, "\n")) + 1)
+                array.push(drawnLabels, label.new(array.get(X, i), array.get(H, i), "●" + pad, style = label.style_label_down, color = color.new(redMoon, 100), textcolor = redMoon, size = size.small))
+            if phase == 2
+                string words = array.get(lowWords, i)
+                string pad = words == "" ? "" : str.repeat("\n", array.size(str.split(words, "\n")) + 1)
+                array.push(drawnLabels, label.new(array.get(X, i), array.get(L, i), pad + "●", style = label.style_label_up, color = color.new(blueMoon, 100), textcolor = blueMoon, size = size.small))
+
+    // ---- summary table
+    if showTable
+        string finalAge = finalBar < 0 ? "" : " (" + str.tostring(n - 1 - finalBar) + " bars ago)"
+        color inkNow = chart.fg_color
+        table.cell(summary, 0, 0, "Final", text_color = inkNow, text_size = size.small, text_halign = text.align_left)
+        table.cell(summary, 1, 0, finalNow + finalAge, text_color = inkNow, text_size = size.small, text_halign = text.align_left)
+        table.cell(summary, 0, 1, "P-Final", text_color = inkNow, text_size = size.small, text_halign = text.align_left)
+        table.cell(summary, 1, 1, pFinalNow, text_color = inkNow, text_size = size.small, text_halign = text.align_left)
+        table.cell(summary, 0, 2, "Channel", text_color = inkNow, text_size = size.small, text_halign = text.align_left)
+        table.cell(summary, 1, 2, channelNow, text_color = inkNow, text_size = size.small, text_halign = text.align_left)
+        table.cell(summary, 0, 3, "Zone", text_color = inkNow, text_size = size.small, text_halign = text.align_left)
+        table.cell(summary, 1, 3, nearZone, text_color = inkNow, text_size = size.small, text_halign = text.align_left)
+        table.cell(summary, 0, 4, "MFinal", text_color = inkNow, text_size = size.small, text_halign = text.align_left)
+        table.cell(summary, 1, 4, moonKind == 1 ? "Red" : "Blue", text_color = moonKind == 1 ? redMoon : blueMoon, text_size = size.small, text_halign = text.align_left)

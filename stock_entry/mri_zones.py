@@ -32,7 +32,7 @@ import pandas as pd
 
 from stock_entry.config import Settings
 from stock_entry.daily_store import read_store
-from stock_entry.smc import PV_BULL, SPV_BULL
+from stock_entry.smc import PV_BEAR, PV_BULL, SPV_BEAR, SPV_BULL
 from stock_entry.store import ScanStore
 
 logger = logging.getLogger(__name__)
@@ -134,6 +134,45 @@ def safe_zone_fields(bars: pd.DataFrame | None) -> dict[str, Any]:
     except Exception:
         logger.exception("PV / SPV zone fields failed")
         return empty_zones()
+
+
+CHART_COLUMNS = ("Date", "High", "Low", "mri_signal", "mri_zone_high", "mri_zone_low", "mri_zone_bar")
+KIND_OF = {SPV_BULL: (SPV, True), PV_BULL: (PV, True), SPV_BEAR: (SPV, False), PV_BEAR: (PV, False)}
+
+
+def chart_zones(bars: pd.DataFrame | None) -> list[dict[str, Any]]:
+    """Every SPV / PV zone of the analysed daily bars, oldest first, for the chart of the stock page.
+
+    date: the day of the zone candle; confirmed: the day the mark was confirmed; high / low: the zone;
+    end: the first later day that traded through it (a low under a bullish zone's low, a high over a bearish
+    zone's high), None while the zone is active. Empty without bars, the mri_ columns or marks."""
+    if bars is None or bars.empty or not set(CHART_COLUMNS) <= set(bars.columns):
+        return []
+    frame = bars.reset_index(drop=True)
+    days = pd.to_datetime(frame["Date"]).dt.strftime("%Y-%m-%d")
+    high, low = frame["High"].to_numpy(dtype=float), frame["Low"].to_numpy(dtype=float)
+    zones = []
+    for confirm in np.flatnonzero(frame["mri_signal"].isin(list(KIND_OF)).to_numpy()):
+        row = frame.iloc[int(confirm)]
+        kind, bullish = KIND_OF[row["mri_signal"]]
+        top, bottom = float(row["mri_zone_high"]), float(row["mri_zone_low"])
+        later = (low[confirm + 1:] < bottom) if bullish else (high[confirm + 1:] > top)
+        through = np.flatnonzero(later)
+        zones.append({
+            "kind": kind, "bullish": bullish, "date": days.iloc[int(row["mri_zone_bar"])], "confirmed": days.iloc[int(confirm)],
+            "high": round(top, PRICE_DECIMALS), "low": round(bottom, PRICE_DECIMALS),
+            "end": days.iloc[int(confirm) + 1 + int(through[0])] if len(through) else None,
+        })
+    return zones
+
+
+def safe_chart_zones(bars: pd.DataFrame | None) -> list[dict[str, Any]]:
+    """chart_zones, or no zones on any failure: the stock page must still open."""
+    try:
+        return chart_zones(bars)
+    except Exception:
+        logger.exception("PV / SPV zones of the chart failed")
+        return []
 
 
 def apply_to_scan(scan: dict[str, Any], frames: dict[str, pd.DataFrame]) -> tuple[dict[str, Any], int]:
