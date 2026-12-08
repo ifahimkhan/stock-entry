@@ -141,3 +141,18 @@ def test_scan_row_reports_the_two_hour_source() -> None:
 def test_epochs_are_the_ist_times_they_claim() -> None:
     utc = [datetime.fromtimestamp(epoch, tz=timezone.utc).strftime("%H:%M") for epoch in EPOCHS]
     assert utc == ["03:45", "05:45"]   # 09:15 and 11:15 IST
+
+
+def test_tvdatafeed_is_the_copy_kept_in_the_repo() -> None:
+    """The GitHub repository of tvDatafeed is gone: the package must come from this repo, not from pip."""
+    from pathlib import Path
+
+    import tvDatafeed
+
+    root = Path(__file__).resolve().parent.parent
+    assert Path(tvDatafeed.__file__).resolve().parent == root / "tvDatafeed"
+    assert hasattr(tvDatafeed, "TvDatafeed") and hasattr(tvDatafeed, "Interval")
+    requirements = (root / "requirements.txt").read_text(encoding="utf-8")
+    assert "git+" not in requirements and "websocket-client" in requirements
+    for workflow in (root / ".github" / "workflows").glob("*.yml"):
+        assert "git+https" not in workflow.read_text(encoding="utf-8"), workflow.name

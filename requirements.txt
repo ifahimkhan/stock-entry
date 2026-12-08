@@ -3,5 +3,7 @@ numpy>=1.26
 pandas>=2.2
 streamlit==1.67.0
 yfinance>=0.2.50
-# 2-hour bars from TradingView (not on PyPI; pinned to the commit the notebook was run with)
-tvdatafeed @ git+https://github.com/rongardF/tvdatafeed.git@e6f6aaa7de439ac6e454d9b26d2760ded8dc4923
+# 2-hour bars from TradingView: the tvDatafeed package is kept in this repo (tvDatafeed/, version 2.1.0, MIT),
+# because the GitHub repository it was installed from no longer exists. These are the packages it needs.
+websocket-client>=1.6
+requests>=2.31
