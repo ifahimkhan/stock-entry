@@ -157,6 +157,9 @@ input[type="search"] {
 #pattern-filter { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 #timeframe-filter { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .filters { display: grid; gap: 8px; }
+.list-toggle { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 4px; cursor: pointer; font-size: 0.9rem; }
+.list-toggle[hidden] { display: none; }
+.list-toggle input { width: 18px; height: 18px; accent-color: var(--action); }
 
 .notice {
   margin: 12px var(--gutter) 0; padding: 10px 12px; border-radius: 10px;

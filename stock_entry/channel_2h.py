@@ -5,8 +5,8 @@ lows, the parallel line passes through the farthest swing high and a second swin
   * the bars are 2-hour bars (BARS_PER_DAY a session), looked for in the latest LOOKBACK of them;
   * the channel is MIN_BARS or more bars long, from its first anchor to the latest bar;
   * only a rising channel counts: slope above FLAT_SLOPE_PCT of the price per bar (0.30% a day);
-  * after the last anchor the first close outside the lines is a break; BREAK_MAX_AGE bars later the
-    channel is dropped.
+  * after the last anchor the first close outside the lines is a break; BREAK_MAX_AGE bars after a close
+    above (BREAKDOWN_MAX_AGE bars, one session, after a close below) the channel is dropped.
 
 Touches of the lower line, counted from the first anchor to the break (or the latest bar):
   * a bar touches when its Low is within TOUCH_SHARE of the channel width of the lower line; touch 2
@@ -33,7 +33,8 @@ BARS_PER_DAY = 4                                   # 2-hour bars of one NSE sess
 LOOKBACK = 250                                     # the channel is looked for in this many latest bars
 MIN_BARS = 40                                      # shortest channel: bars from the first anchor to the latest bar
 FLAT_SLOPE_PCT = daily.FLAT_SLOPE_PCT / BARS_PER_DAY   # per bar: the daily 0.30% a day
-BREAK_MAX_AGE = daily.BREAK_MAX_AGE * BARS_PER_DAY     # a break is listed while it is fewer than this many bars old
+BREAK_MAX_AGE = daily.BREAK_MAX_AGE * BARS_PER_DAY     # a break above is listed while it is fewer than this many bars old
+BREAKDOWN_MAX_AGE = daily.BREAKDOWN_MAX_AGE * BARS_PER_DAY   # a Breakdown: one session of bars
 TOUCH_SHARE, MIDDLE_SHARE = daily.TOUCH_SHARE, daily.MIDDLE_SHARE   # the touch rule is the daily channel's
 ENTRY_1, ENTRY_2, ENTRY_OF_TOUCH = daily.ENTRY_1, daily.ENTRY_2, daily.ENTRY_OF_TOUCH
 REQUIRED = ("Date", "High", "Low", "Close")
@@ -103,7 +104,7 @@ def find(bars: pd.DataFrame) -> Fit | None:
         if close[bar] > line + width or close[bar] < line:
             break_bar, break_up = bar, bool(close[bar] > line + width)
             break
-    if break_bar is not None and last - break_bar >= BREAK_MAX_AGE:
+    if break_bar is not None and last - break_bar >= (BREAK_MAX_AGE if break_up else BREAKDOWN_MAX_AGE):
         return None
     stop = last + 1 if break_bar is None else break_bar
     return Fit(float(slope), float(base), float(width), int(first), break_bar, break_up, clean["Date"], close,

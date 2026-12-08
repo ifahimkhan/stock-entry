@@ -98,3 +98,22 @@ def test_csv_apply_and_stock_detail_carry_the_channel() -> None:
     assert scan["rows"][0] == {"ticker": "UP.NS", "at_closing_high": True}   # the input is unchanged
     points = _with_p_final([{"time": "2026-01-05 09:15"}, {"time": "2026-01-05 11:15"}], {"2026-01-05 11:15": ENTRY_1})
     assert [point["p_final"] for point in points] == [None, ENTRY_1]
+
+
+def _with_close(bars: pd.DataFrame, at: int, close: float) -> pd.DataFrame:
+    changed = bars.copy()
+    changed.loc[at, ["Open", "High", "Low", "Close"]] = [close, close + 0.2, close - 0.2, close]
+    return changed
+
+
+def test_a_two_hour_breakdown_is_not_listed_the_next_session() -> None:
+    bars = zigzag()
+    below = lambda at: 100.0 + 0.1 * at - 2.0   # noqa: E731  (two under the lower line at that bar)
+    assert channel_fields(_with_close(bars, 116, below(116)))[f"{PREFIX}zone"] == "Breakdown"   # 3 bars ago: same session
+    assert channel_fields(_with_close(bars, 115, below(115))) == empty_channel()                # 4 bars ago: a session
+
+
+def test_a_two_hour_breakout_is_still_listed_for_five_sessions() -> None:
+    bars = zigzag()
+    above = lambda at: 100.0 + 0.1 * at + WIDTH + 2.0   # noqa: E731
+    assert channel_fields(_with_close(bars, 115, above(115)))[f"{PREFIX}zone"] == "Breakout up"

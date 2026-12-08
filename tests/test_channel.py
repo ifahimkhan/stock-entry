@@ -161,3 +161,23 @@ def test_descending_breakdown_and_the_other_channels_keep_the_line_rule() -> Non
 
 def test_swing_labels_are_worked_out_when_not_given() -> None:
     assert parallel_channel(zigzag(90, -1.0, start=200.0))["channel_type"] == DESCENDING
+
+
+def with_close_at(bars: pd.DataFrame, back: int, close: float) -> pd.DataFrame:
+    """The bar `back` bars before the latest one closes at `close`."""
+    at = bars.index[-1 - back]
+    return bars.assign(Close=bars["Close"].where(bars.index != at, close),
+                       High=bars["High"].where(bars.index != at, close + 0.5),
+                       Low=bars["Low"].where(bars.index != at, close - 0.5))
+
+
+def test_a_breakdown_is_listed_on_its_own_day_only() -> None:
+    bars = zigzag(84, 0.0)
+    assert parallel_channel(with_close_at(bars, 0, 92.0))["channel_status"] == BREAKDOWN
+    assert parallel_channel(with_close_at(bars, 1, 92.0)) == empty_channel()   # the next day: not listed
+
+
+def test_a_breakout_is_still_listed_for_five_days() -> None:
+    bars = zigzag(84, 0.0)
+    assert parallel_channel(with_close_at(bars, 4, 108.0))["channel_status"] == BREAKOUT_UP
+    assert parallel_channel(with_close_at(bars, 5, 108.0)) == empty_channel()

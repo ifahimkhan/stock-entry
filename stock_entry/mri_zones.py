@@ -12,6 +12,10 @@ latest MOVE_DAYS sessions ("Approaching"), moved away ("Leaving") or is in it ("
 is the day the stock got near this zone: the first day of the latest unbroken run of days whose close was
 within NEAR_PCT of it (not before the day the zone was confirmed).
 
+zone_ema200 is the EMA_DAYS-day exponential average of the close and zone_above_ema200 tells whether the
+latest close is above it (both empty with fewer than EMA_DAYS days of prices); the page has a checkbox
+that keeps only the stocks whose listed zone lies above the average (zone low above zone_ema200).
+
 Bullish zones only (demand under the price); bearish ones are not listed. A list to research, not a buy
 signal: the rule has not been backtested.
 
@@ -34,6 +38,7 @@ from stock_entry.store import ScanStore
 logger = logging.getLogger(__name__)
 NEAR_PCT = 3.0              # near: the close is this much above the zone's high, or less, or inside the zone
 MOVE_DAYS = 5               # the approach is measured against the close this many sessions ago
+EMA_DAYS = 200              # the long average of the "above 200 EMA" checkbox; it needs this many days of prices
 PRICE_DECIMALS = 2
 PERCENT = 100.0
 SPV, PV = "SPV", "PV"
@@ -50,8 +55,16 @@ def _empty_kind(prefix: str) -> dict[str, Any]:
 
 
 def empty_zones() -> dict[str, Any]:
-    return {"zone_near": False, "zone_both": False, "zone_kind": None, **{f"zone_{key}": None for key in ZONE_KEYS},
+    return {"zone_ema200": None, "zone_above_ema200": None, "zone_near": False, "zone_both": False, "zone_kind": None, **{f"zone_{key}": None for key in ZONE_KEYS},
             **_empty_kind(PREFIX_OF[SPV]), **_empty_kind(PREFIX_OF[PV])}
+
+
+def _ema_fields(close: pd.Series) -> dict[str, Any]:
+    """The EMA_DAYS-day EMA of the close and whether the latest close is above it; empty with too few days."""
+    if len(close) < EMA_DAYS:
+        return {}
+    average = float(close.ewm(span=EMA_DAYS, adjust=False).mean().iloc[-1])
+    return {"zone_ema200": round(average, PRICE_DECIMALS), "zone_above_ema200": bool(float(close.iloc[-1]) > average)}
 
 
 def _distance(close: float, high: float) -> float:
@@ -99,7 +112,7 @@ def zone_fields(bars: pd.DataFrame) -> dict[str, Any]:
     if clean.empty:
         return empty_zones()
     found = {kind: _nearest(clean, LABEL_OF[kind]) for kind in (SPV, PV)}
-    fields = empty_zones()
+    fields = {**empty_zones(), **_ema_fields(clean["Close"])}
     for kind, zone in found.items():
         if zone is not None:
             prefix = PREFIX_OF[kind]

@@ -83,14 +83,14 @@ const ENTRY_RULE = `Entry: the close broke more than ${TIGHT_PCT}% above the bas
 const CHANNEL_RULE = "Parallel channel on daily bars: two parallel lines through swing points (pivots with 5 bars on each side). "
   + "The base line joins the last two swing lows (rising or flat) or swing highs (falling or flat); the parallel line passes through the farthest swing point on the other side, "
   + "and a second swing point must touch it. Channel: 30 or more trading days long, 3% to 20% wide, no bar outside the lines while it formed. "
-  + "Position: 0% = on the lower line, 100% = on the upper line. Breakout up / Breakdown = the first close outside the lines, listed for 5 trading days. "
+  + "Position: 0% = on the lower line, 100% = on the upper line. Breakout up / Breakdown = the first close outside the lines; a Breakout up is listed for 5 trading days, a Breakdown on its own day only. "
   + "Descending channels have their own Breakout up (see the Descending tab).";
 // Breakout of a falling channel: same number as LL_HIGH_BARS in stock_entry/channel.py
 const DESCENDING_BREAKOUT = "Breakout up in a Descending channel: the latest daily close is above the highest High of the 4 candles just before the latest LL "
   + "(the Clean swing label of the Swings 1D table). It shows while the close stays above that level; Break on = the first day of that run. "
   + "A close above the upper line alone is not a breakout here (Where = Above upper line). "
   + "Breakdown is still the first close below the lower line.";
-// The "i" button of the Where column: every value it can show. Same numbers as NEAR_LINE_PCT, BREAK_MAX_AGE
+// The "i" button of the Where column: every value it can show. Same numbers as NEAR_LINE_PCT, BREAK_MAX_AGE, BREAKDOWN_MAX_AGE
 // and LL_HIGH_BARS in stock_entry/channel.py.
 const WHERE_POSITION = "Position = where the latest close sits between the two lines: 0% on the lower line, 100% on the upper line.";
 const WHERE_INSIDE_ROWS = [
@@ -103,7 +103,7 @@ const WHERE_LL_BREAKOUT = ["Breakout up", "The latest daily close is above the h
   + "Shows for as long as the close stays above it; Break on is the first day of that run."];
 const WHERE_ABOVE_UPPER = ["Above upper line", "The close is over the upper line (position above 100%) but not above the highest High of the 4 candles just before the latest LL, so it is not a breakout yet. "
   + "The channel is dropped 5 trading days after that close."];
-const WHERE_BREAKDOWN = ["Breakdown", "The first daily close below the lower line. Listed for 5 trading days, then the channel is dropped."];
+const WHERE_BREAKDOWN = ["Breakdown", "The first daily close below the lower line. Listed on that day only: the next trading day the channel is dropped."];
 const whereInfo = (title, rows, lines = []) => ({ label: "What the values of the Where column mean", title, lines: [WHERE_POSITION, ...lines], columns: ["Where", "Meaning"], rows });
 const WHERE_INFO = {
   Descending: whereInfo("Where: Descending channel", [...WHERE_INSIDE_ROWS, WHERE_ABOVE_UPPER, WHERE_LL_BREAKOUT, WHERE_BREAKDOWN]),
@@ -165,7 +165,7 @@ const ASCENDING_RULE = "Rising parallel channel on 2-hour bars: the lower line j
   + "P-Final: touch 2 of the lower line is Entry 1, touch 3 is Entry 2. A touch = a bar whose Low is in the lowest quarter of the channel (touch 2, Entry 1: within 10% of its width of the lower line); "
   + "between two touches a bar's High must reach the middle line. "
   + "Breakout up = the first close above the upper line, listed for 20 bars (5 sessions). "
-  + "Channels that broke down (a close below the lower line) are not listed here; they are in the All tab. "
+  + "Channels that broke down (a close below the lower line) are not listed here; they are in the All tab for one session (4 bars), then dropped. "
   + "Sorted by Entry bar, newest first.";
 const P_FINAL_INFO = {
   label: "What P-Final means", title: "P-Final: entries at the lower line of the rising 2-hour channel",
@@ -712,7 +712,7 @@ const dom = {
   listTabs: $("list-tabs"), listPane: document.querySelector(".list-pane"),
   pickBar: $("pick-bar"),
   table: $("stock-table"), listEmpty: $("list-empty"), detail: $("detail"), capFilter: $("cap-filter"),
-  patternFilter: $("pattern-filter"), timeframeFilter: $("timeframe-filter"), topbar: document.querySelector(".topbar"),
+  patternFilter: $("pattern-filter"), listToggle: $("list-toggle"), listToggleBox: $("list-toggle-box"), listToggleText: $("list-toggle-text"), timeframeFilter: $("timeframe-filter"), topbar: document.querySelector(".topbar"),
   tvButton: $("tv-button"), tvDialog: $("tv-dialog"), tvForm: $("tv-form"), tvStatus: $("tv-status"),
   tvUsername: $("tv-username"), tvPassword: $("tv-password"), tvError: $("tv-error"), tvCancel: $("tv-cancel"),
   tvSubmit: $("tv-submit"), tvSignout: $("tv-signout"), tvCheck: $("tv-check"),
@@ -723,7 +723,7 @@ const START_VIEW = VIEWS.find((view) => view.group === VIEWS[0].group && view.tf
 let state = {
   scan: undefined,  // undefined until the first load answers; null when there is no scan yet
   progress: { running: false }, tickers: [], viewId: START_VIEW.id,
-  sort: START_VIEW.sort, query: "", selected: null, capFilter: "all", patternFilter: "all", zoneTab: "stocks",
+  sort: START_VIEW.sort, query: "", selected: null, capFilter: "all", patternFilter: "all", toggles: {}, zoneTab: "stocks",
   timeframe: START_TIMEFRAME,
 };
 let pollTimer = null;
@@ -800,7 +800,11 @@ const capMatches = (row, capId) => capId === "all" || row.cap_category === capId
 const capRows = (view) => viewRows(view).filter((row) => capMatches(row, state.capFilter));
 /** Rows of a list for the selected market-cap group and, on Before Entry, the selected pattern. */
 const rowsFor = (view) => viewRows(view).filter((row) => capMatches(row, state.capFilter)
-  && (!view.patternMatch || view.patternMatch(row, state.patternFilter)));
+  && (!view.patternMatch || view.patternMatch(row, state.patternFilter)) && toggleMatches(view, row));
+/** A list's own checkbox (view.toggle: {id, label, title, match}): ticked, only the rows it matches stay. */
+function toggleMatches(view, row) {
+  return !(view.toggle && state.toggles[view.toggle.id]) || view.toggle.match(row);
+}
 const errorText = (error) => (error instanceof Error ? error.message : "Something went wrong.");
 
 function showNotice(text) {
@@ -900,6 +904,17 @@ function renderPatternFilter(view) {
   })));
 }
 
+/** The checkbox of a list that has one (view.toggle), e.g. "Above 200 EMA only" on Near PV / SPV Zone. */
+function renderListToggle(view) {
+  dom.listToggle.hidden = !(view.toggle && state.scan);
+  if (dom.listToggle.hidden) return;
+  const { id, label, title } = view.toggle;
+  dom.listToggle.title = title;
+  dom.listToggleText.textContent = label;
+  dom.listToggleBox.checked = Boolean(state.toggles[id]);
+  dom.listToggleBox.onchange = () => setState({ toggles: { ...state.toggles, [id]: dom.listToggleBox.checked } });
+}
+
 const SOURCE_NAMES = {
   tradingview: "TradingView", "tradingview-nologin": "TradingView (no login)", "tbc-csv": "TBC_all_stocks_bars.csv",
 };
@@ -936,7 +951,7 @@ function renderListTabs(view) {
     dom.listPane.classList.remove("show-win-rate");
     dom.listTabs.replaceChildren(...lists.map((list) => el("button", {
       type: "button", "aria-pressed": String(list.id === view.id),
-      text: `${list.tabLabel} (${state.scan ? capRows(list).length : DASH})`,
+      text: `${list.tabLabel} (${state.scan ? rowsFor(list).length : DASH})`,
       onclick: () => selectView(list.id),
     })));
     return;
@@ -1071,6 +1086,7 @@ function renderList() {
   renderCapFilter(view);
   renderTimeframeFilter(view);
   renderPatternFilter(view);
+  renderListToggle(view);
   const inView = state.scan ? rowsFor(view) : [];
   const visible = sortRows(inView.filter((row) => matchesQuery(row, state.query)), state.sort);
   dom.listTitle.textContent = view.label;

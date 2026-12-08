@@ -4,6 +4,14 @@
 import { formatDate, formatPrice, isNumber } from "./format.js";
 
 const NEAR_PCT = 3;
+const EMA_DAYS = 200;   // same number as EMA_DAYS in stock_entry/mri_zones.py
+// The checkbox of these lists: ticked, only the stocks whose listed zone lies above the 200-day EMA stay
+// (the zone's low is above the latest value of the average). `prefix`: the zone the list shows.
+const aboveEma = (prefix) => ({
+  id: "zoneAboveEma", label: `Zone above ${EMA_DAYS} EMA only`,
+  title: `Show only the stocks whose zone is above the ${EMA_DAYS}-day exponential average of the close: the zone's low is above the latest value of the average`,
+  match: (row) => isNumber(row.zone_ema200) && isNumber(row[`${prefix}low`]) && row[`${prefix}low`] > row.zone_ema200,
+});
 // Lowest price-to-book a stock of each cap group may have to be listed here; a stock without a P/B stays.
 const MIN_PB = { Small: 4, Mid: 2, Large: 2 };
 const pbOk = (row) => !(isNumber(row.pb_ratio) && isNumber(MIN_PB[row.cap_category]) && row.pb_ratio < MIN_PB[row.cap_category]);
@@ -15,6 +23,7 @@ const RULES = [
   "Move: Approaching = the price is closer to the zone than 5 sessions ago; Leaving = it has moved away; Inside = it is in the zone.",
   "Noticed on: the day the stock got near this zone (the first day of the latest unbroken run of near days). The list is sorted by it, newest first.",
   "Not listed: Small caps with a P/B under 4, Mid and Large caps with a P/B under 2.",
+  `Zone above ${EMA_DAYS} EMA only (checkbox): keeps the stocks whose listed zone lies above the ${EMA_DAYS}-day exponential average of the close, that is, the zone's low is above the latest value of the average. A stock with fewer than ${EMA_DAYS} days of prices has no such average and is left out while the box is ticked.`,
 ];
 const BASE_HINT = `Active = no later day traded below the zone's low. Near = the close is inside the zone or ${NEAR_PCT}% or less above its high. `
   + "Small caps with a P/B under 4 and Mid / Large caps with a P/B under 2 are left out. "
@@ -49,14 +58,14 @@ const columns = ({ TICKER, CLOSE, RSI, CAP, PB }, prefix, withKind) => [TICKER,
 export function mriZoneViews(shared) {
   const base = { mark: null, needsKey: "zone_near", chip: "Near PV / SPV Zone", tabGroup: "mrizone", rules: RULES };
   const kindView = (kind, id, prefix) => ({
-    ...base, id, label: `Near ${kind} Zone`, tabLabel: `${kind} zone`, tabOf: "mrizone",
+    ...base, id, label: `Near ${kind} Zone`, tabLabel: `${kind} zone`, tabOf: "mrizone", toggle: aboveEma(prefix),
     note: (row) => `Price ${text(row, prefix, kind)}`,
     hint: `Stocks whose latest close is near an active bullish ${kind} zone of the MRI marks (daily bars). ${BASE_HINT}`,
     filter: (row) => row[prefix.slice(0, -1)] === true && pbOk(row),
     columns: columns(shared, prefix, false), sort: { key: `${prefix}noticed`, dir: "desc" },
   });
   return [
-    { ...base, id: "mrizone", label: "Near PV / SPV Zone", tabLabel: "All",
+    { ...base, id: "mrizone", label: "Near PV / SPV Zone", tabLabel: "All", toggle: aboveEma("zone_"),
       note: (row) => `Price ${text(row, "zone_", row.zone_kind)}${row.zone_both ? " · near both zones" : ""}`,
       hint: `Stocks whose latest close is near an active bullish SPV or PV zone of the MRI marks (daily bars); a stock near both is listed with the nearer one. ${BASE_HINT}`,
       filter: (row) => row.zone_near === true && pbOk(row),

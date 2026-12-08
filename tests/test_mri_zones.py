@@ -7,7 +7,7 @@ from dataclasses import replace
 import pandas as pd
 import pytest
 
-from stock_entry.mri_zones import (APPROACHING, INSIDE_ZONE, LEAVING, NEAR_PCT, PV, SPV, empty_zones, safe_zone_fields,
+from stock_entry.mri_zones import (APPROACHING, EMA_DAYS, INSIDE_ZONE, LEAVING, NEAR_PCT, PV, SPV, empty_zones, safe_zone_fields,
                                    zone_fields)
 from stock_entry.smc import PV_BULL, SPV_BEAR, SPV_BULL
 
@@ -89,3 +89,22 @@ def test_a_failure_never_drops_the_stock_and_the_scan_gets_the_fields(tmp_path, 
     assert rows[0]["zone_near"] is False and rows[1] == {"ticker": "B.NS", **empty_zones()}
     monkeypatch.setattr(mri_zones, "zone_fields", lambda bars: 1 / 0)
     assert safe_zone_fields(prices) == empty_zones()
+
+
+def test_the_200_day_ema_and_whether_the_close_is_above_it() -> None:
+    rising = zone_fields(frame([100.0 + day * 0.5 for day in range(EMA_DAYS + 20)], {}))
+    assert rising["zone_above_ema200"] is True and 100.0 < rising["zone_ema200"] < rising_close(EMA_DAYS + 20)
+    falling = zone_fields(frame([300.0 - day * 0.5 for day in range(EMA_DAYS + 20)], {}))
+    assert falling["zone_above_ema200"] is False and falling["zone_ema200"] > 300.0 - (EMA_DAYS + 19) * 0.5
+    flat = zone_fields(frame([100.0] * EMA_DAYS, {}))
+    assert flat["zone_ema200"] == 100.0 and flat["zone_above_ema200"] is False   # on the line is not above it
+
+
+def rising_close(days: int) -> float:
+    return 100.0 + (days - 1) * 0.5
+
+
+def test_fewer_than_200_days_give_no_200_day_ema() -> None:
+    short = zone_fields(frame([100.0 + day for day in range(EMA_DAYS - 1)], {}))
+    assert short["zone_ema200"] is None and short["zone_above_ema200"] is None
+    assert empty_zones()["zone_ema200"] is None and empty_zones()["zone_above_ema200"] is None

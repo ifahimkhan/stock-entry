@@ -15,7 +15,8 @@ Type, from the slope of the lines in percent of the price per day: Ascending abo
 Descending below -FLAT_SLOPE_PCT, Horizontal in between.
 
 After the last anchor the first close outside the lines is a break: "Breakout up" above the upper line,
-"Breakdown" below the lower line. A break older than BREAK_MAX_AGE trading days drops the channel.
+"Breakdown" below the lower line. A break above older than BREAK_MAX_AGE trading days drops the channel;
+a Breakdown is listed on its own day only (BREAKDOWN_MAX_AGE): the next trading day the channel is dropped.
 
 A Descending channel has its own "Breakout up": the latest close is above the highest High of the
 LL_HIGH_BARS candles just before the latest LL (the cleaned daily swing label, as in the Swings 1D table).
@@ -64,7 +65,8 @@ ENTRY_1_TOUCH_SHARE = 0.10                  # Entry 1 asks for a closer touch: L
 TOUCH_SHARE_OF = {2: ENTRY_1_TOUCH_SHARE}   # touch number -> its share of the width; every other touch: TOUCH_SHARE
 TOLERANCE = 0.10          # a bar may reach outside the lines by this share of the channel width
 FLAT_SLOPE_PCT = 0.30     # slope within +/- this percent of the price per day: horizontal
-BREAK_MAX_AGE = 5         # a break is listed while it is fewer than this many trading days old
+BREAK_MAX_AGE = 5         # a break above is listed while it is fewer than this many trading days old
+BREAKDOWN_MAX_AGE = 1      # a Breakdown is listed on the day of the break only
 NEAR_LINE_PCT = 25.0      # position within this percent of a line: "near" that line
 LL_HIGH_BARS = 4          # Descending breakout: close above the highest High of this many candles before the latest LL
 SWING_BARS = 500          # the swing labels are worked out on this many latest daily bars, as the Swings 1D table
@@ -191,7 +193,7 @@ def _describe(found: dict[str, Any], dates: pd.Series, close: np.ndarray,
         if close[bar] > line(bar) + width or close[bar] < line(bar):
             left_bar, left_up = bar, bool(close[bar] > line(bar) + width)
             break
-    if left_bar is not None and last - left_bar >= BREAK_MAX_AGE:
+    if left_bar is not None and last - left_bar >= (BREAK_MAX_AGE if left_up else BREAKDOWN_MAX_AGE):
         return None
     status, break_bar = INSIDE, None
     if left_bar is not None and not left_up:
