@@ -16,6 +16,8 @@
 //   Channel  two parallel lines through swing points (stock_entry/channel.py): Ascending / Horizontal /
 //            Descending, with "Breakout up" / "Breakdown". P-Final: touch 2 of the lower line is "P-Final E1",
 //            touch 3 is "P-Final E2".
+//   FVG      bullish and bearish fair value gaps that are not filled yet, as dotted boxes.
+//   EMA      9 and 200 period exponential averages of the close.
 //   Moon     MFinal: Red from a new moon to the full moon (red dot above the first bar), Blue from the full
 //            moon to the next new moon (blue dot below the first bar) (stock_entry/moon.py).
 //
@@ -54,6 +56,22 @@ color pvBullColor  = input.color(color.new(#2962ff, 80), "PV bullish", inline = 
 color spvBearColor = input.color(color.new(#f23645, 75), "SPV bearish", inline = "zr", group = G_ZONE)
 color pvBearColor  = input.color(color.new(#ff9800, 80), "PV bearish", inline = "zr", group = G_ZONE)
 
+string G_FVG = "Fair value gaps (FVG)"
+bool showBullFvg   = input.bool(true, "Show bullish FVG", group = G_FVG)
+bool showBearFvg   = input.bool(true, "Show bearish FVG", group = G_FVG)
+bool showFilledFvg = input.bool(false, "Show gaps that were filled", group = G_FVG, tooltip = "A bullish gap is filled when a later bar trades below its lower edge, a bearish gap when a later bar trades above its upper edge.")
+int  maxFvg        = input.int(15, "Most gaps drawn", minval = 1, maxval = 100, group = G_FVG)
+color bullFvgColor = input.color(color.new(#00bcd4, 80), "Bullish FVG", inline = "fvg", group = G_FVG)
+color bearFvgColor = input.color(color.new(#e91e63, 80), "Bearish FVG", inline = "fvg", group = G_FVG)
+
+string G_EMA = "Moving averages"
+bool showFastEma  = input.bool(true, "Show the fast EMA", inline = "ef", group = G_EMA)
+int  fastEmaLen   = input.int(9, "length", minval = 1, inline = "ef", group = G_EMA)
+color fastEmaColor = input.color(color.new(#ff9800, 0), "", inline = "ef", group = G_EMA)
+bool showSlowEma  = input.bool(true, "Show the slow EMA", inline = "es", group = G_EMA)
+int  slowEmaLen   = input.int(200, "length", minval = 1, inline = "es", group = G_EMA)
+color slowEmaColor = input.color(color.new(#2962ff, 0), "", inline = "es", group = G_EMA)
+
 string G_CHANNEL = "Parallel channel"
 bool showChannel   = input.bool(true, "Show the parallel channel", group = G_CHANNEL)
 bool showPFinal    = input.bool(true, "Show P-Final E1 / E2", group = G_CHANNEL)
@@ -66,6 +84,7 @@ color pFinalColor  = input.color(color.new(#9c27b0, 0), "P-Final", inline = "ch"
 string G_MOON = "Moon phase (MFinal)"
 bool showMoon     = input.bool(true, "Show the moon marks", group = G_MOON)
 bool showMoonTint = input.bool(false, "Tint the background Red / Blue", group = G_MOON)
+string moonSizeName = input.string("Large", "Size of the moon dot", options = ["Small", "Normal", "Large", "Huge"], group = G_MOON)
 int  closeHour    = input.int(15, "Daily bar close: hour", minval = 0, maxval = 23, inline = "mc", group = G_MOON)
 int  closeMinute  = input.int(30, "minute", minval = 0, maxval = 59, inline = "mc", group = G_MOON, tooltip = "Close of a daily bar on the exchange clock: 15:30 for NSE.")
 color redMoon     = input.color(color.new(#ff4fa3, 0), "Red (pink)", inline = "mn", group = G_MOON)
@@ -133,6 +152,13 @@ bool moonTurned = moonKind != nz(moonKind[1], moonKind) and bar_index > 0
 
 // The moon dots are drawn with the other labels (latest bar section), stacked clear of HH / LH / HL / LL.
 bgcolor(showMoonTint ? color.new(moonKind == 1 ? redMoon : blueMoon, 93) : na, title = "MFinal tint")
+string moonSize = moonSizeName == "Small" ? size.small : moonSizeName == "Normal" ? size.normal : moonSizeName == "Huge" ? size.huge : size.large
+
+// ================================================================ moving averages (every bar)
+float fastEma = ta.ema(close, fastEmaLen)
+float slowEma = ta.ema(close, slowEmaLen)
+plot(showFastEma ? fastEma : na, title = "Fast EMA (9)", color = fastEmaColor, linewidth = 1)
+plot(showSlowEma ? slowEma : na, title = "Slow EMA (200)", color = slowEmaColor, linewidth = 2)
 
 // ================================================================ swing labels (stock_entry/swings.py)
 // Raw HH / HL / LH / LL of every bar, written on the pivot bar ("" elsewhere).
@@ -734,6 +760,37 @@ if barstate.islast
                     array.push(drawnBoxes, zone)
                     zonesDrawn += 1
 
+    // ---- fair value gaps: three candles whose first and third do not overlap, the middle one closing through
+    //      the first one's edge (the same rule the SPV / PV zones use). The box is the gap itself.
+    if (showBullFvg or showBearFvg) and n >= 3
+        int gapsDrawn = 0
+        for third = n - 1 to 2
+            if gapsDrawn >= maxFvg
+                break
+            float edgeHigh = array.get(H, third - 2)
+            float edgeLow = array.get(L, third - 2)
+            float middleOpen = array.get(O, third - 1)
+            float middleClose = array.get(C, third - 1)
+            bool bullGap = array.get(L, third) > edgeHigh and middleClose > edgeHigh and middleClose > middleOpen
+            bool bearGap = array.get(H, third) < edgeLow and middleClose < edgeLow and middleClose < middleOpen
+            if not ((bullGap and showBullFvg) or (bearGap and showBearFvg))
+                continue
+            float gapTop = bullGap ? array.get(L, third) : edgeLow
+            float gapBottom = bullGap ? edgeHigh : array.get(H, third)
+            int filledBar = -1
+            if third + 1 <= n - 1
+                for j = third + 1 to n - 1
+                    if bullGap ? array.get(L, j) < gapBottom : array.get(H, j) > gapTop
+                        filledBar := j
+                        break
+            bool unfilled = filledBar < 0
+            if unfilled or showFilledFvg
+                color gapTint = bullGap ? bullFvgColor : bearFvgColor
+                color gapEdge = color.new(gapTint, unfilled ? 40 : 80)
+                box gap = box.new(array.get(X, third - 2), gapTop, array.get(X, unfilled ? n - 1 : filledBar), gapBottom, border_color = gapEdge, border_width = 1, border_style = line.style_dotted, bgcolor = unfilled ? gapTint : color.new(gapTint, 93), extend = unfilled ? extend.right : extend.none, text = bullGap ? "FVG" : "FVG bear", text_size = size.tiny, text_color = gapEdge, text_halign = text.align_left, text_valign = text.align_center)
+                array.push(drawnBoxes, gap)
+                gapsDrawn += 1
+
     // ---- parallel channel, on the latest m bars: index 0 .. m - 1 = bars n - m .. n - 1
     string channelNow = "-"
     string pFinalNow = "-"
@@ -874,12 +931,12 @@ if barstate.islast
             int phase = array.get(M, i)
             if phase == 1
                 string words = array.get(topWords, i)
-                string pad = words == "" ? "" : str.repeat("\n", array.size(str.split(words, "\n")) + 1)
-                array.push(drawnLabels, label.new(array.get(X, i), array.get(H, i), "●" + pad, style = label.style_label_down, color = color.new(redMoon, 100), textcolor = redMoon, size = size.small))
+                string pad = words == "" ? "" : str.repeat("\n", array.size(str.split(words, "\n")) + (moonSize == size.small ? 1 : 0))
+                array.push(drawnLabels, label.new(array.get(X, i), array.get(H, i), "●" + pad, style = label.style_label_down, color = color.new(redMoon, 100), textcolor = redMoon, size = moonSize))
             if phase == 2
                 string words = array.get(lowWords, i)
-                string pad = words == "" ? "" : str.repeat("\n", array.size(str.split(words, "\n")) + 1)
-                array.push(drawnLabels, label.new(array.get(X, i), array.get(L, i), pad + "●", style = label.style_label_up, color = color.new(blueMoon, 100), textcolor = blueMoon, size = size.small))
+                string pad = words == "" ? "" : str.repeat("\n", array.size(str.split(words, "\n")) + (moonSize == size.small ? 1 : 0))
+                array.push(drawnLabels, label.new(array.get(X, i), array.get(L, i), pad + "●", style = label.style_label_up, color = color.new(blueMoon, 100), textcolor = blueMoon, size = moonSize))
 
     // ---- summary table
     if showTable
