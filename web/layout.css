@@ -122,9 +122,12 @@ input[type="search"]:focus, .field input:focus, select:focus { outline: none; bo
   .brand { display: flex; flex-direction: column; justify-content: center; min-height: var(--bar-h); padding-top: 6px; padding-bottom: 6px; }
   .subtitle { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }   /* one line: the brand is as tall as the app bar */
   .chip { min-height: 36px; }
-  .menu-btn { display: none; }
+  .menu-btn { margin-left: -8px; }
+  /* Folded away with the menu button: the list and the stock detail take the room. */
+  body.side-collapsed .app { grid-template-columns: minmax(0, 1fr); }
+  body.side-collapsed .sidebar { display: none; }
   .shell-scrim { display: none !important; }
   .appbar { padding: 0 24px; }
   /* No stock open: the list gets the whole width. A stock open: list and detail split it. */
-  body.has-detail .layout { grid-template-columns: minmax(0, 3fr) minmax(420px, 2fr); }
+  body.has-detail .layout { grid-template-columns: minmax(0, 11fr) minmax(460px, 9fr); }
 }
