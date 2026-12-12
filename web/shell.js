@@ -6,6 +6,8 @@ const PHONE_LAYOUT = "(max-width: 699px)";  // only here: the bottom bar, its me
 const DRAWER = "drawer-open";
 const MORE = "more-open";
 const SEARCHING = "searching";
+const COLLAPSED = "side-collapsed";  // wide screens: the sidebar is folded away and the list takes its room
+const COLLAPSED_KEY = "stock-entry-sidebar-collapsed";
 
 const $ = (id) => document.getElementById(id);
 const dom = {
@@ -18,12 +20,47 @@ const body = document.body;
 const isOpen = (name) => body.classList.contains(name);
 let opener = null;  // the button that opened the drawer or the menu: focus goes back to it on close
 
+const isWide = () => window.matchMedia(WIDE_LAYOUT).matches;
+
+/** The choice survives a reload. Storage can be blocked (private mode, an embedded frame): then it lasts for the visit. */
+function readCollapsed() {
+  try {
+    return window.localStorage.getItem(COLLAPSED_KEY) === "1";
+  } catch (error) {
+    return false;
+  }
+}
+
+function saveCollapsed(collapsed) {
+  try {
+    window.localStorage.setItem(COLLAPSED_KEY, collapsed ? "1" : "0");
+  } catch (error) {
+    // Not saved: the sidebar still folds for this visit.
+  }
+}
+
+/** The menu button says what a click does: fold or show the sidebar on wide screens, open the drawer below. */
+function syncMenuButton() {
+  const shown = isWide() ? !isOpen(COLLAPSED) : isOpen(DRAWER);
+  dom.menuButton.setAttribute("aria-expanded", String(shown));
+  const label = !isWide() ? "Open the lists" : shown ? "Hide the lists" : "Show the lists";
+  dom.menuButton.setAttribute("aria-label", label);
+  dom.menuButton.title = isWide() ? label : "";
+}
+
+function setCollapsed(collapsed) {
+  body.classList.toggle(COLLAPSED, collapsed);
+  saveCollapsed(collapsed);
+  syncMenuButton();
+}
+
 /** Shows or hides the drawer and the menu; the scrim is up while either is open. */
 function setOverlays({ drawer = false, more = false } = {}) {
   body.classList.toggle(DRAWER, drawer);
   body.classList.toggle(MORE, more);
   dom.scrim.hidden = !(drawer || more);
-  [dom.menuButton, dom.navLists].forEach((button) => button.setAttribute("aria-expanded", String(drawer)));
+  dom.navLists.setAttribute("aria-expanded", String(drawer));
+  syncMenuButton();
   dom.navMore.setAttribute("aria-expanded", String(more));
 }
 
@@ -62,7 +99,9 @@ function init() {
     console.error(`App shell: elements missing from the page: ${missing.join(", ")}`);
     return;
   }
-  dom.menuButton.addEventListener("click", openDrawer);
+  body.classList.toggle(COLLAPSED, readCollapsed());
+  syncMenuButton();
+  dom.menuButton.addEventListener("click", (event) => (isWide() ? setCollapsed(!isOpen(COLLAPSED)) : openDrawer(event)));
   dom.navLists.addEventListener("click", (event) => (isOpen(DRAWER) ? closeOverlays() : openDrawer(event)));
   dom.navMore.addEventListener("click", () => {
     if (isOpen(MORE)) { closeOverlays(); return; }
