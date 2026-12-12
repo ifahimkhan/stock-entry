@@ -1,8 +1,8 @@
 // Page controller: loads the scan, renders tiles / tabs / table, opens the single-stock panel.
 
 import {
-  POLL_MS, TV_LOGIN_AVAILABLE, getScan, getScanStatus, getStock, getTickers, getTradingView,
-  getZoneResults, signInTradingView, getHhHlResults, getHhHlStatus, getMlPredictions, signOutTradingView, startScan,
+  POLL_MS, getScan, getScanStatus, getStock, getTickers, getZoneResults,
+  getHhHlResults, getHhHlStatus, getMlPredictions, startScan,
 } from "./api.js";
 import { renderCards } from "./cards.js";
 import { ASCENDING_VIEW_ID, HIDDEN_DETAIL_TABS } from "./channelviews.js";
@@ -17,6 +17,7 @@ import { renderMlRecord } from "./mlrecord.js";
 import { groupBySection } from "./sections.js";
 import { PATTERN_FILTERS, DAILY, START_TIMEFRAME, TF_COLUMN, withLlHh } from "./swingviews.js";
 import { renderTable, sortRows } from "./table.js";
+import { setUpTradingView } from "./tvlogin.js";
 import { initThemeToggle } from "./theme.js";
 import { LEGACY_LINKS, LIST_VIEWS } from "./views.js";
 import { renderWinRate } from "./winrate.js";
@@ -47,9 +48,6 @@ const dom = {
   patternFilter: $("pattern-filter"), listToggle: $("list-toggle"), listToggleBox: $("list-toggle-box"), listToggleText: $("list-toggle-text"), timeframeFilter: $("timeframe-filter"),
   filterButton: $("filter-button"), filterCount: $("filter-count"), filterPanel: $("filter-panel"), filterReset: $("filter-reset"),
   filterDone: $("filter-done"), activeFilters: $("active-filters"), navFilter: $("nav-filter"),
-  tvButton: $("tv-button"), tvDialog: $("tv-dialog"), tvForm: $("tv-form"), tvStatus: $("tv-status"),
-  tvUsername: $("tv-username"), tvPassword: $("tv-password"), tvError: $("tv-error"), tvCancel: $("tv-cancel"),
-  tvSubmit: $("tv-submit"), tvSignout: $("tv-signout"), tvCheck: $("tv-check"),
 };
 
 // The page opens on the first list; a swing list opens on the start timeframe.
@@ -629,101 +627,6 @@ async function resumeIfScanning() {
   }
 }
 
-/* ---------- TradingView login (local app only) ---------- */
-function tvStatusText(status) {
-  if (!status.configured) return "Not signed in: 2-hour lists stay empty until you sign in and run a scan.";
-  const who = status.username ? ` as ${status.username}` : "";
-  const from = status.origin === "env" ? " (from TV_USERNAME / TV_PASSWORD)" : "";
-  if (status.signed_in === false) return `TradingView did not accept the login${who}${from}. Sign in again.`;
-  if (status.signed_in === null) return `Login set${who}${from}; it is checked on the next scan.`;
-  return `Signed in${who}${from}.`;
-}
-
-function renderTvButton(status) {
-  dom.tvCheck.hidden = !(status.configured && status.signed_in !== false);
-  dom.tvButton.title = tvStatusText(status);
-}
-
-function showTvError(text) {
-  dom.tvError.textContent = text || "";
-  dom.tvError.hidden = !text;
-}
-
-async function openTvDialog() {
-  showTvError("");
-  dom.tvPassword.value = "";
-  dom.tvDialog.hidden = false;
-  document.body.classList.add("modal-open");
-  dom.tvStatus.textContent = "Checking…";
-  try {
-    const status = await getTradingView();
-    dom.tvStatus.textContent = tvStatusText(status);
-    dom.tvSignout.hidden = !status.configured;
-    if (status.username && !dom.tvUsername.value) dom.tvUsername.value = status.username;
-  } catch (error) {
-    dom.tvStatus.textContent = errorText(error);
-  }
-  (dom.tvUsername.value ? dom.tvPassword : dom.tvUsername).focus();
-}
-
-function closeTvDialog() {
-  dom.tvPassword.value = "";  // never keep the password in the page longer than the request
-  dom.tvDialog.hidden = true;
-  document.body.classList.remove("modal-open");
-  dom.tvButton.focus();
-}
-
-async function onTvSubmit(event) {
-  event.preventDefault();
-  const username = dom.tvUsername.value.trim();
-  const password = dom.tvPassword.value;
-  if (!username || !password) {
-    showTvError("Type your TradingView username and password.");
-    return;
-  }
-  showTvError("");
-  dom.tvSubmit.disabled = true;
-  dom.tvSubmit.textContent = "Signing in…";
-  try {
-    const status = await signInTradingView(username, password);
-    renderTvButton(status);
-    closeTvDialog();
-    showNotice(`${tvStatusText(status)} Run a new scan to load 2-hour data from TradingView.`);
-  } catch (error) {
-    showTvError(errorText(error));
-  } finally {
-    dom.tvPassword.value = "";
-    dom.tvSubmit.disabled = false;
-    dom.tvSubmit.textContent = "Sign in";
-  }
-}
-
-async function onTvSignOut() {
-  try {
-    const status = await signOutTradingView();
-    renderTvButton(status);
-    closeTvDialog();
-    showNotice("Signed out of TradingView. New scans will have no 2-hour data until you sign in again.");
-  } catch (error) {
-    showTvError(errorText(error));
-  }
-}
-
-async function setUpTradingView() {
-  if (!TV_LOGIN_AVAILABLE) return;  // the live site takes its login from the Streamlit secrets
-  dom.tvButton.hidden = false;
-  dom.tvButton.addEventListener("click", openTvDialog);
-  dom.tvForm.addEventListener("submit", onTvSubmit);
-  dom.tvCancel.addEventListener("click", closeTvDialog);
-  dom.tvSignout.addEventListener("click", onTvSignOut);
-  dom.tvDialog.addEventListener("click", (event) => { if (event.target === dom.tvDialog) closeTvDialog(); });
-  try {
-    renderTvButton(await getTradingView());
-  } catch (error) {
-    // The button still opens the dialog, which shows the error.
-  }
-}
-
 async function loadTickers() {
   try {
     const tickers = await getTickers();
@@ -735,6 +638,7 @@ async function loadTickers() {
 }
 
 async function init() {
+  const tradingView = setUpTradingView({ showNotice, errorText });
   dom.scanButton.addEventListener("click", openScanConfirm);
   dom.confirmRun.addEventListener("click", onScanClick);
   dom.confirmCancel.addEventListener("click", closeScanConfirm);
@@ -759,7 +663,7 @@ async function init() {
     if (event.key !== "Escape") return;
     // The full-screen chart and an open info box close themselves: this Escape is theirs, not the detail's.
     if (document.body.classList.contains("chart-full-open") || document.querySelector(".info-tip")) return;
-    if (!dom.tvDialog.hidden) closeTvDialog();
+    if (tradingView.isOpen()) tradingView.close();
     else if (!dom.confirm.hidden) closeScanConfirm();
     else if (filterPanel.close()) return;
     else if (document.body.classList.contains("sheet-open") || document.body.classList.contains("has-detail")) closeSheet();
@@ -772,7 +676,6 @@ async function init() {
     dom.listAbout.hidden = !dom.listAbout.hidden;
     dom.aboutButton.setAttribute("aria-expanded", String(!dom.listAbout.hidden));
   });
-  setUpTradingView();
   // Bookmarkable lists, e.g. /?list=screen&cap=Large opens TBC 5-Day Breakout for large caps.
   const params = new URLSearchParams(location.search);
   const legacy = LEGACY_LINKS[params.get("list")] || {};
