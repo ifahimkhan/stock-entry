@@ -404,6 +404,33 @@ function changeFact(frame, everyBar) {
 
 const CLOSING_HIGH_NOTE = "it closed at a new high, and the scan does no swing analysis for a stock at a new closing high";
 
+/** Make `box` a one-line summary that opens on click (or Enter / Space) and folds again on the next one. Folded at first. */
+export function makeCollapsible(box) {
+  box.classList.add("collapsible");
+  box.setAttribute("role", "button");
+  box.setAttribute("tabindex", "0");
+  const show = (expanded) => {
+    box.setAttribute("aria-expanded", String(expanded));
+    box.title = expanded ? "Show less" : "Show all";
+  };
+  const toggle = () => show(box.getAttribute("aria-expanded") !== "true");
+  box.addEventListener("click", () => {
+    if (String(window.getSelection()) === "") toggle();   // selecting text to copy does not fold it
+  });
+  box.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    event.preventDefault();
+    toggle();
+  });
+  show(false);
+  return box;
+}
+
+/** The text facts above a Swings table: one line with an ellipsis until clicked, then every line. */
+function collapsibleFacts(texts) {
+  return makeCollapsible(el("div", { class: "facts facts-none" }, texts.map((text) => el("p", { text }))));
+}
+
 /** The rising 2-hour channel and its entries in a sentence (above the Swings 2h table). */
 function channelFact(summary) {
   if (summary.ch2_channel !== true) return "P-Final: Entry 1 / Entry 2 at the lower line of the rising 2-hour channel.";
@@ -446,9 +473,9 @@ function swingSection(summary, swings, frame, everyBar = null) {
   renderTable(table, { rows, columns: shownColumns(allBars ? barColumns(frame, pFinal) : swingColumns(frame)) });
   return el("div", {}, [
     title,
-    el("div", { class: "facts facts-none" },
+    collapsibleFacts(
       [...(bars ? swingFacts(summary, frame) : [`No swing summary for this stock today (${skipped ? CLOSING_HIGH_NOTE : "it was not part of the last scan"}). The bars and their labels are shown below.`]),
-        changeFact(frame, everyBar), pFinal ? (dailyChannel ? dailyChannelFact(summary) : channelFact(summary)) : null].filter(Boolean).map((text) => el("p", { text }))),
+        changeFact(frame, everyBar), pFinal ? (dailyChannel ? dailyChannelFact(summary) : channelFact(summary)) : null].filter(Boolean)),
     rows.length ? el("div", { class: "table-wrap" }, [table]) : null,
   ]);
 }
@@ -556,7 +583,7 @@ export function renderDetail(panel, detail, { hiddenTabs = [], twoHourChannel = 
   const chart = el("div", { class: "chart" });
   const table = el("table", { class: "compact" }, [el("thead"), el("tbody")]);
   const recent = dailyHistory.slice(-HISTORY_ROWS).reverse().map((bar) => ({ ...bar, status: bar.entry_status }));
-  const legend = el("div", { class: "legend" });
+  const legend = makeCollapsible(el("div", { class: "legend" }));   // one line until clicked
   let visibleBars = ranges.find((range) => range.label === defaultRange).bars;
   let chartMode = DEFAULT_MODE;
   let zoom = null;   // null: the whole period; else { count, offset } (see chartzoom.js)

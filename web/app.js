@@ -5,7 +5,7 @@ import {
   getHhHlResults, getHhHlStatus, getMlPredictions,
   signOutTradingView, startScan,
 } from "./api.js";
-import { renderDetail, renderDetailMessage } from "./detail.js";
+import { makeCollapsible, renderDetail, renderDetailMessage } from "./detail.js";
 import { renderCards } from "./cards.js";
 import { gapUpViews } from "./gapup.js";
 import { mriZoneViews } from "./mrizones.js";
@@ -1446,7 +1446,7 @@ async function init() {
   });
   watchScroll();
   trackHeaderHeight();
-  dom.listHint.addEventListener("click", () => dom.listHint.classList.toggle("expanded"));
+  makeCollapsible(dom.listHint);   // the list's explanation: one line until clicked
   setUpTradingView();
   // Bookmarkable lists, e.g. /?list=screen&cap=Large opens TBC 5-Day Breakout for large caps.
   const params = new URLSearchParams(location.search);
