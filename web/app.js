@@ -26,7 +26,7 @@ const VIEWS = LIST_VIEWS.map((view) => (view.id === "ml" ? { ...view, hintOf: ml
 const MAX_POLL_FAILURES = 5;
 const SYMBOL_LIKE = /^[A-Za-z0-9][A-Za-z0-9&.\-]*$/;
 const CHIP_SCROLL_MARGIN_PX = 16;
-const WIDE_LAYOUT = "(min-width: 1100px)";  // list and detail side by side; below this the detail is a sheet
+const WIDE_LAYOUT = "(min-width: 1100px)";  // list and detail side by side; below this the detail slides over the list
 const TO_TOP_AFTER_PX = 600;
 const LIVE_PRICE_WARNING = `NSE trades ${MARKET_HOURS_TEXT}. Today's candle is still forming, so the scan uses the live price at this moment as today's close, not the final closing price. Entry, Wait and Valid signals for today can change by 3:30 PM: run the scan again after the close for final results.`;
 const LIVE_PRICE_NOTE = "Market open: today's prices are live, not the final close.";
@@ -36,12 +36,12 @@ const $ = (id) => document.getElementById(id);
 const dom = {
   meta: $("scan-meta"), scanButton: $("scan-button"), progress: $("progress"), progressFill: $("progress-fill"),
   progressText: $("progress-text"), notice: $("notice"), tiles: $("tiles"), cards: $("stock-cards"),
-  sortSelect: $("sort-select"), detailPane: $("detail-pane"), detailClose: $("detail-close"), scrim: $("scrim"),
+  sortSelect: $("sort-select"), detailPane: $("detail-pane"), detailClose: $("detail-close"), detailBack: $("detail-back"), scrim: $("scrim"),
   toTop: $("to-top"), confirm: $("scan-confirm"), confirmText: $("confirm-text"), confirmRun: $("confirm-run"),
   confirmCancel: $("confirm-cancel"), marketWarning: $("market-warning"), marketWarningText: $("market-warning-text"),
   searchForm: $("search-form"), searchInput: $("search-input"), tickerList: $("ticker-list"),
   listTitle: $("list-title"), listCount: $("list-count"), listHint: $("list-hint"), listWarning: $("list-warning"), listAbout: $("list-about"), aboutButton: $("about-button"), listRules: $("list-rules"), listRulesItems: $("list-rules-items"), winRate: $("win-rate"),
-  listTabs: $("list-tabs"), listPane: document.querySelector(".list-pane"),
+  listTabs: $("list-tabs"), listPane: document.querySelector(".list-pane"), appbar: document.querySelector(".appbar"), bottomNav: document.querySelector(".bottom-nav"),
   pickBar: $("pick-bar"),
   table: $("stock-table"), listEmpty: $("list-empty"), detail: $("detail"), capFilter: $("cap-filter"),
   patternFilter: $("pattern-filter"), listToggle: $("list-toggle"), listToggleBox: $("list-toggle-box"), listToggleText: $("list-toggle-text"), timeframeFilter: $("timeframe-filter"),
@@ -452,12 +452,17 @@ function render() {
   renderList();
 }
 
-/** On phones and tablets the stock detail slides up as a sheet over the list. */
+/** Phones: the stock detail covers the screen. Tablets: it is a panel on the right, over the list. */
 function setSheetOpen(open) {
   const isSheet = !window.matchMedia(WIDE_LAYOUT).matches;
-  document.body.classList.toggle("sheet-open", open && isSheet);
-  dom.scrim.hidden = !(open && isSheet);
-  if (open && isSheet) dom.detailPane.scrollTop = 0;
+  const covers = open && isSheet;
+  const wasOpen = document.body.classList.contains("sheet-open");
+  document.body.classList.toggle("sheet-open", covers);
+  dom.scrim.hidden = !covers;
+  // What the detail covers is out of reach of the keyboard and of screen readers while it is open.
+  [dom.listPane, dom.appbar, dom.bottomNav].forEach((node) => { node.inert = covers; });
+  if (covers) dom.detailPane.scrollTop = 0;
+  if (covers && wasOpen) dom.detailBack.focus({ preventScroll: true });   // no slide-in to wait for (see init)
 }
 
 /** Wide screens: the list uses the full width until a stock is opened, then splits with the detail. */
@@ -743,14 +748,22 @@ async function init() {
   const filterPanel = initFilterPanel({ panel: dom.filterPanel, buttons: [dom.filterButton, dom.navFilter], done: dom.filterDone });
   dom.filterReset.addEventListener("click", resetFilters);
   dom.detailClose.addEventListener("click", closeSheet);
+  dom.detailBack.addEventListener("click", closeSheet);
+  // Once the detail has slid in, the way back is the first thing a keyboard reaches (it cannot take the focus while it slides).
+  dom.detailPane.addEventListener("transitionend", (event) => {
+    const slidIn = event.target === dom.detailPane && event.propertyName === "transform" && document.body.classList.contains("sheet-open");
+    if (slidIn && !dom.detailPane.contains(document.activeElement)) dom.detailBack.focus({ preventScroll: true });
+  });
   dom.scrim.addEventListener("click", closeSheet);
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
+    // The full-screen chart and an open info box close themselves: this Escape is theirs, not the detail's.
+    if (document.body.classList.contains("chart-full-open") || document.querySelector(".info-tip")) return;
     if (!dom.tvDialog.hidden) closeTvDialog();
     else if (!dom.confirm.hidden) closeScanConfirm();
     else if (filterPanel.close()) return;
     else if (document.body.classList.contains("sheet-open") || document.body.classList.contains("has-detail")) closeSheet();
-  });
+  }, true);   // capture: before the chart and the info box take the same key
   window.matchMedia(WIDE_LAYOUT).addEventListener("change", (event) => {
     if (event.matches) setSheetOpen(false);  // rotated / resized to the side-by-side layout
   });

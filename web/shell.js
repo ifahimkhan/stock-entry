@@ -88,7 +88,7 @@ function init() {
     else if (isOpen(SEARCHING)) setSearching(false);
     else return;
     event.stopImmediatePropagation();  // one Escape closes one thing
-  });
+  }, true);   // capture, like the listener of app.js, so this one (added first) still runs first
   // Resized or rotated into another layout: nothing of the old one stays open.
   const reset = () => { opener = null; setOverlays(); setSearching(false); };
   [WIDE_LAYOUT, PHONE_LAYOUT].forEach((query) => window.matchMedia(query).addEventListener("change", reset));
