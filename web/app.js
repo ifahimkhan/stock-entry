@@ -9,12 +9,13 @@ import { ASCENDING_VIEW_ID, HIDDEN_DETAIL_TABS } from "./channelviews.js";
 import { RSI, ML_TOP, ML_MIN_RSI, ML_T_RELIABLE, pbShown, CAP_FILTERS, fixed, days, NO_FUNDAMENTALS, NO_SWINGS, NO_DAILY_SWINGS, OLD_SCAN } from "./columns.js";
 import { makeCollapsible, renderDetail, renderDetailMessage } from "./detail.js";
 import { downloadCsv, exportDate, toCsv } from "./export.js";
+import { NO_FILTER, activeFilters, initFilterPanel, renderActiveFilters, renderFilterGroups } from "./filters.js";
 import { DASH, el, formatDate, formatDateTime, isNumber } from "./format.js";
 import { renderHhHl } from "./hhhl.js";
 import { MARKET_HOURS_TEXT, isMarketHours } from "./market.js";
 import { renderMlRecord } from "./mlrecord.js";
 import { groupBySection } from "./sections.js";
-import { PATTERN_FILTERS, DAILY, START_TIMEFRAME, TIMEFRAME_OPTIONS, TF_COLUMN, withLlHh } from "./swingviews.js";
+import { PATTERN_FILTERS, DAILY, START_TIMEFRAME, TF_COLUMN, withLlHh } from "./swingviews.js";
 import { renderTable, sortRows } from "./table.js";
 import { initThemeToggle } from "./theme.js";
 import { LEGACY_LINKS, LIST_VIEWS } from "./views.js";
@@ -44,6 +45,8 @@ const dom = {
   pickBar: $("pick-bar"),
   table: $("stock-table"), listEmpty: $("list-empty"), detail: $("detail"), capFilter: $("cap-filter"),
   patternFilter: $("pattern-filter"), listToggle: $("list-toggle"), listToggleBox: $("list-toggle-box"), listToggleText: $("list-toggle-text"), timeframeFilter: $("timeframe-filter"),
+  filterButton: $("filter-button"), filterCount: $("filter-count"), filterPanel: $("filter-panel"), filterReset: $("filter-reset"),
+  filterDone: $("filter-done"), activeFilters: $("active-filters"), navFilter: $("nav-filter"),
   tvButton: $("tv-button"), tvDialog: $("tv-dialog"), tvForm: $("tv-form"), tvStatus: $("tv-status"),
   tvUsername: $("tv-username"), tvPassword: $("tv-password"), tvError: $("tv-error"), tvCancel: $("tv-cancel"),
   tvSubmit: $("tv-submit"), tvSignout: $("tv-signout"), tvCheck: $("tv-check"),
@@ -54,7 +57,7 @@ const START_VIEW = VIEWS.find((view) => view.group === VIEWS[0].group && view.tf
 let state = {
   scan: undefined,  // undefined until the first load answers; null when there is no scan yet
   progress: { running: false }, tickers: [], viewId: START_VIEW.id,
-  sort: START_VIEW.sort, query: "", selected: null, capFilter: "all", patternFilter: "all", toggles: {}, zoneTab: "stocks",
+  sort: START_VIEW.sort, query: "", selected: null, capFilter: NO_FILTER, patternFilter: NO_FILTER, toggles: {}, zoneTab: "stocks",
   timeframe: START_TIMEFRAME,
 };
 let pollTimer = null;
@@ -126,7 +129,7 @@ function mlHint() {
 /** Rows of a list before the market-cap filter. */
 const viewRows = (view) => (view.rowsOf ? view.rowsOf(rows(), state.scan.data_date)
   : rows().filter((row) => view.filter(row, state.scan.data_date))).filter(pbShown);
-const capMatches = (row, capId) => capId === "all" || row.cap_category === capId;
+const capMatches = (row, capId) => capId === NO_FILTER || row.cap_category === capId;
 /** Rows of a list for the selected market-cap group (chip counts ignore the pattern filter). */
 const capRows = (view) => viewRows(view).filter((row) => capMatches(row, state.capFilter));
 /** Rows of a list for the selected market-cap group and, on Before Entry, the selected pattern. */
@@ -202,49 +205,32 @@ function renderSortSelect(view) {
   dom.sortSelect.value = `${state.sort.key}:${state.sort.dir}`;
 }
 
-/** Large / Mid / Small buttons with the number of stocks of the current list in each group. */
-function renderCapFilter(view) {
-  const all = state.scan ? viewRows(view) : [];
-  dom.capFilter.replaceChildren(...CAP_FILTERS.map((cap) => el("button", {
-    type: "button", "aria-pressed": String(state.capFilter === cap.id),
-    text: `${cap.label} (${all.filter((row) => capMatches(row, cap.id)).length})`,
-    onclick: () => setState({ capFilter: cap.id }),
-  })));
-  dom.capFilter.hidden = !state.scan;
+/** The Filters panel of the current list, the pills of the filters in use and their number on the button. */
+function renderFilters(view) {
+  renderFilterGroups(dom, {
+    view, state, rows: state.scan ? viewRows(view) : [], capMatches,
+    timeframeCount: (timeframe) => capRows(sibling(view, timeframe)).length,
+    onChange: setState, onTimeframe: selectTimeframe,
+  });
+  renderActiveFilters(dom, activeFilters(view, state), clearFilter);
+  dom.filterButton.hidden = !state.scan;
+  dom.navFilter.disabled = !state.scan;
 }
 
-/** All / 2 hours / 1 day switch on the swing lists, with the stock count of the same signal on each. */
-function renderTimeframeFilter(view) {
-  dom.timeframeFilter.hidden = !(view.tf && state.scan);
-  if (dom.timeframeFilter.hidden) return;
-  dom.timeframeFilter.replaceChildren(...TIMEFRAME_OPTIONS.map((tf) => el("button", {
-    type: "button", "aria-pressed": String(view.tf === tf.id),
-    text: `${tf.label} (${capRows(sibling(view, tf.id)).length})`,
-    onclick: () => selectTimeframe(tf.id),
-  })));
+/** Takes one filter off (the ✕ of its pill). */
+function clearFilter(key) {
+  if (key === "timeframe") selectTimeframe(START_TIMEFRAME);
+  else if (key === "cap") setState({ capFilter: NO_FILTER });
+  else if (key === "pattern") setState({ patternFilter: NO_FILTER });
+  else setState({ toggles: { ...state.toggles, [currentView().toggle.id]: false } });
 }
 
-/** All / 3LL-HH / 4LL-HH buttons, on TBC Zone Entry and LL → HH. */
-function renderPatternFilter(view) {
-  dom.patternFilter.hidden = !(view.patternMatch && state.scan);
-  if (dom.patternFilter.hidden) return;
-  const inList = viewRows(view).filter((row) => capMatches(row, state.capFilter));
-  dom.patternFilter.replaceChildren(...PATTERN_FILTERS.map((option) => el("button", {
-    type: "button", "aria-pressed": String(state.patternFilter === option.id),
-    text: `${option.label} (${inList.filter((row) => view.patternMatch(row, option.id)).length})`,
-    onclick: () => setState({ patternFilter: option.id }),
-  })));
-}
-
-/** The checkbox of a list that has one (view.toggle), e.g. "Above 200 EMA only" on Near PV / SPV Zone. */
-function renderListToggle(view) {
-  dom.listToggle.hidden = !(view.toggle && state.scan);
-  if (dom.listToggle.hidden) return;
-  const { id, label, title } = view.toggle;
-  dom.listToggle.title = title;
-  dom.listToggleText.textContent = label;
-  dom.listToggleBox.checked = Boolean(state.toggles[id]);
-  dom.listToggleBox.onchange = () => setState({ toggles: { ...state.toggles, [id]: dom.listToggleBox.checked } });
+/** Reset: every filter back to what the page opens with; a swing list goes back to its start timeframe. */
+function resetFilters() {
+  const view = currentView();
+  const next = view.tf ? sibling(view, START_TIMEFRAME) : view;
+  const timeframe = view.tf ? { timeframe: START_TIMEFRAME, viewId: next.id, sort: next.id === view.id ? state.sort : next.sort } : {};
+  setState({ capFilter: NO_FILTER, patternFilter: NO_FILTER, toggles: {}, ...timeframe });
 }
 
 const SOURCE_NAMES = {
@@ -415,10 +401,7 @@ function renderPickBar(view, visible) {
 
 function renderList() {
   const view = currentView();
-  renderCapFilter(view);
-  renderTimeframeFilter(view);
-  renderPatternFilter(view);
-  renderListToggle(view);
+  renderFilters(view);
   const inView = state.scan ? rowsFor(view) : [];
   const visible = sortRows(inView.filter((row) => matchesQuery(row, state.query)), state.sort);
   dom.listTitle.textContent = view.label;
@@ -449,7 +432,7 @@ function renderList() {
   let empty = "";
   if (!state.scan) empty = "Nothing to show yet. Run a scan first, or search for a single stock above.";
   else if (!inView.length) {
-    const group = state.capFilter === "all" ? "" : ` (${state.capFilter} cap)`;
+    const group = state.capFilter === NO_FILTER ? "" : ` (${state.capFilter} cap)`;
     empty = `No stocks in "${view.label}"${group} for ${formatDate(state.scan.data_date, true)}.`;
   }
   else if (!visible.length) empty = `No match for "${state.query.trim()}" in this list. Press Enter to open it directly.`;
@@ -751,12 +734,15 @@ async function init() {
     const [key, dir] = dom.sortSelect.value.split(":");
     setState({ sort: { key, dir } });
   });
+  const filterPanel = initFilterPanel({ panel: dom.filterPanel, buttons: [dom.filterButton, dom.navFilter], done: dom.filterDone });
+  dom.filterReset.addEventListener("click", resetFilters);
   dom.detailClose.addEventListener("click", closeSheet);
   dom.scrim.addEventListener("click", closeSheet);
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
     if (!dom.tvDialog.hidden) closeTvDialog();
     else if (!dom.confirm.hidden) closeScanConfirm();
+    else if (filterPanel.close()) return;
     else if (document.body.classList.contains("sheet-open") || document.body.classList.contains("has-detail")) closeSheet();
   });
   window.matchMedia(WIDE_LAYOUT).addEventListener("change", (event) => {

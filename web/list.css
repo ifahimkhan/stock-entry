@@ -22,13 +22,31 @@ td.pick input, .card-pick input { width: 16px; height: 16px; cursor: pointer; ac
 .card-pickable .card { flex: 1; min-width: 0; }
 .card-pick { display: flex; align-items: center; padding: 0 4px; cursor: pointer; }
 
-.filters { display: grid; gap: 8px; margin: 10px 0 12px; }
+/* ---------- Filters: one button, a panel (popover; a bottom sheet on phones), pills for the ones in use ---------- */
+.filter-button { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; }
+.filter-button[aria-expanded="true"] { border-color: var(--action); color: var(--action); }
+.filter-count { min-width: 16px; padding: 0 4px; border-radius: 8px; background: var(--action); color: #fff; font-size: 11px; line-height: 16px; text-align: center; }
+.filter-panel {
+  position: absolute; top: calc(100% + 6px); right: 0; z-index: 30; width: min(400px, 100%); padding: 16px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 4px 20px var(--shadow);
+}
+.filters { display: grid; gap: 14px; }
+.filter-group, .filter-panel .sort-picker { display: grid; gap: 6px; }
+.filter-group:has(> .segmented[hidden]) { display: none; }
+.filter-label { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
+.filter-panel .sort-picker select { width: 100%; padding: 7px 8px; }
+.filter-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 .list-toggle { display: inline-flex; align-items: center; gap: 8px; min-height: 30px; padding: 0 4px; cursor: pointer; font-size: 12.5px; color: var(--ink-2); }
 .list-toggle[hidden] { display: none; }
 .list-toggle input { width: 16px; height: 16px; accent-color: var(--action); }
+.active-filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 0; }
+.active-filters:empty { display: none; }
+.pill { display: inline-flex; align-items: center; gap: 8px; padding: 3px 10px; border: 0; border-radius: 12px; background: var(--action-tint); color: var(--action); font-size: 12px; }
+.pill:hover { background: var(--action-tint); filter: brightness(0.95); }
+:root[data-theme="dark"] .pill { color: var(--info-text); }
 
 .panel { min-width: 0; }
-.list-pane .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.list-pane .panel-head { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .list-pane .panel-head h2 { font-size: 17px; font-weight: 400; }
 .count { color: var(--muted); font-weight: 400; font-size: 13px; }
 /* Long explanation of the list: one line with an ellipsis, the rest on click (makeCollapsible). */
@@ -72,16 +90,24 @@ td.pick input, .card-pick input { width: 16px; height: 16px; cursor: pointer; ac
 }
 body.sheet-open .to-top { display: none; }
 
-/* ---------- Tablet: filters on one row, cards in two columns ---------- */
+/* ---------- Tablet: cards in two columns ---------- */
 @media (min-width: 700px) {
-  .filters { display: flex; flex-wrap: wrap; gap: 8px; }
-  .filters .segmented { display: inline-grid; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: max-content; }
-  .filters .segmented button { padding: 5px 12px; }
   .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-/* Phones: the "back to top" button sits above the bottom bar. */
+/* Phones: the panel is a sheet from the bottom, opened by "Filter" of the bottom bar. */
 @media (max-width: 699px) {
+  .list-pane .panel-head { display: block; }
+  .filter-button { display: none; }
+  .filter-panel {
+    position: fixed; inset: auto 0 0 0; z-index: 55; width: auto; max-height: 85vh; max-height: 85dvh; overflow-y: auto;
+    border-width: 1px 0 0; border-radius: 12px 12px 0 0; padding-bottom: calc(16px + env(safe-area-inset-bottom));
+  }
+  .filter-panel .segmented button { min-height: 44px; }
+  .filter-actions button { flex: 1; min-height: 44px; }
+  body.filters-open { overflow: hidden; }
+  body.filters-open::before { content: ""; position: fixed; inset: 0; z-index: 44; background: var(--overlay); }
+  .active-filters { margin: 0 0 4px; }
   .to-top { bottom: calc(var(--nav-h) + 16px + env(safe-area-inset-bottom)); }
 }
 
@@ -96,6 +122,6 @@ body.sheet-open .to-top { display: none; }
   /* trades: no scroll box of their own, so their column headers stick to the top of the section */
   .list-pane.show-win-rate > .win-rate .win-rate-trades { overflow: visible; }
   .cards { display: none; }
-  .sort-picker { display: none; }
+  .filter-panel .sort-picker { display: none; }   /* the table's column headers sort */
   .to-top { display: none; }   /* each pane scrolls on its own; the page does not */
 }

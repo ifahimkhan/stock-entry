@@ -74,7 +74,7 @@ input[type="search"]:focus, .field input:focus, select:focus { outline: none; bo
   body.searching .appbar-title, body.searching .search-open { display: none; }
   .layout { padding-bottom: calc(var(--nav-h) + 96px + env(safe-area-inset-bottom)); }
   .bottom-nav {
-    position: fixed; inset: auto 0 0 0; z-index: 25; display: grid; grid-template-columns: repeat(3, 1fr);
+    position: fixed; inset: auto 0 0 0; z-index: 25; display: grid; grid-template-columns: repeat(4, 1fr);
     height: calc(var(--nav-h) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom);
     background: var(--surface); border-top: 1px solid var(--border);
   }
@@ -83,7 +83,8 @@ input[type="search"]:focus, .field input:focus, select:focus { outline: none; bo
     border: 0; border-radius: 0; background: transparent; font-size: 11px; color: var(--ink-2);
   }
   .bottom-nav button span { font-size: 18px; line-height: 1; }
-  .bottom-nav button[aria-expanded="true"] { color: var(--brand); }
+  .bottom-nav button[aria-expanded="true"], .bottom-nav button.has-active { color: var(--brand); }
+  .bottom-nav button:disabled { opacity: 0.4; }
   /* Scan, TradingView and theme: a small menu over the bottom bar, opened by "More". */
   .topbar-actions { display: none; }
   body.more-open .appbar { z-index: 46; }   /* the menu lives in the app bar: lift both over the scrim */
