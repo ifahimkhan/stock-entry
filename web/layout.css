@@ -1,0 +1,130 @@
+/* App shell: lists sidebar (a drawer below 1100px), one app bar, bottom bar on phones.
+   On phones the page scrolls and the app bar sticks to the top. From 700px the shell fills the window
+   and the list scrolls on its own; from 1100px the sidebar and the stock detail are panes beside it. */
+:root { --bar-h: 48px; --nav-h: 56px; --side-w: 256px; --side-pad: 16px; }
+
+/* ---------- Sidebar: brand and the lists ---------- */
+.sidebar {
+  position: fixed; inset: 0 auto 0 0; z-index: 50; width: min(300px, 86vw);
+  display: flex; flex-direction: column; background: var(--surface); border-right: 1px solid var(--border);
+  transform: translateX(-102%); visibility: hidden; transition: transform 0.22s ease, visibility 0.22s;
+}
+body.drawer-open { overflow: hidden; }
+body.drawer-open .sidebar { transform: none; visibility: visible; box-shadow: 4px 0 20px var(--shadow); }
+.shell-scrim { position: fixed; inset: 0; z-index: 45; background: var(--overlay); }
+
+.brand { flex: none; min-width: 0; padding: 10px var(--side-pad); border-bottom: 1px solid var(--border); }
+.live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--brand); }
+.subtitle { margin: 1px 0 0; color: var(--muted); font-size: 12px; line-height: 1.35; }
+
+/* Lists under their section headings: one per row, the current one marked in the accent colour. */
+.chips { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; padding: 8px 0 16px; }
+.nav-section { flex: none; margin: 0; padding: 16px var(--side-pad) 4px; font-size: 11px; font-weight: 400; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.nav-section:first-child { padding-top: 8px; }
+.chip {
+  flex: none; display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px;
+  padding: 6px var(--side-pad); border: 0; border-left: 2px solid transparent; border-radius: 0;
+  background: transparent; color: var(--ink-2); font-size: 13px; text-align: left;
+}
+.chip > span:not(.mark):not(.chip-count) { flex: 1; min-width: 0; }
+.chip:hover { background: var(--wash); border-color: transparent; color: var(--ink); }
+.chip-count { font-size: 11px; color: var(--muted); }
+.chip[aria-pressed="true"], .chip[aria-pressed="true"]:hover { color: var(--brand); border-left-color: var(--brand); background: var(--wash); font-weight: 500; }
+.chip[aria-pressed="true"] .chip-count { color: var(--brand); }
+
+/* ---------- App bar ---------- */
+.appbar {
+  position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 8px;
+  height: var(--bar-h); padding: 0 8px; background: var(--surface); border-bottom: 1px solid var(--border);
+}
+.appbar-title { flex: 1; min-width: 0; font-size: 15px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.icon-btn { flex: none; width: 40px; height: 40px; padding: 0; border-color: transparent; background: transparent; font-size: 18px; line-height: 1; color: var(--ink-2); }
+.search { flex: 1; min-width: 0; }
+.search-row { display: flex; gap: 8px; }
+input[type="search"] {
+  flex: 1; min-width: 0; font: inherit; font-size: 16px; /* 16px stops iOS zooming on focus */
+  color: var(--ink); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-s); padding: 7px 12px;
+  transition: border-color 0.12s;
+}
+input[type="search"]::placeholder, .field input::placeholder { color: var(--muted); }
+input[type="search"]:focus, .field input:focus, select:focus { outline: none; border-color: var(--action); }
+.topbar-actions { display: flex; gap: 8px; align-items: center; flex: none; margin-left: auto; }
+.tv-short { display: none; }
+#tv-check { color: var(--up-text); }
+.theme-button { font-size: 15px; line-height: 1; padding: 7px 10px; flex: none; border-color: transparent; color: var(--ink-2); }
+
+.progress { display: flex; align-items: center; gap: 10px; padding: 8px var(--gutter); color: var(--ink-2); font-size: 12px; border-bottom: 1px solid var(--grid); }
+.progress-track { flex: 1; height: 3px; border-radius: 2px; background: var(--grid); overflow: hidden; }
+.progress-fill { height: 100%; width: 0; background: var(--action); transition: width 0.3s; }
+.notice {
+  margin: 12px var(--gutter) 0; padding: 10px 12px; border-radius: var(--radius-s);
+  border: 1px solid var(--border); border-left: 3px solid var(--critical); background: var(--surface);
+}
+
+.layout { padding: 16px var(--gutter) 96px; }
+.bottom-nav { display: none; }
+
+/* ---------- Phones: title and search icon on top, Lists / Search / More at the bottom ---------- */
+@media (max-width: 699px) {
+  .menu-btn, .search, .search-close { display: none; }
+  .appbar-title { padding-left: 8px; }
+  .list-pane .panel-head h2 { display: none; }   /* the app bar already names the list */
+  body.searching .search { display: block; }
+  body.searching .search-close { display: inline-block; }
+  body.searching .appbar-title, body.searching .search-open { display: none; }
+  .layout { padding-bottom: calc(var(--nav-h) + 96px + env(safe-area-inset-bottom)); }
+  .bottom-nav {
+    position: fixed; inset: auto 0 0 0; z-index: 25; display: grid; grid-template-columns: repeat(4, 1fr);
+    height: calc(var(--nav-h) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom);
+    background: var(--surface); border-top: 1px solid var(--border);
+  }
+  .bottom-nav button {
+    display: grid; place-content: center; justify-items: center; gap: 2px; padding: 0;
+    border: 0; border-radius: 0; background: transparent; font-size: 11px; color: var(--ink-2);
+  }
+  .bottom-nav button span { font-size: 18px; line-height: 1; }
+  .bottom-nav button[aria-expanded="true"], .bottom-nav button.has-active { color: var(--brand); }
+  .bottom-nav button:disabled { opacity: 0.4; }
+  /* Scan, TradingView and theme: a small menu over the bottom bar, opened by "More". */
+  .topbar-actions { display: none; }
+  body.more-open .appbar { z-index: 46; }   /* the menu lives in the app bar: lift both over the scrim */
+  body.more-open .topbar-actions {
+    position: fixed; right: 8px; bottom: calc(var(--nav-h) + 8px + env(safe-area-inset-bottom)); z-index: 46;
+    display: grid; gap: 8px; min-width: 200px; margin: 0; padding: 12px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 4px 20px var(--shadow);
+  }
+  body.more-open .topbar-actions button { min-height: 44px; }
+  body.more-open .theme-button { border-color: var(--border); }
+  body.more-open .theme-button::after { content: " Theme"; font-size: 13px; }
+}
+
+/* ---------- Tablet and wider: search and the actions fit in the app bar, the shell fills the window ---------- */
+@media (min-width: 700px) {
+  :root { --gutter: 24px; }
+  .appbar { padding: 0 16px; }
+  .appbar-title, .search-open, .search-close { display: none; }
+  .search { max-width: 420px; }
+  input[type="search"] { font-size: 13px; }
+  /* The shell fills the window: the app bar stays put and the panes below it scroll on their own. */
+  html, body { height: 100%; }
+  body { overflow: hidden; }
+  .app { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); height: 100vh; height: 100dvh; }
+  .main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .appbar { position: static; flex: none; }
+  .progress, .notice { flex: none; }
+  .layout { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); padding: 0; }
+}
+
+/* ---------- Wide: sidebar | app bar over list and detail ---------- */
+@media (min-width: 1100px) {
+  .app { grid-template-columns: var(--side-w) minmax(0, 1fr); }
+  .sidebar { position: static; width: auto; min-height: 0; transform: none; visibility: visible; transition: none; }
+  .brand { display: flex; flex-direction: column; justify-content: center; min-height: var(--bar-h); padding-top: 6px; padding-bottom: 6px; }
+  .subtitle { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }   /* one line: the brand is as tall as the app bar */
+  .chip { min-height: 36px; }
+  .menu-btn { display: none; }
+  .shell-scrim { display: none !important; }
+  .appbar { padding: 0 24px; }
+  /* No stock open: the list gets the whole width. A stock open: list and detail split it. */
+  body.has-detail .layout { grid-template-columns: minmax(0, 3fr) minmax(420px, 2fr); }
+}
