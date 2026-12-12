@@ -130,11 +130,17 @@ const CHANNEL_P_FINAL_INFO = {
   rows: [["Entry 1", "Touch 2 of the lower line (Low within 10% of the width)."], ["Entry 2", "Touch 3 of the lower line."],
     ["\u2014", "No touch or only one so far."]],
 };
-// Every tab of the section shows the same columns: stock, Where, P-Final, Entry bar, P/B, Break on.
+// Hint column: the entry the price is coming close to (stock_entry/channel.py entry_hint; same numbers as HINT_EXTRA).
+const HINT_KINDS = { "E1 near": "wait", "E2 near": "wait" };
+const HINT_TITLE = "E1 near / E2 near: the next touch of the lower line would be Entry 1 / Entry 2 and the latest bar's Low is close to it. "
+  + "E1 near: Low within 25% of the channel width of the lower line (Entry 1 itself needs 10%). E2 near: within 40% (Entry 2 needs 25%). "
+  + "Only after the price crossed the middle line since the last touch, and only while the channel is not broken.";
+// Every tab of the section shows the same columns: stock, Where, P-Final, Hint, Entry bar, P/B, Break on.
 const CHANNEL_ENTRY_KEY = "channel_final_at";
 const CHANNEL_COLUMNS = [TICKER,
   { key: "channel_zone", label: "Where", title: "Near lower line: position 25% or less. Near upper line: 75% or more. Above upper line: a falling channel closed over its upper line. Or the break of the channel" },
   { key: "channel_final", label: "P-Final", type: "text", info: CHANNEL_P_FINAL_INFO },
+  { key: "channel_hint", label: "Hint", type: "badge", kinds: HINT_KINDS, title: HINT_TITLE },
   { key: CHANNEL_ENTRY_KEY, label: "Entry bar", type: "date", title: "Daily bar (the day) of the entry shown in P-Final" },
   PB,
   { key: "channel_break_date", label: "Break on", type: "date", title: "Day of the first close outside the lines" }];
@@ -154,7 +160,7 @@ const asTwoHourChannel = (row) => ({
   channel_lower: row.ch2_lower, channel_upper: row.ch2_upper, channel_width_pct: row.ch2_width_pct, channel_slope_pct: row.ch2_slope_pct,
   channel_since: row.ch2_since, channel_days: Math.ceil(row.ch2_bars / TWO_HOUR_BARS_PER_DAY), channel_break_date: row.ch2_break_at,
   channel_breakout_level: null, source_row: row,
-  channel_final: row.ch2_final, channel_final_at: row.ch2_final_at, channel_touches: row.ch2_touches,
+  channel_final: row.ch2_final, channel_final_at: row.ch2_final_at, channel_touches: row.ch2_touches, channel_hint: row.ch2_hint,
   channel_final_days: isNumber(row.ch2_final_bars) ? Math.floor(row.ch2_final_bars / TWO_HOUR_BARS_PER_DAY) : null,
 });
 /** Since / Break on of a list that holds 2-hour channels: a 2-hour bar or a day, whichever the value is. */
@@ -182,6 +188,7 @@ const ASCENDING_WHERE_INFO = whereInfo("Where: Ascending channel (2-hour bars)",
 const ASCENDING_COLUMNS = [TICKER,
   { key: "ch2_zone", label: "Where", info: ASCENDING_WHERE_INFO },
   { key: "ch2_final", label: "P-Final", type: "text", info: P_FINAL_INFO },
+  { key: "ch2_hint", label: "Hint", type: "badge", kinds: HINT_KINDS, title: HINT_TITLE },
   { key: "ch2_final_at", label: "Entry bar", type: "bartime", title: "2-hour bar of the entry shown in P-Final" },
   PB,
   { key: "ch2_break_at", label: "Break on", type: "bartime", title: "Bar of the first close outside the lines" }];

@@ -32,6 +32,10 @@ the lines (or the latest day):
     the next touch counts;
   * touch 2 is "Entry 1", touch 3 is "Entry 2". The rising 2-hour channel uses the same rule (channel_2h.py).
 
+Hint (channel_hint), while the channel is not broken: "E1 near" / "E2 near" when the next touch would be
+Entry 1 / Entry 2 (the middle was crossed since the last touch) and the latest bar's Low has come within
+HINT_EXTRA of the channel width of the level where that touch counts, without reaching it yet.
+
     python -m stock_entry.channel
 
 recomputes these fields of the saved scan from data/daily_bars.csv, in seconds and without downloads.
@@ -64,6 +68,9 @@ ENTRY_OF_TOUCH = {2: ENTRY_1, 3: ENTRY_2}   # P-Final: the touch of the lower li
 ENTRY_1_TOUCH_SHARE = 0.10                  # Entry 1 asks for a closer touch: Low within this share of the width
 TOUCH_SHARE_OF = {2: ENTRY_1_TOUCH_SHARE}   # touch number -> its share of the width; every other touch: TOUCH_SHARE
 TOLERANCE = 0.10          # a bar may reach outside the lines by this share of the channel width
+HINT_EXTRA = 0.15         # hint: the latest Low is within this share of the width above the touch level of the next entry
+E1_NEAR, E2_NEAR = "E1 near", "E2 near"
+HINT_OF_TOUCHES = {1: E1_NEAR, 2: E2_NEAR}   # touches so far -> the entry the next touch would be
 FLAT_SLOPE_PCT = 0.30     # slope within +/- this percent of the price per day: horizontal
 BREAK_MAX_AGE = 5         # a break above is listed while it is fewer than this many trading days old
 BREAKDOWN_MAX_AGE = 1      # a Breakdown is listed on the day of the break only
@@ -85,6 +92,7 @@ def empty_channel() -> dict[str, Any]:
             "channel_break_date": None, "channel_start_lower": None, "channel_start_upper": None,
             "channel_breakout_level": None,
             "channel_touches": None, "channel_final": None, "channel_final_at": None, "channel_final_days": None,
+            "channel_hint": None,
             "channel_entry1_at": None, "channel_entry2_at": None}
 
 
@@ -137,6 +145,13 @@ def lower_touches(slope: float, lower: float, width: float, first: int, stop: in
     """Bars first .. stop - 1 that touch the lower line (`lower` = its value at bar 0), in order: touch 1,
     touch 2, ... Between two touches a bar's High must reach the middle line. Touch 2 (Entry 1) needs a Low
     within ENTRY_1_TOUCH_SHARE of the width; a bar that only comes within TOUCH_SHARE is passed over."""
+    return _touch_state(slope, lower, width, first, stop, high, low)[0]
+
+
+def _touch_state(slope: float, lower: float, width: float, first: int, stop: int,
+                 high: np.ndarray, low: np.ndarray) -> tuple[list[int], bool]:
+    """(the touching bars, armed): armed = the next bar that comes close enough counts as a touch (no touch
+    yet, or the middle was crossed since the last one)."""
     found: list[int] = []
     armed = True
     for bar in range(first, stop):
@@ -147,7 +162,20 @@ def lower_touches(slope: float, lower: float, width: float, first: int, stop: in
             armed = False
         elif not armed and high[bar] >= line + MIDDLE_SHARE * width:
             armed = True
-    return found
+    return found, armed
+
+
+def entry_hint(slope: float, lower: float, width: float, first: int, stop: int,
+               high: np.ndarray, low: np.ndarray) -> str | None:
+    """E1_NEAR / E2_NEAR when the next touch of the lower line would be Entry 1 / Entry 2 and the Low of the
+    latest bar (stop - 1) is within HINT_EXTRA of the width of the level where that touch counts; else None."""
+    found, armed = _touch_state(slope, lower, width, first, stop, high, low)
+    hint = HINT_OF_TOUCHES.get(len(found))
+    if hint is None or not armed or stop <= first:
+        return None
+    bar = stop - 1
+    share = TOUCH_SHARE_OF.get(len(found) + 1, TOUCH_SHARE) + HINT_EXTRA
+    return hint if low[bar] <= slope * bar + lower + share * width else None
 
 
 def _kind(slope_pct: float) -> str:
@@ -215,8 +243,10 @@ def _describe(found: dict[str, Any], dates: pd.Series, close: np.ndarray,
         found["slope"], found["lower"], width, found["first"], stop, high, low)
     entry_bar = {name: touched[number - 1] for number, name in ENTRY_OF_TOUCH.items() if len(touched) >= number}
     final = ENTRY_2 if ENTRY_2 in entry_bar else ENTRY_1 if ENTRY_1 in entry_bar else None
+    unbroken = left_bar is None and high is not None and low is not None   # a hint only while the price is in the channel
+    hint = entry_hint(found["slope"], found["lower"], width, found["first"], stop, high, low) if unbroken else None
     return {
-        "channel": True, "channel_type": kind, "channel_status": status,
+        "channel": True, "channel_type": kind, "channel_status": status, "channel_hint": hint,
         "channel_zone": zone if status == INSIDE else status,
         "channel_since": day(found["first"]), "channel_days": days,
         "channel_slope_pct": round(float(slope_pct), SLOPE_DECIMALS),

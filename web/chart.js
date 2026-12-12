@@ -217,6 +217,7 @@ function barTexts(bar, candles) {
   if (bar.final_entry1) add(below, "Entry1", "entry");
   if (bar.final_entry2) add(below, "Entry2", "entry");
   if (bar.entry_mark) add(below, bar.entry_mark, "channel");
+  if (bar.hint_mark) add(below, bar.hint_mark, "before");   // E1 near / E2 near, on the latest bar
   if (bar.break_mark === "Breakdown") add(below, bar.break_mark, "channel");
   return { above, below };
 }
@@ -290,6 +291,7 @@ function tooltipContent(bar, candles) {
     finalText(bar) && el("div", { class: "tip-date", text: `Final ${finalText(bar)}` }),
     bar.entry_text && el("div", { class: "tip-date", text: `P-Final ${bar.entry_text}` }),
     bar.break_mark && el("div", { class: "tip-date", text: `Channel ${bar.break_mark}` }),
+    bar.hint_mark && el("div", { class: "tip-date", text: `Hint ${bar.hint_mark}: close to the lower line` }),
     bar.mfinal && el("div", { class: "tip-date", text: `MFinal ${bar.mfinal}${bar.moon_event ? ` · ${bar.moon_event}` : ""}` }),
     [bar.mri_mark && `MRI ${bar.mri_mark}`, bar.smc_event, bar.ma_signal && `EMA ${bar.ma_signal}`].some(Boolean)
       && el("div", { class: "tip-date", text: [bar.mri_mark && `MRI ${bar.mri_mark}`, bar.smc_event, bar.ma_signal && `EMA ${bar.ma_signal}`].filter(Boolean).join(" · ") }),

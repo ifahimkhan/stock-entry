@@ -181,3 +181,35 @@ def test_a_breakout_is_still_listed_for_five_days() -> None:
     bars = zigzag(84, 0.0)
     assert parallel_channel(with_close_at(bars, 4, 108.0))["channel_status"] == BREAKOUT_UP
     assert parallel_channel(with_close_at(bars, 5, 108.0)) == empty_channel()
+
+
+def test_a_hint_says_which_entry_the_price_is_coming_close_to() -> None:
+    from stock_entry.channel import E1_NEAR, E2_NEAR, entry_hint
+
+    # width 10, lower line at 0. Entry 1 (touch 2) needs a Low at or under 1.0, Entry 2 (touch 3) at or under 2.5;
+    # the hint comes 15% of the width earlier: a latest Low at or under 2.5 (E1) / 4.0 (E2), once the middle was crossed
+    def hint(lows: list[float], highs: list[float]) -> str | None:
+        return entry_hint(0.0, 0.0, 10.0, 0, len(lows), np.array(highs), np.array(lows))
+
+    assert hint([1.0, 6.0, 2.4], [3.0, 7.0, 4.0]) == E1_NEAR             # one touch, middle crossed, Low 2.4
+    assert hint([1.0, 6.0, 2.6], [3.0, 7.0, 4.0]) is None                # Low 2.6: not close enough yet
+    assert hint([1.0, 2.0, 2.4], [3.0, 4.0, 4.0]) is None                # the middle was not crossed after touch 1
+    assert hint([1.0, 6.0, 0.9], [3.0, 7.0, 3.0]) is None                # it touched: that is Entry 1 itself, no hint
+    assert hint([1.0, 6.0, 0.9, 6.0, 3.9], [3.0, 7.0, 3.0, 7.0, 6.0]) == E2_NEAR
+    assert hint([1.0, 6.0, 0.9, 6.0, 4.1], [3.0, 7.0, 3.0, 7.0, 6.0]) is None
+    assert hint([1.0, 6.0, 0.9, 6.0, 2.0, 6.0, 2.0], [3.0, 7.0, 3.0, 7.0, 4.0, 7.0, 4.0]) is None   # three touches: no entry left
+    assert hint([6.0, 2.0], [7.0, 4.0]) is None and hint([], []) is None   # no touch yet / no bars
+
+
+def test_the_channel_fields_carry_the_hint_and_a_broken_channel_has_none() -> None:
+    from stock_entry.channel import E2_NEAR
+
+    bars = zigzag(84, 0.0)   # lows at 48, 64, 80: touch 1, Entry 1, Entry 2; without the last low only Entry 1
+    assert parallel_channel(bars)["channel_hint"] is None and empty_channel()["channel_hint"] is None
+    lower = parallel_channel(bars.iloc[:76])["channel_lower"]
+    near = bars.iloc[:76].copy()
+    at = near.index[-1]
+    near.loc[at, ["High", "Low", "Close"]] = [lower + 4.5, lower + 3.5, lower + 4.0]   # Low 35% of the width above the line
+    fields = parallel_channel(near)
+    assert (fields["channel_final"], fields["channel_hint"]) == ("Entry 1", E2_NEAR)
+    assert parallel_channel(with_last_close(bars.iloc[:76], 92.0))["channel_hint"] is None   # Breakdown: no hint

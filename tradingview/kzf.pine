@@ -15,7 +15,7 @@
 //            its high).
 //   Channel  two parallel lines through swing points (stock_entry/channel.py): Ascending / Horizontal /
 //            Descending, with "Breakout up" / "Breakdown". P-Final: touch 2 of the lower line is "P-Final E1",
-//            touch 3 is "P-Final E2".
+//            touch 3 is "P-Final E2". "E1 near" / "E2 near" on the latest bar: the price is coming close to that touch.
 //   FVG      bullish and bearish fair value gaps that are not filled yet, as dotted boxes.
 //   EMA      9 and 200 period exponential averages of the close.
 //   Moon     MFinal: Red from a new moon to the full moon (red dot above the first bar), Blue from the full
@@ -104,6 +104,7 @@ float MAX_WIDTH_PCT     = 20.0
 float TOUCH_SHARE       = 0.25
 float ENTRY_1_SHARE     = 0.10
 float MIDDLE_SHARE      = 0.5
+float HINT_EXTRA        = 0.15    // hint: the latest Low is within this share of the width above the touch level of the next entry
 float TOLERANCE         = 0.10
 float FLAT_SLOPE_PCT    = 0.30
 int   BREAK_MAX_AGE     = 5       // a Breakout up is shown this many sessions
@@ -482,7 +483,8 @@ channelHolds(float slope, float lower, float width, int first, int last, array<f
             break
     holds
 
-// [ok, kind (1 rising, 0 flat, -1 falling), status, break bar, P-Final E1 bar, P-Final E2 bar, width %]
+// [ok, kind (1 rising, 0 flat, -1 falling), status, break bar, P-Final E1 bar, P-Final E2 bar, width %, hint]
+// hint: "E1 near" / "E2 near" when the next touch would be Entry 1 / Entry 2 and the latest Low is close to it.
 channelDescribe(float slope, float lower, float width, int first, int lastAnchor, array<float> H, array<float> L, array<float> C, float flat, int minBars, int ageUp, int ageDown, int llBar) =>
     int n = array.size(C)
     int lastBar = n - 1
@@ -492,6 +494,7 @@ channelDescribe(float slope, float lower, float width, int first, int lastAnchor
     int breakBar = -1
     int e1 = -1
     int e2 = -1
+    string hint = ""
     float lowerNow = slope * lastBar + lower
     float middle = lowerNow + width / 2
     float widthPct = width / middle * 100
@@ -539,7 +542,12 @@ channelDescribe(float slope, float lower, float width, int first, int lastAnchor
                             e2 := b
                     else if not armed and array.get(H, b) >= base + MIDDLE_SHARE * width
                         armed := true
-    [ok, kind, status, breakBar, e1, e2, widthPct]
+            // the entry the price is coming close to: only in an unbroken channel, once the middle was crossed
+            if leftBar < 0 and armed and (touches == 1 or touches == 2)
+                float need = (touches + 1 == 2 ? ENTRY_1_SHARE : TOUCH_SHARE) + HINT_EXTRA
+                if array.get(L, lastBar) <= lowerNow + need * width
+                    hint := touches == 1 ? "E1 near" : "E2 near"
+    [ok, kind, status, breakBar, e1, e2, widthPct, hint]
 
 // ================================================================ drawing helpers
 addWords(array<string> words, int i, string more) =>
@@ -836,11 +844,12 @@ if barstate.islast
         int fBreak = -1
         int fE1 = -1
         int fE2 = -1
+        string fHint = ""
         // rising or flat: from the swing lows
         [okA, slopeA, lowerA, widthA, firstA, lastA] = channelCandidate(lows, highs, cL, cH, true)
         if okA
             if channelHolds(slopeA, lowerA, widthA, firstA, lastA, cH, cL)
-                [ok, kind, status, breakBar, e1, e2, widthPct] = channelDescribe(slopeA, lowerA, widthA, firstA, lastA, cH, cL, cC, flat, minBars, ageUp, ageDown, -1)
+                [ok, kind, status, breakBar, e1, e2, widthPct, hint] = channelDescribe(slopeA, lowerA, widthA, firstA, lastA, cH, cL, cC, flat, minBars, ageUp, ageDown, -1)
                 if ok and (intraday ? kind == 1 : kind >= 0)
                     found := true
                     fSlope := slopeA
@@ -853,12 +862,13 @@ if barstate.islast
                     fBreak := breakBar
                     fE1 := e1
                     fE2 := e2
+                    fHint := hint
         // falling or flat: from the swing highs (daily and above only); of two flat ones the narrower
         if not intraday
             [okB, slopeB, lowerB, widthB, firstB, lastB] = channelCandidate(highs, lows, cH, cL, false)
             if okB
                 if channelHolds(slopeB, lowerB, widthB, firstB, lastB, cH, cL)
-                    [ok, kind, status, breakBar, e1, e2, widthPct] = channelDescribe(slopeB, lowerB, widthB, firstB, lastB, cH, cL, cC, flat, minBars, ageUp, ageDown, llBar)
+                    [ok, kind, status, breakBar, e1, e2, widthPct, hint] = channelDescribe(slopeB, lowerB, widthB, firstB, lastB, cH, cL, cC, flat, minBars, ageUp, ageDown, llBar)
                     if ok and kind <= 0 and (not found or widthPct < fWidthPct)
                         found := true
                         fSlope := slopeB
@@ -871,6 +881,7 @@ if barstate.islast
                         fBreak := breakBar
                         fE1 := e1
                         fE2 := e2
+                        fHint := hint
         if found
             float lowerStart = fSlope * fFirst + fLower
             float lowerEnd = fSlope * (m - 1) + fLower
@@ -878,7 +889,7 @@ if barstate.islast
             string where = fStatus != "Inside" ? fStatus : place <= NEAR_LINE_PCT ? "Near lower line" : place > 100 ? "Above upper line" : place >= 100 - NEAR_LINE_PCT ? "Near upper line" : "Middle"
             string kindName = fKind == 1 ? "Ascending" : fKind == -1 ? "Descending" : "Horizontal"
             channelNow := kindName + " · " + where
-            pFinalNow := fE2 >= 0 ? "Entry 2" : fE1 >= 0 ? "Entry 1" : "-"
+            pFinalNow := (fE2 >= 0 ? "Entry 2" : fE1 >= 0 ? "Entry 1" : "-") + (fHint == "" ? "" : " · " + fHint)
             int x1 = array.get(X, shift + fFirst)
             int x2 = array.get(X, shift + m - 1)
             if showChannel
@@ -903,6 +914,9 @@ if barstate.islast
                     array.set(topColor, shift + fBreak, channelColor)
                 if fKind == -1 and not na(llLevel)
                     array.push(drawnLines, line.new(x2 - 10, llLevel, x2, llLevel, color = color.new(channelColor, 30), width = 1, style = line.style_dotted, extend = extend.right))
+            if showPFinal and fHint != ""
+                addWords(lowWords, shift + m - 1, fHint)
+                array.set(lowColor, shift + m - 1, beforeColor)
             if showPFinal and fE1 >= 0
                 addWords(lowWords, shift + fE1, "P-Final E1")
                 array.set(lowColor, shift + fE1, pFinalColor)

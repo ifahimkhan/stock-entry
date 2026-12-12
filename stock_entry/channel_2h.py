@@ -43,7 +43,7 @@ EMPTY: dict[str, Any] = {
     "channel": False, "zone": None, "position_pct": None, "lower": None, "upper": None, "start_lower": None,
     "width_pct": None,
     "slope_pct": None, "since": None, "bars": None, "break_at": None, "touches": None,
-    "final": None, "final_at": None, "final_bars": None, "entry1_at": None, "entry2_at": None,
+    "final": None, "final_at": None, "final_bars": None, "entry1_at": None, "entry2_at": None, "hint": None,
 }
 
 
@@ -63,6 +63,7 @@ class Fit(NamedTuple):
     dates: pd.Series
     close: np.ndarray
     touches: tuple[Touch, ...]
+    hint: str | None = None   # "E1 near" / "E2 near": the entry the price is coming close to (daily.entry_hint)
 
     def line(self, bar: int) -> float:
         return self.slope * bar + self.lower
@@ -107,8 +108,9 @@ def find(bars: pd.DataFrame) -> Fit | None:
     if break_bar is not None and last - break_bar >= (BREAK_MAX_AGE if break_up else BREAKDOWN_MAX_AGE):
         return None
     stop = last + 1 if break_bar is None else break_bar
+    hint = daily.entry_hint(slope, base, width, first, stop, high, low) if break_bar is None else None
     return Fit(float(slope), float(base), float(width), int(first), break_bar, break_up, clean["Date"], close,
-               touches(slope, base, width, first, stop, high, low))
+               touches(slope, base, width, first, stop, high, low), hint)
 
 
 def _time(fit: Fit, bar: int | None) -> str | None:
@@ -134,7 +136,7 @@ def _fields(fit: Fit) -> dict[str, Any]:
         "width_pct": price(width / middle * 100),
         "slope_pct": round(float(fit.slope / middle * 100 * BARS_PER_DAY), daily.SLOPE_DECIMALS),   # per day
         "since": _time(fit, fit.first), "bars": last - fit.first + 1, "break_at": _time(fit, fit.break_bar),
-        "touches": len(fit.touches),
+        "touches": len(fit.touches), "hint": fit.hint,
         "final": final, "final_at": _time(fit, entry_bar.get(final)),
         "final_bars": None if final is None else last - entry_bar[final],
         "entry1_at": _time(fit, entry_bar.get(ENTRY_1)), "entry2_at": _time(fit, entry_bar.get(ENTRY_2)),

@@ -82,6 +82,12 @@ function withBreakMark(history, when, status) {
   return history.map((bar) => (String(bar.Date).slice(0, when.length) === when ? { ...bar, break_mark: status } : bar));
 }
 
+/** History whose latest bar carries the hint of the channel ("E1 near" / "E2 near"), when there is one. */
+function withHint(history, hint) {
+  if (typeof hint !== "string" || !history.length) return history;
+  return history.map((bar, index) => (index === history.length - 1 ? { ...bar, hint_mark: hint } : bar));
+}
+
 /** History whose days carry the cleaned daily swing label (HH / HL / LH / LL) of the Swings 1D tab, for the chart. */
 function withSwingLabels(history, dailyBars) {
   const labels = new Map((dailyBars || []).filter((bar) => bar.label).map((bar) => [String(bar.time).slice(0, 10), bar.label]));
@@ -537,7 +543,8 @@ export function renderDetail(panel, detail, { hiddenTabs = [], twoHourChannel = 
   const dailyHistory = twoHourChart ? detail.history
     : withBreakMark(withFinalTags(withDailyEntries(withSwingLabels(drawnChannel ? withChannel(detail.history, drawnChannel) : detail.history, dailyBars), summary), dailyBars),
       dailyBreak ? summary.channel_break_date : null, summary.channel_status);
-  const history = twoHourChart ? withBreakMark(twoHourHistory(twoHourBars, summary), summary.ch2_break_at, summary.ch2_zone) : dailyHistory;
+  const history = twoHourChart ? withHint(withBreakMark(twoHourHistory(twoHourBars, summary), summary.ch2_break_at, summary.ch2_zone), summary.ch2_hint)
+    : withHint(dailyHistory, dailyBreak ? summary.channel_hint : null);
   const zones = twoHourChart ? [] : (detail.zones || []);   // the SPV / PV zones are daily zones
   const hasZones = zones.some((zone) => zone.bullish && !zone.end);
   const hasFinal = history.some((bar) => bar.final_before || bar.final_entry1 || bar.final_entry2 || bar.final_breakout);

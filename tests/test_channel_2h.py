@@ -117,3 +117,8 @@ def test_a_two_hour_breakout_is_still_listed_for_five_sessions() -> None:
     bars = zigzag()
     above = lambda at: 100.0 + 0.1 * at + WIDTH + 2.0   # noqa: E731
     assert channel_fields(_with_close(bars, 115, above(115)))[f"{PREFIX}zone"] == "Breakout up"
+
+
+def test_the_two_hour_channel_carries_the_entry_hint() -> None:
+    assert empty_channel()[f"{PREFIX}hint"] is None
+    assert f"{PREFIX}hint" in channel_fields(zigzag())
