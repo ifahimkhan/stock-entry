@@ -17,8 +17,10 @@ body.drawer-open .sidebar { transform: none; visibility: visible; box-shadow: 4p
 .live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--brand); }
 .subtitle { margin: 1px 0 0; color: var(--muted); font-size: 12px; line-height: 1.35; }
 
-/* Lists: one per row, the current one marked in the accent colour. */
+/* Lists under their section headings: one per row, the current one marked in the accent colour. */
 .chips { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; padding: 8px 0 16px; }
+.nav-section { flex: none; margin: 0; padding: 16px var(--gutter) 4px; font-size: 11px; font-weight: 400; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.nav-section:first-child { padding-top: 8px; }
 .chip {
   flex: none; display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px;
   padding: 6px var(--gutter); border: 0; border-left: 2px solid transparent; border-radius: 0;

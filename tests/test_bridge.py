@@ -150,6 +150,15 @@ def test_every_file_the_page_links_is_a_page_file() -> None:
     assert linked <= set(PAGE_FILES)
 
 
+def test_every_module_a_page_file_imports_is_a_page_file() -> None:
+    """A script imported by another one must be copied into the Streamlit component too."""
+    web = PROJECT_ROOT / "web"
+    scripts = [name for name in PAGE_FILES if name.endswith(".js")]
+    imported = {name for script in scripts for name in re.findall(r'from\s+"\./([\w.-]+\.js)"', (web / script).read_text(encoding="utf-8"))}
+    assert {"views.js", "sections.js", "columns.js"} <= imported
+    assert imported - {"api.js"} <= set(PAGE_FILES)   # api.js is swapped for the bridge client
+
+
 def test_versioned_component_dir_tags_every_asset_and_import(tmp_path: Path) -> None:
     web = PROJECT_ROOT / "web"
     target = build_component_dir(web, tmp_path / "component", version="abc123")
