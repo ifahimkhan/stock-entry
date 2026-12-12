@@ -225,12 +225,13 @@ function clearFilter(key) {
   else setState({ toggles: { ...state.toggles, [currentView().toggle.id]: false } });
 }
 
-/** Reset: every filter back to what the page opens with; a swing list goes back to its start timeframe. */
+/** Reset: the filters of this list back to what the page opens with (the checkbox of another list is not touched). */
 function resetFilters() {
   const view = currentView();
   const next = view.tf ? sibling(view, START_TIMEFRAME) : view;
   const timeframe = view.tf ? { timeframe: START_TIMEFRAME, viewId: next.id, sort: next.id === view.id ? state.sort : next.sort } : {};
-  setState({ capFilter: NO_FILTER, patternFilter: NO_FILTER, toggles: {}, ...timeframe });
+  const toggles = view.toggle ? { ...state.toggles, [view.toggle.id]: false } : state.toggles;
+  setState({ capFilter: NO_FILTER, patternFilter: NO_FILTER, toggles, ...timeframe });
 }
 
 const SOURCE_NAMES = {

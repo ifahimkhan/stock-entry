@@ -34,7 +34,8 @@ const choices = (options, { pressed, text, onPick }) => options.map((option) => 
  */
 export function renderFilterGroups(dom, { view, state, rows, capMatches, timeframeCount, onChange, onTimeframe }) {
   const ready = Boolean(state.scan);
-  const focused = document.activeElement?.closest?.(".segmented");   // the group being used, to keep the keyboard there
+  // The group being used, to keep the keyboard there: a pick redraws its buttons.
+  const focused = [dom.capFilter, dom.timeframeFilter, dom.patternFilter].find((group) => group.contains(document.activeElement));
   dom.capFilter.hidden = !ready;
   dom.capFilter.replaceChildren(...choices(CAP_FILTERS, {
     pressed: state.capFilter, onPick: (id) => onChange({ capFilter: id }),
@@ -62,22 +63,26 @@ export function renderFilterGroups(dom, { view, state, rows, capMatches, timefra
     dom.listToggleBox.checked = Boolean(state.toggles[id]);
     dom.listToggleBox.onchange = () => onChange({ toggles: { ...state.toggles, [id]: dom.listToggleBox.checked } });
   }
+  [dom.capFilter, dom.timeframeFilter, dom.patternFilter].forEach((group) => { group.parentElement.hidden = group.hidden; });
   if (focused) focused.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
 }
 
 /** One removable pill per filter in use, and their number on the Filters button. */
 export function renderActiveFilters(dom, active, onClear) {
+  const hadFocus = dom.activeFilters.contains(document.activeElement);
   dom.activeFilters.replaceChildren(...active.map((filter) => el("button", {
     type: "button", class: "pill", "aria-label": `Remove the filter: ${filter.label}`, onclick: () => onClear(filter.key),
   }, [el("span", { text: filter.label }), el("span", { "aria-hidden": "true", text: "✕" })])));
   dom.filterCount.hidden = active.length === 0;
   dom.filterCount.textContent = String(active.length);
   dom.navFilter.classList.toggle("has-active", active.length > 0);
+  if (hadFocus) (dom.activeFilters.querySelector("button") || dom.filterButton).focus({ preventScroll: true });
 }
 
 /**
  * Opens and closes the panel from `buttons`; a click outside it or on `done` closes it.
- * @returns {{ close: () => boolean }} close() tells whether the panel was open
+ * @returns {{ close: (options?: { refocus?: boolean }) => boolean }} close() tells whether the panel was open; it puts the focus
+ *   back on the button that opened the panel unless `refocus` is false
  */
 export function initFilterPanel({ panel, buttons, done }) {
   let opener = null;
@@ -87,10 +92,10 @@ export function initFilterPanel({ panel, buttons, done }) {
     document.body.classList.toggle(OPEN_CLASS, open);
     buttons.forEach((button) => button.setAttribute("aria-expanded", String(open)));
   };
-  const close = () => {
+  const close = ({ refocus = true } = {}) => {
     if (!isOpen()) return false;
     show(false);
-    if (opener) opener.focus({ preventScroll: true });
+    if (refocus && opener) opener.focus({ preventScroll: true });
     opener = null;
     return true;
   };
@@ -101,11 +106,11 @@ export function initFilterPanel({ panel, buttons, done }) {
     if (first) first.focus({ preventScroll: true });
   };
   buttons.forEach((button) => button.addEventListener("click", () => (isOpen() ? close() : open(button))));
-  done.addEventListener("click", close);
+  done.addEventListener("click", () => close());
   // composedPath, not contains(): picking a choice redraws its group, so the clicked button is already out of the page.
   document.addEventListener("click", (event) => {
     const path = event.composedPath();
-    if (isOpen() && !path.includes(panel) && !buttons.some((button) => path.includes(button))) close();
+    if (isOpen() && !path.includes(panel) && !buttons.some((button) => path.includes(button))) close({ refocus: false });   // the focus stays on what was clicked
   });
   return { close };
 }

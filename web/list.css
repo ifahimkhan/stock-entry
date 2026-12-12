@@ -32,7 +32,6 @@ td.pick input, .card-pick input { width: 16px; height: 16px; cursor: pointer; ac
 }
 .filters { display: grid; gap: 14px; }
 .filter-group, .filter-panel .sort-picker { display: grid; gap: 6px; }
-.filter-group:has(> .segmented[hidden]) { display: none; }
 .filter-label { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
 .filter-panel .sort-picker select { width: 100%; padding: 7px 8px; }
 .filter-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
