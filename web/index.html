@@ -56,6 +56,7 @@
     <section class="panel list-pane" aria-labelledby="list-title">
       <div class="panel-head">
         <h2><span id="list-title">Entry today</span> <span class="count" id="list-count"></span></h2>
+        <button type="button" class="about-button" id="about-button" aria-controls="list-about" aria-expanded="false"><span aria-hidden="true">ⓘ </span>About</button>
         <button type="button" class="filter-button" id="filter-button" aria-haspopup="dialog" aria-controls="filter-panel" aria-expanded="false" hidden>Filters<span class="filter-count" id="filter-count" hidden></span></button>
         <div class="filter-panel" id="filter-panel" role="dialog" aria-label="Filters" hidden>
           <div class="filters">
@@ -84,11 +85,14 @@
         </div>
       </div>
       <div class="active-filters" id="active-filters" aria-label="Filters in use"></div>
-      <p class="hint" id="list-hint"></p>
-      <details class="rules" id="list-rules" hidden>
-        <summary>Strategy Rules</summary>
-        <ol id="list-rules-items"></ol>
-      </details>
+      <p class="list-warning" id="list-warning" role="alert" hidden></p>
+      <div class="list-about" id="list-about" hidden>
+        <p class="hint" id="list-hint"></p>
+        <div class="rules" id="list-rules" hidden>
+          <h3>Strategy Rules</h3>
+          <ol id="list-rules-items"></ol>
+        </div>
+      </div>
       <div class="segmented list-tabs" id="list-tabs" role="group" aria-label="Show the stocks or the win rate" hidden></div>
       <section class="win-rate" id="win-rate" aria-label="Zone Entry win rate" hidden></section>
       <div class="pick-bar" id="pick-bar" hidden></div>

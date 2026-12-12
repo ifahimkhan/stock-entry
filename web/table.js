@@ -22,7 +22,7 @@ function cell(column, row) {
   if (column.type === "pick") return pickCell(column, row);
   switch (column.type) {
     case "ticker":
-      return el("td", {}, [
+      return el("td", { class: "ticker-cell" }, [
         el("span", { class: "ticker", text: row.ticker }),
         row.name ? el("span", { class: "sub", text: row.name, title: row.name }) : null,
       ]);
@@ -75,7 +75,7 @@ export function renderTable(table, { rows, columns, sort, selected, onSort, onSe
     const numeric = NUMERIC_TYPES.has(column.type);
     const active = sort && sort.key === column.key;
     const th = el("th", {
-      class: numeric ? "num" : "", scope: "col", title: column.title || null,
+      class: numeric ? "num" : column.type === "ticker" ? "ticker-cell" : "", scope: "col", title: column.title || null,
       "aria-sort": active ? (sort.dir === "asc" ? "ascending" : "descending") : null,
     });
     const info = column.info ? infoButton(column.info) : null;

@@ -7,7 +7,7 @@ import {
 import { renderCards } from "./cards.js";
 import { ASCENDING_VIEW_ID, HIDDEN_DETAIL_TABS } from "./channelviews.js";
 import { RSI, ML_TOP, ML_MIN_RSI, ML_T_RELIABLE, pbShown, CAP_FILTERS, fixed, days, NO_FUNDAMENTALS, NO_SWINGS, NO_DAILY_SWINGS, OLD_SCAN } from "./columns.js";
-import { makeCollapsible, renderDetail, renderDetailMessage } from "./detail.js";
+import { renderDetail, renderDetailMessage } from "./detail.js";
 import { downloadCsv, exportDate, toCsv } from "./export.js";
 import { NO_FILTER, activeFilters, initFilterPanel, renderActiveFilters, renderFilterGroups } from "./filters.js";
 import { DASH, el, formatDate, formatDateTime, isNumber } from "./format.js";
@@ -40,7 +40,7 @@ const dom = {
   toTop: $("to-top"), confirm: $("scan-confirm"), confirmText: $("confirm-text"), confirmRun: $("confirm-run"),
   confirmCancel: $("confirm-cancel"), marketWarning: $("market-warning"), marketWarningText: $("market-warning-text"),
   searchForm: $("search-form"), searchInput: $("search-input"), tickerList: $("ticker-list"),
-  listTitle: $("list-title"), listCount: $("list-count"), listHint: $("list-hint"), listRules: $("list-rules"), listRulesItems: $("list-rules-items"), winRate: $("win-rate"),
+  listTitle: $("list-title"), listCount: $("list-count"), listHint: $("list-hint"), listWarning: $("list-warning"), listAbout: $("list-about"), aboutButton: $("about-button"), listRules: $("list-rules"), listRulesItems: $("list-rules-items"), winRate: $("win-rate"),
   listTabs: $("list-tabs"), listPane: document.querySelector(".list-pane"),
   pickBar: $("pick-bar"),
   table: $("stock-table"), listEmpty: $("list-empty"), detail: $("detail"), capFilter: $("cap-filter"),
@@ -406,16 +406,19 @@ function renderList() {
   const inView = state.scan ? rowsFor(view) : [];
   const visible = sortRows(inView.filter((row) => matchesQuery(row, state.query)), state.sort);
   dom.listTitle.textContent = view.label;
-  let hint = view.hintOf ? view.hintOf() : view.hint;
+  // "About" holds what the list shows; a problem with the scan is a warning that is always on screen.
+  const about = view.hintOf ? view.hintOf() : view.hint;
   const needsKey = view.needsKey || "screen_count";
-  if (state.scan && rows().length && rows()[0][needsKey] === undefined) hint += OLD_SCAN;
-  else if (view.usesFundamentals && state.scan && !rows().some((row) => row.fundamentals_known)) hint += NO_FUNDAMENTALS;
+  let warning = "";
+  if (state.scan && rows().length && rows()[0][needsKey] === undefined) warning = OLD_SCAN;
+  else if (view.usesFundamentals && state.scan && !rows().some((row) => row.fundamentals_known)) warning = NO_FUNDAMENTALS;
   else if (needsKey.endsWith("swing_bars") && rows().length && !rows().some((row) => row[needsKey] > 0)) {
-    hint += view.prefix === DAILY ? NO_DAILY_SWINGS : NO_SWINGS;
+    warning = view.prefix === DAILY ? NO_DAILY_SWINGS : NO_SWINGS;
   }
-  if (view.tf && view.tf !== "1d" && state.scan) hint += sourceNote(rows());
-  dom.listHint.textContent = hint;
-  dom.listRules.hidden = !view.rules;   // the collapsible Strategy Rules banner of a list that has rules
+  dom.listHint.textContent = view.tf && view.tf !== "1d" && state.scan ? about + sourceNote(rows()) : about;
+  dom.listWarning.textContent = warning.trim();
+  dom.listWarning.hidden = !warning;
+  dom.listRules.hidden = !view.rules;   // the Strategy Rules of a list that has rules
   dom.listRulesItems.replaceChildren(...(view.rules || []).map((rule) => el("li", { text: rule })));
   renderListTabs(view);
   renderZoneWinRate(view);
@@ -472,8 +475,10 @@ function closeSheet() {
     history.replaceState(null, "", location.pathname + location.search);
     setState({ selected: null });
   }
-  const card = dom.cards.querySelector('[aria-pressed="true"]');
-  if (card) card.focus({ preventScroll: true });
+  // Back to where the stock was opened from: its card on phones, its table row from tablets up (one of the two is hidden).
+  const origin = [dom.cards.querySelector('[aria-pressed="true"]'), dom.table.querySelector('tr[aria-selected="true"]')]
+    .find((node) => node && node.offsetParent !== null);
+  if (origin) origin.focus({ preventScroll: true });
 }
 
 function watchScroll() {
@@ -750,7 +755,10 @@ async function init() {
     if (event.matches) setSheetOpen(false);  // rotated / resized to the side-by-side layout
   });
   watchScroll();
-  makeCollapsible(dom.listHint);   // the list's explanation: one line until clicked
+  dom.aboutButton.addEventListener("click", () => {
+    dom.listAbout.hidden = !dom.listAbout.hidden;
+    dom.aboutButton.setAttribute("aria-expanded", String(!dom.listAbout.hidden));
+  });
   setUpTradingView();
   // Bookmarkable lists, e.g. /?list=screen&cap=Large opens TBC 5-Day Breakout for large caps.
   const params = new URLSearchParams(location.search);
