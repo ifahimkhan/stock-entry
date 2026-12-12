@@ -10,45 +10,49 @@
     catch (e) { document.documentElement.dataset.theme = "light"; }
   </script>
   <link rel="stylesheet" href="/static/styles.css">
+  <link rel="stylesheet" href="/static/layout.css">
+  <link rel="stylesheet" href="/static/list.css">
+  <link rel="stylesheet" href="/static/detail.css">
 </head>
 <body>
-  <header class="topbar">
-    <div class="topbar-row">
+  <div class="app">
+    <aside class="sidebar" id="sidebar">
       <div class="brand">
         <h1><span class="live-dot" aria-hidden="true"></span>Stock Entry</h1>
         <p class="subtitle" id="scan-meta">Loading…</p>
       </div>
-      <div class="topbar-actions">
-        <button type="button" id="tv-button" hidden aria-haspopup="dialog" aria-label="TradingView login"><span class="tv-long">TradingView</span><span class="tv-short">TV</span><span id="tv-check" hidden> ✓</span></button>
-        <button type="button" class="theme-button" id="theme-button" aria-label="Switch to dark mode" title="Switch to dark mode">☾</button>
-        <button type="button" class="primary" id="scan-button" hidden>Run scan</button>
-      </div>
-    </div>
-    <form class="search" id="search-form" role="search">
-      <label for="search-input" class="visually-hidden">Find a stock</label>
-      <div class="search-row">
-        <input id="search-input" type="search" list="ticker-list" autocomplete="off" maxlength="40"
-               placeholder="Search symbol or name, e.g. TCS">
-        <button type="submit">Open</button>
-      </div>
-      <datalist id="ticker-list"></datalist>
-    </form>
-    <div class="progress" id="progress" hidden>
-      <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
-      <span id="progress-text"></span>
-    </div>
-    <nav class="chips" id="tiles" aria-label="Lists"></nav>
-    <div class="filters">
-      <div class="segmented cap-filter" id="cap-filter" role="group" aria-label="Market cap"></div>
-      <div class="segmented cap-filter" id="timeframe-filter" role="group" aria-label="Swing timeframe" hidden></div>
-      <div class="segmented cap-filter" id="pattern-filter" role="group" aria-label="Lower lows before the HH" hidden></div>
-      <label class="list-toggle" id="list-toggle" hidden><input type="checkbox" id="list-toggle-box"><span id="list-toggle-text"></span></label>
-    </div>
-  </header>
+      <nav class="chips" id="tiles" aria-label="Lists"></nav>
+    </aside>
 
-  <p class="notice" id="notice" role="status" hidden></p>
+    <div class="main">
+      <header class="appbar">
+        <button type="button" class="icon-btn menu-btn" id="menu-button" aria-label="Open the lists" aria-controls="sidebar" aria-expanded="false">☰</button>
+        <span class="appbar-title" id="appbar-title"></span>
+        <form class="search" id="search-form" role="search">
+          <label for="search-input" class="visually-hidden">Find a stock</label>
+          <div class="search-row">
+            <input id="search-input" type="search" list="ticker-list" autocomplete="off" maxlength="40"
+                   placeholder="Search symbol or name, e.g. TCS">
+            <button type="submit">Open</button>
+          </div>
+          <datalist id="ticker-list"></datalist>
+        </form>
+        <button type="button" class="icon-btn search-close" id="search-close" aria-label="Close search">✕</button>
+        <button type="button" class="icon-btn search-open" id="search-open" aria-label="Search for a stock">⌕</button>
+        <div class="topbar-actions" id="topbar-actions">
+          <button type="button" id="tv-button" hidden aria-haspopup="dialog" aria-label="TradingView login"><span class="tv-long">TradingView</span><span id="tv-check" hidden> ✓</span></button>
+          <button type="button" class="theme-button" id="theme-button" aria-label="Switch to dark mode" title="Switch to dark mode">☾</button>
+          <button type="button" class="primary" id="scan-button" hidden>Run scan</button>
+        </div>
+      </header>
+      <div class="progress" id="progress" hidden>
+        <div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+        <span id="progress-text"></span>
+      </div>
 
-  <main class="layout">
+      <p class="notice" id="notice" role="status" hidden></p>
+
+      <main class="layout">
     <section class="panel list-pane" aria-labelledby="list-title">
       <div class="panel-head">
         <h2><span id="list-title">Entry today</span> <span class="count" id="list-count"></span></h2>
@@ -56,6 +60,12 @@
           <span>Sort</span>
           <select id="sort-select" aria-label="Sort the list"></select>
         </label>
+      </div>
+      <div class="filters">
+        <div class="segmented cap-filter" id="cap-filter" role="group" aria-label="Market cap"></div>
+        <div class="segmented cap-filter" id="timeframe-filter" role="group" aria-label="Swing timeframe" hidden></div>
+        <div class="segmented cap-filter" id="pattern-filter" role="group" aria-label="Lower lows before the HH" hidden></div>
+        <label class="list-toggle" id="list-toggle" hidden><input type="checkbox" id="list-toggle-box"><span id="list-toggle-text"></span></label>
       </div>
       <p class="hint" id="list-hint"></p>
       <details class="rules" id="list-rules" hidden>
@@ -85,7 +95,16 @@
         <p class="empty">Tap a stock in the list, or search for any symbol, to see its chart and entry points.</p>
       </div>
     </section>
-  </main>
+      </main>
+    </div>
+  </div>
+
+  <nav class="bottom-nav" aria-label="Main">
+    <button type="button" id="nav-lists" aria-controls="sidebar" aria-expanded="false"><span aria-hidden="true">☰</span>Lists</button>
+    <button type="button" id="nav-search"><span aria-hidden="true">⌕</span>Search</button>
+    <button type="button" id="nav-more" aria-controls="topbar-actions" aria-expanded="false"><span aria-hidden="true">⋯</span>More</button>
+  </nav>
+  <div class="shell-scrim" id="shell-scrim" hidden></div>
 
   <button type="button" class="to-top" id="to-top" aria-label="Back to top" hidden>↑</button>
 
@@ -126,6 +145,7 @@
     </form>
   </div>
 
+  <script type="module" src="/static/shell.js"></script>
   <script type="module" src="/static/app.js"></script>
 </body>
 </html>

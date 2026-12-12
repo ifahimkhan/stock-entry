@@ -29,7 +29,8 @@ logger = logging.getLogger(__name__)
 
 BRIDGE_CLIENT = "api.streamlit.js"
 MAX_ID_LENGTH = 64
-PAGE_FILES = ("index.html", "app.js", "cards.js", "chart.js", "detail.js", "format.js", "market.js", "table.js", "theme.js", "winrate.js", "mlrecord.js", "export.js", "chartzoom.js", "hhhl.js", "infotip.js", "overviewinfo.js", "gapup.js", "mrizones.js", "styles.css")
+PAGE_FILES = ("index.html", "app.js", "cards.js", "chart.js", "detail.js", "format.js", "market.js", "table.js", "theme.js", "winrate.js", "mlrecord.js", "export.js", "chartzoom.js", "hhhl.js", "infotip.js", "overviewinfo.js", "gapup.js", "mrizones.js", "shell.js",
+              "styles.css", "layout.css", "list.css", "detail.css")
 
 
 class BridgeError(Exception):

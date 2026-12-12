@@ -48,6 +48,7 @@ const CAP_FILTERS = [
   { id: "all", label: "All caps" }, { id: "Large", label: "Large" },
   { id: "Mid", label: "Mid" }, { id: "Small", label: "Small" },
 ];
+const CHIP_SCROLL_MARGIN_PX = 16;
 const WIDE_LAYOUT = "(min-width: 1100px)";  // list and detail side by side; below this the detail is a sheet
 const TO_TOP_AFTER_PX = 600;
 const LIVE_PRICE_WARNING = `NSE trades ${MARKET_HOURS_TEXT}. Today's candle is still forming, so the scan uses the live price at this moment as today's close, not the final closing price. Entry, Wait and Valid signals for today can change by 3:30 PM: run the scan again after the close for final results.`;
@@ -719,7 +720,7 @@ const dom = {
   listTabs: $("list-tabs"), listPane: document.querySelector(".list-pane"),
   pickBar: $("pick-bar"),
   table: $("stock-table"), listEmpty: $("list-empty"), detail: $("detail"), capFilter: $("cap-filter"),
-  patternFilter: $("pattern-filter"), listToggle: $("list-toggle"), listToggleBox: $("list-toggle-box"), listToggleText: $("list-toggle-text"), timeframeFilter: $("timeframe-filter"), topbar: document.querySelector(".topbar"),
+  patternFilter: $("pattern-filter"), listToggle: $("list-toggle"), listToggleBox: $("list-toggle-box"), listToggleText: $("list-toggle-text"), timeframeFilter: $("timeframe-filter"),
   tvButton: $("tv-button"), tvDialog: $("tv-dialog"), tvForm: $("tv-form"), tvStatus: $("tv-status"),
   tvUsername: $("tv-username"), tvPassword: $("tv-password"), tvError: $("tv-error"), tvCancel: $("tv-cancel"),
   tvSubmit: $("tv-submit"), tvSignout: $("tv-signout"), tvCheck: $("tv-check"),
@@ -857,14 +858,12 @@ function renderTiles() {
       el("span", { class: "chip-count", text: `(${scan ? capRows(view).length : DASH})` }),
     ]);
   }));
-  // Keep the selected chip visible by scrolling the chip row only (scrollIntoView would also move the page).
+  // Keep the selected list visible by scrolling the sidebar only (scrollIntoView could also move the page).
   const active = dom.tiles.querySelector('[aria-pressed="true"]');
   if (!active) return;
-  const row = dom.tiles;
-  const left = active.offsetLeft - row.offsetLeft;
-  if (left < row.scrollLeft || left + active.offsetWidth > row.scrollLeft + row.clientWidth) {
-    row.scrollLeft = Math.max(0, left - 16);
-  }
+  const box = dom.tiles.getBoundingClientRect();
+  const item = active.getBoundingClientRect();
+  if (item.top < box.top || item.bottom > box.bottom) dom.tiles.scrollTop += item.top - box.top - CHIP_SCROLL_MARGIN_PX;
 }
 
 /** Sort picker for the card layout, where there are no column headers to click. */
@@ -1405,13 +1404,6 @@ async function setUpTradingView() {
   }
 }
 
-/** The sticky header's height, so the detail pane and table sit right under it. */
-function trackHeaderHeight() {
-  const update = () => document.documentElement.style.setProperty("--header-h", `${dom.topbar.offsetHeight}px`);
-  if ("ResizeObserver" in window) new ResizeObserver(update).observe(dom.topbar);
-  update();
-}
-
 async function loadTickers() {
   try {
     const tickers = await getTickers();
@@ -1445,7 +1437,6 @@ async function init() {
     if (event.matches) setSheetOpen(false);  // rotated / resized to the side-by-side layout
   });
   watchScroll();
-  trackHeaderHeight();
   makeCollapsible(dom.listHint);   // the list's explanation: one line until clicked
   setUpTradingView();
   // Bookmarkable lists, e.g. /?list=screen&cap=Large opens TBC 5-Day Breakout for large caps.

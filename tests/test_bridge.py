@@ -1,6 +1,7 @@
 """Streamlit bridge tests: same services as the Flask API, driven by request dicts instead of HTTP."""
 from __future__ import annotations
 
+import re
 import shutil
 import time
 from dataclasses import replace
@@ -10,7 +11,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from stock_entry.bridge import build_component_dir, handle_request, is_new_request, page_fingerprint
+from stock_entry.bridge import PAGE_FILES, build_component_dir, handle_request, is_new_request, page_fingerprint
 from stock_entry.config import PROJECT_ROOT, Settings
 from stock_entry.fundamentals import Fundamentals
 from stock_entry.market_data import MarketDataError
@@ -139,6 +140,14 @@ def test_build_component_dir_swaps_in_the_bridge_client(tmp_path: Path) -> None:
     for name in ("app.js", "chart.js", "detail.js", "format.js", "table.js", "styles.css"):
         assert (target / name).read_bytes() == (web / name).read_bytes()
     assert build_component_dir(web, tmp_path / "component") == target  # safe to run again
+
+
+def test_every_file_the_page_links_is_a_page_file() -> None:
+    """A stylesheet or script added to index.html must also be copied into the Streamlit component."""
+    index = (PROJECT_ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    linked = set(re.findall(r'(?:src|href)="/static/([^"]+)"', index))
+    assert {"styles.css", "layout.css", "list.css", "detail.css", "shell.js", "app.js"} <= linked
+    assert linked <= set(PAGE_FILES)
 
 
 def test_versioned_component_dir_tags_every_asset_and_import(tmp_path: Path) -> None:
