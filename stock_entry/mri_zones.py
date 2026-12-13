@@ -17,7 +17,7 @@ latest close is above it (both empty with fewer than EMA_DAYS days of prices); t
 that keeps only the stocks whose listed zone lies above the average (zone low above zone_ema200).
 
 Bullish zones only (demand under the price); bearish ones are not listed. A list to research, not a buy
-signal: the rule has not been backtested.
+signal; stock_entry/mri_zone_backtest.py replays the past days of these lists for their win rate.
 
 Run `python -m stock_entry.mri_zones` to work the fields out again for the saved scan.
 """

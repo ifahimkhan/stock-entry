@@ -29,6 +29,8 @@ class Settings:
     daily_keep_bars: int = 500
     # TBC Zone Entry trades replayed and scored for the win rate (python -m stock_entry.zone_backtest)
     zone_trades_path: Path = PROJECT_ROOT / "data" / "zone_entry_trades.csv"
+    # Near PV / SPV Zone trades replayed and scored for the win rate (python -m stock_entry.mri_zone_backtest)
+    mri_zone_trades_path: Path = PROJECT_ROOT / "data" / "mri_zone_trades.csv"
     hh_hl_path: Path = PROJECT_ROOT / "data" / "hh_hl_entries.json"   # written by analysis/hh_hl_entries.py
     # Today's ML scores, written on this machine by python -m stock_entry.ml.predict_job
     ml_predictions_path: Path = PROJECT_ROOT / "data" / "ml_predictions.json"
@@ -50,6 +52,9 @@ class Settings:
     exclude_banks: bool = True              # banks are left out (stock_entry.tickers.is_bank)
     exclude_financials: bool = True         # ... and financial and insurance companies (tickers.is_financial)
     history_cache_seconds: int = 600
+    # Sector rotation graph (stock_entry.rrg): index prices from Yahoo, weekly closes of this much history
+    rrg_period: str = "2y"
+    rrg_cache_seconds: int = 3600
     detail_rows: int = 252           # daily bars returned for the single-stock view: 12 months, the longest chart period
     # Streamlit (public) only: how soon a visitor may start another scan. Prices are daily, so a
     # fresh scan rarely changes, and back-to-back scans get the server rate-limited by Yahoo.

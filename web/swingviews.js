@@ -37,7 +37,7 @@ export const TIMEFRAMES = [
 ];
 const DEFAULT_TIMEFRAME = "2h";   // the timeframe whose view ids carry no suffix ("before", not "before1d")
 const ALL_TIMEFRAMES = "all";   // the "All" switch: the 2-hour and the daily list together, one row per stock and timeframe
-export const START_TIMEFRAME = ALL_TIMEFRAMES;   // the switch position the page opens with
+export const START_TIMEFRAME = "1d";   // the switch position the page opens with: 1 day
 export const TIMEFRAME_OPTIONS = [{ id: ALL_TIMEFRAMES, label: "All" }, ...TIMEFRAMES];
 export const TF_COLUMN = { key: "tf_label", label: "Timeframe", type: "text", title: "Bars the signal was found on: 2h or 1D" };
 
@@ -202,12 +202,14 @@ export const zoneEntry2View = (tf) => {
   const key = (name) => `${tf.prefix}${name}`;
   return {
     ...swingBase("hhhl", "TBC Zone Entry Sequence", tf), label: `TBC Zone Entry Sequence (${tf.short})`,
-    note: (row) => `Stage: ${row[key("hhhl_status")] || DASH}`,
+    note: (row) => `Stage: ${row[key("hhhl_status")] || DASH}${row[key("hhhl_noticed")] ? ` · noticed ${tf.format(row[key("hhhl_noticed")])}` : ""}`,
     hint: `Stocks in an LH → HH → HL → HH sequence right now (Clean labels in a row, ${tf.barWord} bars), by stage: HH1 (LH, HH), HL1, HH2, or an entry already fired. `
       + "Entry 1 (assumed rule) = first 3-rule candle after HL1 is confirmed; Entry 2 = first 3-rule candle after HH2 is confirmed that closes below HH2's close. "
       + "The Results tab shows how these entries did in the past.",
     filter: (row) => Boolean(row[key("hhhl_status")]),
     columns: [TICKER, { key: key("hhhl_status"), label: "Stage", type: "text", info: STAGE_INFO },
+      { key: key("hhhl_noticed"), label: "Noticed", type: tf.timeType,
+        title: `The ${tf.candle} on which the stock first showed its current stage` },
       CAP, CLOSE, CHANGE, RSI],
     sort: { key: key("hhhl_rank"), dir: "desc" },
   };

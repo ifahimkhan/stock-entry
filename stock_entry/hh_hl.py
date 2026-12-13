@@ -5,7 +5,9 @@ import json
 from pathlib import Path
 from typing import Any
 
-STATUS_KEYS = ("data_date", "status", "status_2h")   # status: daily stage per stock; status_2h: 2-hour
+# status: daily stage per stock; status_2h: 2-hour. *_since: the bar on which the stock first showed that stage
+# ("2026-12-04" daily, "2026-12-04 11:15" 2-hour); None in a file written before it was recorded.
+STATUS_KEYS = ("data_date", "status", "status_2h", "status_since", "status_2h_since")
 
 
 def results(path: Path, status_only: bool = False) -> dict[str, Any]:

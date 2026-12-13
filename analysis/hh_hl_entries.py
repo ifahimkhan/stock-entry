@@ -270,6 +270,23 @@ def status_text(state: dict, entry: int | None) -> str:
     return state["stage"]
 
 
+def stage_since(states: list[dict]) -> int | None:
+    """Index of the bar on which the latest status first showed, counting back while it stays the same.
+    None when there are no bars."""
+    if not states:
+        return None
+    current = status_text(states[-1], None)
+    first = len(states) - 1
+    while first > 0 and status_text(states[first - 1], None) == current:
+        first -= 1
+    return first
+
+
+def bar_text(stamp: pd.Timestamp, intraday: bool) -> str:
+    """A bar's time as the app writes it: the day, with the bar's start time for intraday bars."""
+    return stamp.strftime("%Y-%m-%d %H:%M" if intraday else "%Y-%m-%d")
+
+
 def run(cfg: dict) -> dict[str, pd.DataFrame]:
     store = read_store(cfg["data_path"])
     two_hour = read_two_hour(cfg["two_hour_path"]) if cfg["two_hour_path"].exists() else {}
@@ -293,10 +310,13 @@ def run(cfg: dict) -> dict[str, pd.DataFrame]:
                          for row in signal_rows(stock, timeframe, bars, signals, spec["horizons"], cfg)]
         d_bars, d_states = per_tf[cfg["daily_timeframe"]]
         if d_states:
-            h_states = per_tf.get(cfg["two_hour_timeframe"], (None, []))[1]
+            h_bars, h_states = per_tf.get(cfg["two_hour_timeframe"], (None, []))
             status.append({"stock": stock, "last_bar": d_bars["Date"].iloc[-1].date(), "bars": len(d_bars),
                            "status": status_text(d_states[-1], None),
-                           "status_2h": status_text(h_states[-1], None) if h_states else STAGE_NONE})
+                           "status_since": bar_text(pd.Timestamp(d_bars["Date"].iloc[stage_since(d_states)]), False),
+                           "status_2h": status_text(h_states[-1], None) if h_states else STAGE_NONE,
+                           "status_2h_since": bar_text(pd.Timestamp(h_bars["Date"].iloc[stage_since(h_states)]), True)
+                           if h_states else None})
         sanity_pool.append((stock, d_bars))
         per_tf_trend = per_tf[cfg["trend_timeframe"]]
         store[stock] = (per_tf_trend[0]["Date"].to_numpy(dtype="datetime64[ns]"), per_tf_trend[1])   # keep only what the trend split needs
@@ -355,6 +375,9 @@ def save_app_file(tables: dict[str, pd.DataFrame], cfg: dict) -> None:
         "horizons": {name: list(spec["horizons"]) for name, spec in cfg["timeframes"].items()},
         "status": {row.stock: row.status for row in status.itertuples() if row.status != STAGE_NONE},
         "status_2h": {row.stock: row.status_2h for row in status.itertuples() if row.status_2h != STAGE_NONE},
+        # the bar on which each listed stock first showed its current stage
+        "status_since": {row.stock: row.status_since for row in status.itertuples() if row.status != STAGE_NONE},
+        "status_2h_since": {row.stock: row.status_2h_since for row in status.itertuples() if row.status_2h != STAGE_NONE},
         "summary": records(tables["Summary"]), "comparison": records(tables["Comparison"]),
         "trend_split": records(tables["Weekly trend split"]),
         "signals": records(slim.sort_values("signal_date", ascending=False)),

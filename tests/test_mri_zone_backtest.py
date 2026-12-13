@@ -1,0 +1,123 @@
+"""Near PV / SPV Zone win rate: signals as each past day saw them, and their trades."""
+from __future__ import annotations
+
+import pandas as pd
+import pytest
+
+from stock_entry.mri_zone_backtest import (ANY, TRADE_COLUMNS, merge_trades, read_trades, replay_start, stock_trades,
+                                           summarize, write_trades)
+from stock_entry.mri_zones import PV, SPV
+from stock_entry.smc import PV_BULL, SPV_BULL
+
+pytestmark = pytest.mark.unit
+WARMUP = 2
+
+
+def frame(closes: list[float], marks: dict[int, tuple[str, float, float]], lows: dict[int, float] | None = None,
+          highs: dict[int, float] | None = None) -> pd.DataFrame:
+    """Daily bars with open = close, a 1-point range, and zone marks {confirm bar: (label, high, low)}."""
+    days = pd.bdate_range("2026-01-01", periods=len(closes))
+    bars = pd.DataFrame({"Date": days, "Open": closes, "High": [c + 0.5 for c in closes], "Low": [c - 0.5 for c in closes],
+                         "Close": closes, "mri_signal": "", "mri_zone_high": float("nan"), "mri_zone_low": float("nan"),
+                         "mri_zone_bar": float("nan")})
+    for at, (label, high, low) in marks.items():
+        bars.loc[at, ["mri_signal", "mri_zone_high", "mri_zone_low", "mri_zone_bar"]] = [label, high, low, at - 1]
+    for at, value in (lows or {}).items():
+        bars.loc[at, "Low"] = value
+    for at, value in (highs or {}).items():
+        bars.loc[at, "High"] = value
+    return bars
+
+
+def of_kind(trades: list[dict], kind: str) -> list[dict]:
+    return [trade for trade in trades if trade["kind"] == kind]
+
+
+def test_a_stock_gets_a_trade_the_day_it_comes_near_a_zone() -> None:
+    # zone 100-104 confirmed on bar 3; the close is far above until bar 6 (106: 1.9% above the high)
+    bars = frame([120, 120, 120, 120, 118, 115, 106, 107, 108, 109], {3: (SPV_BULL, 104.0, 100.0)})
+    trades = of_kind(stock_trades("A.NS", bars, WARMUP), SPV)
+    assert len(trades) == 1
+    trade = trades[0]
+    assert trade["signal_at"] == bars["Date"].iloc[6] and trade["entry_at"] == bars["Date"].iloc[7]
+    assert trade["entry"] == 107.0 and trade["position"] == "Above" and trade["distance_pct"] == 1.89
+    assert trade["zone_at"] == bars["Date"].iloc[2] and (trade["zone_high"], trade["zone_low"]) == (104.0, 100.0)
+    assert trade["outcome"] == "open" and trade["zone_above_ema"] is None        # too few days for the 200 EMA
+
+
+def test_the_all_list_and_the_kind_lists_are_replayed_apart() -> None:
+    bars = frame([120, 120, 120, 120, 118, 115, 106, 107, 108, 109], {3: (PV_BULL, 104.0, 100.0)})
+    trades = stock_trades("A.NS", bars, WARMUP)
+    assert [trade["kind"] for trade in trades] == [ANY, PV]
+    assert all(trade["zone_kind"] == PV for trade in trades)
+
+
+def test_a_zone_that_was_traded_through_gives_no_signal() -> None:
+    # bar 5 trades below the zone's low: the zone is gone when the close comes back to it on bar 7
+    bars = frame([120, 120, 120, 120, 118, 115, 112, 103, 104, 105], {3: (SPV_BULL, 104.0, 100.0)}, lows={5: 99.0})
+    assert stock_trades("A.NS", bars, WARMUP) == []
+
+
+def test_a_day_inside_the_zone_counts_and_a_listed_day_before_does_not_repeat() -> None:
+    bars = frame([120, 120, 120, 120, 118, 103, 103.5, 104, 104.5, 105], {3: (SPV_BULL, 104.0, 100.0)})
+    trades = of_kind(stock_trades("A.NS", bars, WARMUP), SPV)
+    assert len(trades) == 1 and trades[0]["position"] == "Inside" and trades[0]["distance_pct"] == 0.0
+    assert trades[0]["signal_at"] == bars["Date"].iloc[5]
+
+
+def test_a_win_and_a_loss_are_scored_on_the_levels() -> None:
+    win = frame([120, 120, 120, 120, 103, 103, 103, 103], {3: (SPV_BULL, 104.0, 100.0)}, highs={6: 109.0})
+    trade = of_kind(stock_trades("A.NS", win, WARMUP), SPV)[0]
+    assert (trade["outcome"], trade["return_pct"], trade["sessions"]) == ("win", 5.0, 2)
+    loss = frame([120, 120, 120, 120, 103, 103, 103, 103], {3: (SPV_BULL, 104.0, 99.0)}, lows={6: 99.5})
+    trade = of_kind(stock_trades("A.NS", loss, WARMUP), SPV)[0]
+    assert (trade["outcome"], trade["return_pct"]) == ("loss", -3.0)
+
+
+def test_no_second_trade_while_the_first_is_running() -> None:
+    # near on bar 4, away on bar 6, near again on bar 7: the first trade is still open
+    closes = [120, 120, 120, 120, 105, 105, 109, 105, 105, 105]
+    bars = frame(closes, {3: (SPV_BULL, 104.0, 100.0)})
+    assert len(of_kind(stock_trades("A.NS", bars, WARMUP), SPV)) == 1
+    # the same, but the first trade wins on bar 5: the return on bar 7 starts a new one
+    won = frame(closes, {3: (SPV_BULL, 104.0, 100.0)}, highs={5: 112.0})
+    trades = of_kind(stock_trades("A.NS", won, WARMUP), SPV)
+    assert [trade["outcome"] for trade in trades] == ["win", "open"]
+    assert trades[1]["signal_at"] == won["Date"].iloc[7]
+
+
+def test_summary_counts_finished_trades_per_list() -> None:
+    rows = pd.DataFrame([{"kind": ANY, "outcome": "win", "return_pct": 5.0}, {"kind": ANY, "outcome": "loss", "return_pct": -3.0},
+                         {"kind": ANY, "outcome": "win", "return_pct": 5.0}, {"kind": ANY, "outcome": "timeout", "return_pct": 1.0},
+                         {"kind": ANY, "outcome": "open", "return_pct": None}, {"kind": SPV, "outcome": "open", "return_pct": None}])
+    any_list, spv, pv = summarize(rows)
+    assert (any_list["trades"], any_list["wins"], any_list["losses"], any_list["timeouts"], any_list["open"]) == (4, 2, 1, 1, 1)
+    assert any_list["win_rate"] == 66.7 and any_list["avg_return"] == 2.0
+    assert spv["win_rate"] is None and spv["avg_return"] is None and pv["trades"] == 0
+
+
+def test_saved_trades_older_than_the_replay_are_kept_and_the_rest_replaced(tmp_path) -> None:
+    def trade(ticker: str, day: str, outcome: str) -> dict:
+        return {**dict.fromkeys(TRADE_COLUMNS), "kind": ANY, "ticker": ticker, "signal_at": pd.Timestamp(day), "outcome": outcome}
+
+    saved = pd.DataFrame([trade("A.NS", "2025-01-10", "win"), trade("A.NS", "2026-03-02", "open"), trade("GONE.NS", "2025-05-05", "loss")])
+    fresh = pd.DataFrame([trade("A.NS", "2026-03-02", "win"), trade("A.NS", "2026-04-01", "open")])
+    merged = merge_trades(saved, fresh, {"A.NS": pd.Timestamp("2026-01-01")})
+    assert [(row.ticker, str(row.signal_at.date()), row.outcome) for row in merged.itertuples()] == [
+        ("A.NS", "2025-01-10", "win"), ("GONE.NS", "2025-05-05", "loss"), ("A.NS", "2026-03-02", "win"), ("A.NS", "2026-04-01", "open")]
+    path = tmp_path / "trades.csv"
+    write_trades(merged, path)
+    assert read_trades(path)["signal_at"].tolist() == merged["signal_at"].tolist()
+
+
+def test_replay_start_is_the_first_day_after_the_warm_up() -> None:
+    days = pd.bdate_range("2025-01-01", periods=150)
+    starts = replay_start({"A.NS": pd.DataFrame({"Date": days}), "NEW.NS": pd.DataFrame({"Date": days[:50]})})
+    assert starts == {"A.NS": days[100]}
+
+
+def test_a_file_without_the_trade_columns_is_refused(tmp_path) -> None:
+    path = tmp_path / "trades.csv"
+    path.write_text("ticker,price\nA.NS,1\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="lacks the columns"):
+        read_trades(path)

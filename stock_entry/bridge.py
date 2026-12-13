@@ -19,19 +19,21 @@ from typing import Any, Callable
 from stock_entry.clock import now_ist
 from stock_entry.history import StockNotFoundError
 from stock_entry.market_data import MarketDataError
+from stock_entry.rrg import RrgError
 from stock_entry.services import Services
 from stock_entry.tickers import InvalidSymbolError, normalize_symbol
 from stock_entry.hh_hl import results as hh_hl_results
 from stock_entry.ml.store import read_predictions
+from stock_entry.mri_zone_backtest import results as mri_zone_results
 from stock_entry.zone_backtest import results as zone_results
 
 logger = logging.getLogger(__name__)
 
 BRIDGE_CLIENT = "api.streamlit.js"
 MAX_ID_LENGTH = 64
-PAGE_FILES = ("index.html", "app.js", "cards.js", "chart.js", "detail.js", "format.js", "market.js", "table.js", "theme.js", "winrate.js", "mlrecord.js", "export.js", "chartzoom.js", "hhhl.js", "infotip.js", "overviewinfo.js", "gapup.js", "mrizones.js", "shell.js",
-              "columns.js", "channelviews.js", "swingviews.js", "views.js", "sections.js", "filters.js", "tvlogin.js",
-              "styles.css", "layout.css", "list.css", "detail.css")
+PAGE_FILES = ("index.html", "app.js", "cards.js", "chart.js", "detail.js", "format.js", "market.js", "table.js", "theme.js", "winrate.js", "mrizonewinrate.js", "mrizonestats.js", "tradestats.js", "mlrecord.js", "export.js", "chartzoom.js", "hhhl.js", "infotip.js", "overviewinfo.js", "gapup.js", "mrizones.js", "shell.js",
+              "columns.js", "channelviews.js", "swingviews.js", "views.js", "sections.js", "filters.js", "tvlogin.js", "dashboard.js", "dashboardstats.js", "rrg.js", "rrgmath.js",
+              "styles.css", "layout.css", "list.css", "detail.css", "dashboard.css")
 
 
 class BridgeError(Exception):
@@ -117,6 +119,15 @@ def _zone_results(services: Services, request: dict[str, Any]) -> Any:
         raise BridgeError("The Zone Entry results could not be read.") from exc
 
 
+def _mri_zone_results(services: Services, request: dict[str, Any]) -> Any:
+    """Near PV / SPV Zone win rate: summary per list, every replayed trade and the trade rules."""
+    try:
+        return mri_zone_results(services.settings.mri_zone_trades_path)
+    except (OSError, ValueError, KeyError) as exc:
+        logger.error("Could not read the PV / SPV zone results: %s", exc)
+        raise BridgeError("The PV / SPV zone results could not be read.") from exc
+
+
 def _hh_hl(status_only: bool) -> Handler:
     def handler(services: Services, request: dict[str, Any]) -> Any:
         try:
@@ -135,6 +146,18 @@ def _ml_predictions(services: Services, request: dict[str, Any]) -> Any:
         raise BridgeError("No ML predictions yet.") from exc
 
 
+def _rrg(services: Services, request: dict[str, Any]) -> Any:
+    """Sector indices against the Nifty 50 for the dashboard's rotation graph."""
+    try:
+        return services.rrg.get()
+    except MarketDataError as exc:
+        logger.error("Index price download failed: %s", exc)
+        raise BridgeError("Could not reach Yahoo Finance. Try again in a minute.") from exc
+    except RrgError as exc:
+        logger.error("Sector rotation graph: %s", exc)
+        raise BridgeError(str(exc)) from exc
+
+
 def _tradingview(services: Services, request: dict[str, Any]) -> Any:
     """The public site is shared by every visitor, so a login typed there would be used for everyone."""
     raise BridgeError("Signing in to TradingView from the page only works in the local app. "
@@ -146,9 +169,11 @@ HANDLERS: dict[str, Handler] = {
     "scan": _scan, "scan_status": _scan_status, "start_scan": _start_scan, "tickers": _tickers, "stock": _stock,
     "tradingview": _tradingview, "tradingview_login": _tradingview, "tradingview_logout": _tradingview,
     "zone_results": _zone_results,
+    "mri_zone_results": _mri_zone_results,
     "hh_hl_status": _hh_hl(status_only=True),
     "hh_hl_results": _hh_hl(status_only=False),
     "ml_predictions": _ml_predictions,
+    "rrg": _rrg,
 }
 
 
