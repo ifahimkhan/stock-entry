@@ -1,4 +1,5 @@
-"""Descending parallel channel with P.E entries: a port of the TradingView indicator
+"""High Liquidity list: a descending parallel channel with L.E entries (shown as "L.E1", "L.E2", ...; the
+indicator calls them P.E). A port of the TradingView indicator
 "Descending Parallel Channel (P.E)" (Desc Channel v4), on daily bars.
 
 How the indicator works, bar by bar on closed candles:
@@ -10,8 +11,8 @@ How the indicator works, bar by bar on closed candles:
     A and B; the lower line is the upper line minus the width. The channel is dropped when a close
     between A and B is more than UP_PCT above the upper line;
   * the entry zone is the lowest ZONE_PCT of the width. From the bar after B: a bar whose Low reaches the
-    zone is a visit. The low between A and B counts as visit 1, so the first visit after B is P.E1, the
-    next P.E2, and so on. After a visit the price must come back to the middle line before the next visit
+    zone is a visit. The low between A and B counts as visit 1, so the first visit after B is L.E1, the
+    next L.E2, and so on. After a visit the price must come back to the middle line before the next visit
     counts: a close above the middle, or (on a bar that is not the visit itself) a High at or above it;
   * the channel ends on a close more than BREAK_PCT below the lower line ("Breakdown") or more than UP_PCT
     above the upper line.
@@ -47,7 +48,7 @@ BREAK_PCT = 2.0           # breakdown: a close this percent below the lower line
 UP_PCT = 2.0              # cancel: a close this percent above the upper line
 PERCENT = 100.0
 PRICE_DECIMALS = 2
-RECENT_ENTRY_BARS = 5     # a P.E this many sessions old or less is "recent"
+RECENT_ENTRY_BARS = 5     # an L.E this many sessions old or less is "recent"
 
 BREAKDOWN = "Breakdown"
 IN_ZONE = "In entry zone"
@@ -71,7 +72,7 @@ class Channel:
     alive: bool = True
     ended: int | None = None             # the bar that ended it
     broke_down: bool = False
-    entries: list[tuple[int, int]] = field(default_factory=list)   # (bar, P.E number)
+    entries: list[tuple[int, int]] = field(default_factory=list)   # (bar, L.E number)
 
     def upper_at(self, bar: int) -> float:
         return self.a_price + self.slope * (bar - self.a_bar)
@@ -202,10 +203,10 @@ def desc_channel_fields(bars: pd.DataFrame) -> dict[str, Any]:
         # how far the close is above the entry zone, in percent of the close (0 in the zone or under it)
         "dch_zone_distance_pct": round(max(0.0, (close[last] - zone_top) / close[last] * PERCENT), 2),
         "dch_entries": len(channel.entries),
-        "dch_entry": f"P.E{entry[1]}" if entry else None,
+        "dch_entry": f"L.E{entry[1]}" if entry else None,
         "dch_entry_date": _day(clean["Date"], entry[0]) if entry else None,
         "dch_entry_age": last - entry[0] if entry else None,
-        "dch_entry_marks": [[_day(clean["Date"], bar), f"P.E{number}"] for bar, number in channel.entries],   # for the chart
+        "dch_entry_marks": [[_day(clean["Date"], bar), f"L.E{number}"] for bar, number in channel.entries],   # for the chart
         "dch_age": last - channel.b_bar,
     }
 
@@ -217,7 +218,7 @@ def safe_desc_channel_fields(bars: pd.DataFrame | None) -> dict[str, Any]:
     try:
         return desc_channel_fields(bars)
     except Exception:
-        logger.exception("Descending channel (P.E) fields failed")
+        logger.exception("High Liquidity channel fields failed")
         return empty_desc_channel()
 
 
@@ -243,7 +244,7 @@ def run(settings: Settings) -> int:
     updated, found = apply_to_scan(scan, read_store(settings.daily_bars_path))
     store.save(updated)
     liquid = sum(1 for row in updated["rows"] if row["dch"] and row["liq_high"])
-    logger.info("Descending channel (P.E): %d of %d stocks, %d of them high liquidity", found, len(updated["rows"]), liquid)
+    logger.info("High Liquidity channel: %d of %d stocks, %d of them high liquidity", found, len(updated["rows"]), liquid)
     return 0
 
 

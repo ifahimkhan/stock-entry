@@ -18,7 +18,7 @@ const TWO_HOUR_DEFAULT_RANGE = "All";
 /** P-Final of a bar ("Entry 3"), as written on the chart ("P-Final E3"); null without one. */
 const entryShort = (text) => {
   if (typeof text !== "string") return null;
-  if (text.startsWith("P.E")) return text;   // an entry of the Descending Channel P.E
+  if (text.startsWith("L.E") || text.startsWith("P.E")) return text;   // an entry of the High Liquidity channel (P.E: an older scan)
   return text.startsWith("Entry ") ? `P-Final E${text.slice(6)}` : null;
 };
 const CHANNEL_AHEAD = 10;   // sessions the channel lines are drawn on after the latest bar
@@ -149,7 +149,7 @@ const hasTwoHourChannel = (summary) => summary.ch2_channel === true && isNumber(
 /** The channel the chart draws, as the fields of a daily channel plus its legend text, or null.
  *  `preferTwoHour` (the stock was opened from the Ascending list): the rising 2-hour channel comes first;
  *  it is also drawn when the stock has no daily channel. On the daily chart its lines run from the day of
- *  its first anchor to the latest day. `descChannel` (opened from a Descending Channel P.E list): that channel. */
+ *  its first anchor to the latest day. `descChannel` (opened from a High Liquidity list): that channel. */
 function chartChannel(summary, preferTwoHour, descChannel = false) {
   const desc = descChannel ? descChartChannel(summary) : null;
   if (desc) return desc;

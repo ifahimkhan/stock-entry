@@ -31,7 +31,7 @@ test("every tab of the Parallel Channel section leaves out the small caps under 
   assert.equal(CHANNEL_ALL.filter(low), false);
 });
 
-test("a stock opened from a TBC Zone Entry or Descending Channel P.E list has no Swings 2h tab", () => {
-  for (const id of ["before", "before1d", "beforeall", "fired", "hhhl", "hhhl1d", "hhhlall", "dch", "dchentry", "dchall"]) assert.deepEqual(HIDDEN_DETAIL_TABS[id], ["swings2h"]);
+test("a stock opened from a daily list has no Swings 2h tab", () => {
+  for (const id of ["before", "before1d", "beforeall", "fired", "hhhl", "hhhl1d", "hhhlall", "dch", "dchentry", "dchall", "falltight", "falltightentry", "mrizone", "mrizonespv", "mrizonepv"]) assert.deepEqual(HIDDEN_DETAIL_TABS[id], ["swings2h"]);
   assert.equal(HIDDEN_DETAIL_TABS.pullback, undefined);   // other lists keep it
 });
