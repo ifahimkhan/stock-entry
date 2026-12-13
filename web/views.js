@@ -44,7 +44,8 @@ export const LEGACY_LINKS = {
 // Lists kept in the code but not shown as chips (turn one back on by removing its id here).
 const HIDDEN_VIEWS = new Set(["recent", "cci", "spv", "pv", "llhh", "llhh1d", "llhhall", "tight", "tightentry",
   "trap", "trap1d", "trapall",   // Zone Entry traps: the list is hidden; the trapped setups still stay out of TBC Zone Entry
-  "entry", "wait", "breakout", "screen"]);
+  "entry", "wait", "breakout", "screen",
+  "lhbreak", "lhbreak1d", "lhbreakall"]);   // LH breakout: hidden; the breakout still shows in a stock's Final status
 const ALL_VIEWS = [
   {
     id: "entry", label: "Entry today", mark: "entry",

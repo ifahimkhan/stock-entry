@@ -14,11 +14,13 @@ from stock_entry.config import Settings
 from stock_entry.fundamentals import FetchOne
 from stock_entry.history import StockNotFoundError
 from stock_entry.market_data import MarketDataError
+from stock_entry.rrg import RrgError
 from stock_entry.services import Fetch, build_services
 from stock_entry.tickers import InvalidSymbolError, normalize_symbol
 from stock_entry.tv_login import TradingViewLogin, TradingViewLoginError
 from stock_entry.hh_hl import results as hh_hl_results
 from stock_entry.ml.store import read_predictions
+from stock_entry.mri_zone_backtest import results as mri_zone_results
 from stock_entry.zone_backtest import results as zone_results
 
 logger = logging.getLogger(__name__)
@@ -135,6 +137,15 @@ def create_app(settings: Settings, fetch: Fetch | None = None,
             logger.error("Could not read %s: %s", settings.zone_trades_path.name, exc)
             return _fail("The Zone Entry results could not be read.", 500)
 
+    @app.get("/api/mri-zone-results")
+    def get_mri_zone_results() -> tuple[Response, int]:
+        """Near PV / SPV Zone win rate: summary per list, every replayed trade and the trade rules."""
+        try:
+            return _ok(mri_zone_results(settings.mri_zone_trades_path))
+        except (OSError, ValueError, KeyError) as exc:
+            logger.error("Could not read %s: %s", settings.mri_zone_trades_path.name, exc)
+            return _fail("The PV / SPV zone results could not be read.", 500)
+
     def _hh_hl(status_only: bool) -> tuple[Response, int]:
         try:
             return _ok(hh_hl_results(settings.hh_hl_path, status_only))
@@ -160,6 +171,18 @@ def create_app(settings: Settings, fetch: Fetch | None = None,
         except (OSError, ValueError) as exc:
             logger.error("Could not read %s: %s", settings.ml_predictions_path.name, exc)
             return _fail("No ML predictions yet. Run python -m stock_entry.ml.predict_job first.", 500)
+
+    @app.get("/api/rrg")
+    def get_rrg() -> tuple[Response, int]:
+        """Sector indices against the Nifty 50 for the dashboard's rotation graph."""
+        try:
+            return _ok(services.rrg.get())
+        except MarketDataError as exc:
+            logger.error("Index price download failed: %s", exc)
+            return _fail("Could not reach Yahoo Finance. Check the internet connection and try again.", 502)
+        except RrgError as exc:
+            logger.error("Sector rotation graph: %s", exc)
+            return _fail(str(exc), 502)
 
     @app.get("/api/stocks/<symbol>")
     def get_stock(symbol: str) -> tuple[Response, int]:

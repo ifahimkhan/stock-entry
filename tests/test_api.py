@@ -34,6 +34,7 @@ def settings(tmp_path: Path) -> Settings:
                    scan_path=tmp_path / "data" / "scan.json",
                    fundamentals_path=tmp_path / "data" / "fundamentals.json",
                    zone_trades_path=tmp_path / "data" / "zone_entry_trades.csv",
+                   mri_zone_trades_path=tmp_path / "data" / "mri_zone_trades.csv",
                    hh_hl_path=tmp_path / "data" / "hh_hl_entries.json",
                    ml_predictions_path=tmp_path / "data" / "ml_predictions.json",
                    ml_history_path=tmp_path / "data" / "ml_history.csv", ml_live_path=tmp_path / "data" / "ml_live.json",
@@ -194,6 +195,35 @@ HH_HL_FILE = ('{"data_date": "2026-11-20", "rules": "r", "status": {"A.NS": "HH2
               ' "comparison": [], "trend_split": [], "signals": [{"stock": "A.NS", "r1": null}]}')
 
 
+def _index_bars(symbols: list[str]) -> dict[str, pd.DataFrame]:
+    """Two years of weekly closes: the Nifty 50 flat, the first sector index rising against it."""
+    from stock_entry.rrg import BENCHMARK, SECTOR_INDICES
+
+    dates = pd.date_range("2025-01-03", periods=80, freq="W-FRI")
+    data = {BENCHMARK.symbol: pd.DataFrame({"Date": dates, "Close": 100.0}),
+            SECTOR_INDICES[0].symbol: pd.DataFrame({"Date": dates, "Close": [100 * 1.01 ** week for week in range(80)]})}
+    return {symbol: data[symbol] for symbol in symbols if symbol in data}
+
+
+def test_rrg_endpoint_returns_the_sector_trails(settings: Settings) -> None:
+    client = create_app(settings, fetch=_index_bars, fetch_fundamentals=fake_fundamentals).test_client()
+    body = client.get("/api/rrg").get_json()
+    assert body["success"] and body["data"]["benchmark"] == "Nifty 50"
+    sector = body["data"]["sectors"][0]
+    assert sector["quadrant"] in {"Leading", "Weakening"} and sector["points"][-1]["ratio"] > 100
+
+
+def test_rrg_endpoint_says_so_when_prices_cannot_be_had(client: FlaskClient, settings: Settings) -> None:
+    body = client.get("/api/rrg")   # the usual test fetch knows no index
+    assert body.status_code == 502 and "Nifty 50" in body.get_json()["error"]
+
+    def offline(symbols: list[str]) -> dict[str, pd.DataFrame]:
+        raise MarketDataError("offline")
+
+    down = create_app(settings, fetch=offline, fetch_fundamentals=fake_fundamentals).test_client().get("/api/rrg")
+    assert down.status_code == 502 and "Yahoo" in down.get_json()["error"]
+
+
 def test_ml_predictions_endpoint_returns_the_saved_scores(client: FlaskClient, settings: Settings) -> None:
     assert client.get("/api/ml-predictions").status_code == 500   # the job has not run yet: a clear error, no crash
     settings.ml_predictions_path.parent.mkdir(parents=True, exist_ok=True)
@@ -209,7 +239,8 @@ def test_hh_hl_endpoints_return_the_saved_analysis(client: FlaskClient, settings
     settings.hh_hl_path.parent.mkdir(parents=True, exist_ok=True)
     settings.hh_hl_path.write_text(HH_HL_FILE, encoding="utf-8")
     status = client.get("/api/hh-hl-status").get_json()["data"]
-    assert status == {"data_date": "2026-11-20", "status": {"A.NS": "HH2"}, "status_2h": {"B.NS": "HL1"}}   # the light part only
+    assert status == {"data_date": "2026-11-20", "status": {"A.NS": "HH2"}, "status_2h": {"B.NS": "HL1"},
+                      "status_since": None, "status_2h_since": None}   # the light part only
     full = client.get("/api/hh-hl-results").get_json()["data"]
     assert full["summary"] == [{"group": "Entry 1"}] and full["signals"][0]["stock"] == "A.NS"
     settings.hh_hl_path.write_text("[1, 2]", encoding="utf-8")
@@ -222,3 +253,29 @@ def test_stock_detail_carries_book_value_and_pb_ratio(client: FlaskClient) -> No
     assert summary["pb_ratio"] == round(summary["close"] / 50.0, 2)
     waiting = client.get("/api/stocks/WAIT").get_json()["data"]["summary"]
     assert waiting["book_value"] is None and waiting["pb_ratio"] is None
+
+
+MRI_ZONE_TRADES = ("kind,ticker,signal_at,zone_kind,zone_at,zone_high,zone_low,position,distance_pct,zone_above_ema,"
+                   "entry_at,entry,outcome,exit_at,exit,return_pct,sessions\n"
+                   "Any,A.NS,2026-11-02,SPV,2026-10-20,105.0,100.0,Inside,0.0,True,2026-11-03,104.0,win,2026-11-06,109.2,5.0,4\n"
+                   "PV,B.NS,2026-11-10,PV,2026-10-28,52.0,50.0,Above,1.2,,2026-11-11,53.0,open,,,,3\n")
+
+
+def test_mri_zone_results_endpoint_returns_summary_trades_and_rules(client: FlaskClient, settings: Settings) -> None:
+    empty = client.get("/api/mri-zone-results").get_json()["data"]
+    assert empty["trades"] == [] and empty["summary"] == [] and empty["rules"]
+    settings.mri_zone_trades_path.parent.mkdir(parents=True, exist_ok=True)
+    settings.mri_zone_trades_path.write_text(MRI_ZONE_TRADES, encoding="utf-8")
+    data = client.get("/api/mri-zone-results").get_json()["data"]
+    assert [trade["ticker"] for trade in data["trades"]] == ["B.NS", "A.NS"]          # newest first
+    assert data["trades"][0]["exit"] is None and data["trades"][0]["zone_above_ema"] is None   # strict JSON
+    assert data["trades"][1]["signal_at"] == "2026-11-02" and data["trades"][1]["zone_above_ema"] is True
+    any_list = next(row for row in data["summary"] if row["kind"] == "Any")
+    assert (any_list["trades"], any_list["wins"], any_list["win_rate"]) == (1, 1, 100.0)
+
+
+def test_mri_zone_results_endpoint_reports_a_file_that_is_not_a_trades_file(client: FlaskClient, settings: Settings) -> None:
+    settings.mri_zone_trades_path.parent.mkdir(parents=True, exist_ok=True)
+    settings.mri_zone_trades_path.write_text("ticker,price\nA.NS,1\n", encoding="utf-8")
+    response = client.get("/api/mri-zone-results")
+    assert response.status_code == 500 and response.get_json()["success"] is False

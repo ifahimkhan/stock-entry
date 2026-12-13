@@ -29,6 +29,7 @@ body.drawer-open .sidebar { transform: none; visibility: visible; box-shadow: 4p
 .chip > span:not(.mark):not(.chip-count) { flex: 1; min-width: 0; }
 .chip:hover { background: var(--wash); border-color: transparent; color: var(--ink); }
 .chip-count { font-size: 11px; color: var(--muted); }
+.chip-home { margin-top: 8px; }
 .chip[aria-pressed="true"], .chip[aria-pressed="true"]:hover { color: var(--brand); border-left-color: var(--brand); background: var(--wash); font-weight: 500; }
 .chip[aria-pressed="true"] .chip-count { color: var(--brand); }
 

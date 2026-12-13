@@ -1,13 +1,15 @@
 // Page controller: loads the scan, renders tiles / tabs / table, opens the single-stock panel.
 
 import {
-  POLL_MS, getScan, getScanStatus, getStock, getTickers, getZoneResults,
+  POLL_MS, getMriZoneResults, getRrg, getScan, getScanStatus, getStock, getTickers, getZoneResults,
   getHhHlResults, getHhHlStatus, getMlPredictions, startScan,
 } from "./api.js";
 import { renderCards } from "./cards.js";
 import { ASCENDING_VIEW_ID, HIDDEN_DETAIL_TABS } from "./channelviews.js";
 import { RSI, ML_TOP, ML_MIN_RSI, ML_T_RELIABLE, pbShown, CAP_FILTERS, fixed, days, NO_FUNDAMENTALS, NO_SWINGS, NO_DAILY_SWINGS, OLD_SCAN } from "./columns.js";
+import { renderDashboard } from "./dashboard.js";
 import { renderDetail, renderDetailMessage } from "./detail.js";
+import { createRrgCard } from "./rrg.js";
 import { downloadCsv, exportDate, toCsv } from "./export.js";
 import { NO_FILTER, activeFilters, initFilterPanel, renderActiveFilters, renderFilterGroups } from "./filters.js";
 import { DASH, el, formatDate, formatDateTime, isNumber } from "./format.js";
@@ -21,6 +23,8 @@ import { setUpTradingView } from "./tvlogin.js";
 import { initThemeToggle } from "./theme.js";
 import { LEGACY_LINKS, LIST_VIEWS } from "./views.js";
 import { renderWinRate } from "./winrate.js";
+import { renderMriZoneWinRate } from "./mrizonewinrate.js";
+import { pbOk as mriZonePbOk } from "./mrizones.js";
 
 // The ML list writes its hint from the latest predictions, which only this file loads.
 const VIEWS = LIST_VIEWS.map((view) => (view.id === "ml" ? { ...view, hintOf: mlHint } : view));
@@ -42,7 +46,7 @@ const dom = {
   confirmCancel: $("confirm-cancel"), marketWarning: $("market-warning"), marketWarningText: $("market-warning-text"),
   searchForm: $("search-form"), searchInput: $("search-input"), tickerList: $("ticker-list"),
   listTitle: $("list-title"), listCount: $("list-count"), listHint: $("list-hint"), listWarning: $("list-warning"), listAbout: $("list-about"), aboutButton: $("about-button"), listRules: $("list-rules"), listRulesItems: $("list-rules-items"), winRate: $("win-rate"),
-  listTabs: $("list-tabs"), listPane: document.querySelector(".list-pane"), appbar: document.querySelector(".appbar"), bottomNav: document.querySelector(".bottom-nav"),
+  listTabs: $("list-tabs"), listPane: document.querySelector(".list-pane"), dashboard: $("dashboard"), appbar: document.querySelector(".appbar"), bottomNav: document.querySelector(".bottom-nav"),
   pickBar: $("pick-bar"),
   table: $("stock-table"), listEmpty: $("list-empty"), detail: $("detail"), capFilter: $("cap-filter"),
   patternFilter: $("pattern-filter"), listToggle: $("list-toggle"), listToggleBox: $("list-toggle-box"), listToggleText: $("list-toggle-text"), timeframeFilter: $("timeframe-filter"),
@@ -57,16 +61,22 @@ let state = {
   progress: { running: false }, tickers: [], viewId: START_VIEW.id,
   sort: START_VIEW.sort, query: "", selected: null, capFilter: NO_FILTER, patternFilter: NO_FILTER, toggles: {}, zoneTab: "stocks",
   timeframe: START_TIMEFRAME,
+  page: "lists",   // "lists": the open list; "dashboard": the scan at a glance
 };
 let pollTimer = null;
 let detailCleanup = null;
 let detailRequest = 0;
+const rrgCard = createRrgCard(getRrg);   // sector rotation graph of the dashboard: loaded the first time it shows
+let dashboardOpener = null;   // the dashboard button a stock was opened from: the focus returns to it
 
 const setState = (changes) => {
   state = { ...state, ...changes };
   render();
 };
 const currentView = () => VIEWS.find((view) => view.id === state.viewId);
+const DASHBOARD = "dashboard";
+const ALL_STOCKS = "all";   // id of the list of every stock
+const onDashboard = () => state.page === DASHBOARD;
 /** Chips: every list, but swing lists only for the selected timeframe (one chip per signal). */
 const chipViews = () => VIEWS.filter((view) => !view.tabOf && (!view.tf || view.tf === state.timeframe));
 /** The lists of one section that are shown as tabs (e.g. Wait / Entry), or null when the list has none. */
@@ -84,8 +94,10 @@ const stageFields = (row) => {
   if (!hhhlStatus) return {};
   const stage = hhhlStatus.twoHour[row.ticker] || null;      // 2-hour fields have no prefix, daily ones "d1_"
   const daily = hhhlStatus.daily[row.ticker] || null;
-  return { hhhl_status: stage, hhhl_rank: HHHL_RANK[stage] || 0,
-    [`${DAILY}hhhl_status`]: daily, [`${DAILY}hhhl_rank`]: HHHL_RANK[daily] || 0 };
+  // noticed: the bar on which the stock first showed that stage (absent in a file written before this was recorded)
+  return { hhhl_status: stage, hhhl_rank: HHHL_RANK[stage] || 0, hhhl_noticed: hhhlStatus.twoHourSince[row.ticker] || null,
+    [`${DAILY}hhhl_status`]: daily, [`${DAILY}hhhl_rank`]: HHHL_RANK[daily] || 0,
+    [`${DAILY}hhhl_noticed`]: hhhlStatus.dailySince[row.ticker] || null };
 };
 let staged = { scan: null, status: null, ml: null, rows: [] };
 /** Scan rows, each with its HH/HL stage (hhhl_status, hhhl_rank) and ML score (ml_score in %, ml_rank, ml_predicted_at, ml_data_date) once loaded. */
@@ -171,7 +183,7 @@ function renderTiles() {
   const { scan } = state;
   const failed = scan ? scan.failed.length : 0;
   const chip = (view) => {
-    const selected = state.viewId === view.id || currentView().tabOf === view.id;   // a tab of this section is open
+    const selected = !onDashboard() && (state.viewId === view.id || currentView().tabOf === view.id);   // a tab of this section is open
     const title = view.id === "all" && failed ? `${view.hint} ${failed} returned no data.` : view.hint;
     return el("button", {
       type: "button", class: "chip", "aria-pressed": String(selected), title,
@@ -182,7 +194,11 @@ function renderTiles() {
       el("span", { class: "chip-count", text: `(${scan ? capRows(view).length : DASH})` }),
     ]);
   };
-  dom.tiles.replaceChildren(...groupBySection(chipViews()).flatMap((section) => [
+  const home = el("button", {
+    type: "button", class: "chip chip-home", "aria-pressed": String(onDashboard()), title: "The scan at a glance: figures and charts.",
+    onclick: () => setState({ page: DASHBOARD }),
+  }, [el("span", { text: "Dashboard" })]);
+  dom.tiles.replaceChildren(home, ...groupBySection(chipViews()).flatMap((section) => [
     el("h2", { class: "nav-section", text: section.name }), ...section.views.map(chip),
   ]));
   // Keep the selected list visible by scrolling the sidebar only (scrollIntoView could also move the page).
@@ -265,12 +281,17 @@ function renderListTabs(view) {
   if (lists) {   // tabs that are lists of their own, e.g. Wait / Entry
     dom.listTabs.hidden = false;
     dom.listPane.classList.add("zone-list");
-    dom.listPane.classList.remove("show-win-rate");
+    // Lists with a win rate (Near PV / SPV Zone) get one more tab: the win rate of the list last shown.
+    const winRate = Boolean(view.winRate) && state.zoneTab === "winrate";
+    dom.listPane.classList.toggle("show-win-rate", winRate);
     dom.listTabs.replaceChildren(...lists.map((list) => el("button", {
-      type: "button", "aria-pressed": String(list.id === view.id),
+      type: "button", "aria-pressed": String(list.id === view.id && !winRate),
       text: `${list.tabLabel} (${state.scan ? rowsFor(list).length : DASH})`,
-      onclick: () => selectView(list.id),
-    })));
+      onclick: () => setState({ page: "lists", viewId: list.id, sort: list.sort, zoneTab: "stocks" }),
+    })), ...(view.winRate ? [el("button", {
+      type: "button", "aria-pressed": String(winRate), text: `Win rate (${view.tabLabel})`,
+      onclick: () => setState({ zoneTab: "winrate" }),
+    })] : []));
     return;
   }
   const tabs = tabsOf(view);
@@ -301,10 +322,36 @@ function renderHhHlResults() {
   renderHhHl(dom.winRate, hhhlResults, (ticker) => openStock(ticker), { "2h": "2h", "1d": "Daily" }[currentView().tf]);
 }
 
+/** Win rate tab of the Near PV / SPV Zone lists; the trades are loaded once, on first view. */
+let mriZoneResults = null;
+let mriZoneResultsAsked = false;
+let mriZoneResultsError = null;
+function renderMriZoneResults(view) {
+  if (!mriZoneResultsAsked) {
+    mriZoneResultsAsked = true;
+    getMriZoneResults()
+      .then((data) => { mriZoneResults = data; })
+      .catch((error) => { mriZoneResultsError = error.message; })
+      .finally(() => renderZoneWinRate(currentView()));
+  }
+  if (mriZoneResultsError) {
+    dom.winRate.textContent = `Win rate not available: ${mriZoneResultsError}`;
+    return;
+  }
+  const caps = new Map(rows().map((row) => [row.ticker, row.cap_category || ""]));
+  const hidden = new Set(rows().filter((row) => !mriZonePbOk(row) || !pbShown(row)).map((row) => row.ticker));   // the P/B filters of the list
+  renderMriZoneWinRate(dom.winRate, mriZoneResults, view.winRate, (ticker) => openStock(ticker),
+    (ticker) => caps.get(ticker) || "", (ticker) => !hidden.has(ticker));
+}
+
 function renderZoneWinRate(view) {
-  const show = Boolean(tabsOf(view)) && state.zoneTab === "winrate";
+  const show = Boolean(tabsOf(view) || view.winRate) && state.zoneTab === "winrate";
   dom.winRate.hidden = !show;
   if (!show) return;
+  if (view.winRate) {
+    renderMriZoneResults(view);
+    return;
+  }
   if (view.group === "hhhl") {
     renderHhHlResults();
     return;
@@ -444,10 +491,31 @@ function renderList() {
   dom.cards.hidden = Boolean(empty);
 }
 
+/** The dashboard takes the place of the list; the stock detail opens beside or over it as it does for a list. */
+function renderPage() {
+  const shown = onDashboard();
+  dom.listPane.hidden = shown;
+  dom.dashboard.hidden = !shown;
+  if (!shown) return;
+  dom.listTitle.textContent = "Dashboard";   // the app bar of a phone shows this name
+  dom.listCount.textContent = "";
+  dom.navFilter.disabled = true;             // the filters belong to a list
+  const scope = state.capFilter === NO_FILTER ? "" : `${state.capFilter} cap only`;
+  renderDashboard(dom.dashboard, {
+    loading: state.scan === undefined, scanId: state.scan ? state.scan.scanned_at : "",
+    rows: state.scan ? capRows(VIEWS.find((view) => view.id === ALL_STOCKS)) : null,   // the stocks of the "All" list
+    lists: state.scan ? chipViews().filter((view) => view.id !== ALL_STOCKS).map((view) => ({ id: view.id, name: view.chip, count: capRows(view).length })) : [],
+    dataDate: state.scan ? state.scan.data_date : null, scope, extra: rrgCard.node,
+    onOpenList: selectView, onOpenStock: openStock,
+  });
+  rrgCard.show();
+}
+
 function render() {
   renderMeta();
   renderTiles();
   renderList();
+  renderPage();
 }
 
 /** Phones: the stock detail covers the screen. Tablets: it is a panel on the right, over the list. */
@@ -458,7 +526,7 @@ function setSheetOpen(open) {
   document.body.classList.toggle("sheet-open", covers);
   dom.scrim.hidden = !covers;
   // What the detail covers is out of reach of the keyboard and of screen readers while it is open.
-  [dom.listPane, dom.appbar, dom.bottomNav].forEach((node) => { node.inert = covers; });
+  [dom.listPane, dom.dashboard, dom.appbar, dom.bottomNav].forEach((node) => { node.inert = covers; });
   if (covers) dom.detailPane.scrollTop = 0;
   if (covers && wasOpen) dom.detailBack.focus({ preventScroll: true });   // no slide-in to wait for (see init)
 }
@@ -481,7 +549,9 @@ function closeSheet() {
   // Back to where the stock was opened from: its card on phones, its table row from tablets up (one of the two is hidden).
   const origin = [dom.cards.querySelector('[aria-pressed="true"]'), dom.table.querySelector('tr[aria-selected="true"]')]
     .find((node) => node && node.offsetParent !== null);
-  if (origin) origin.focus({ preventScroll: true });
+  const back = dashboardOpener && dashboardOpener.isConnected ? dashboardOpener : origin;   // opened from the dashboard: its button
+  dashboardOpener = null;
+  if (back) back.focus({ preventScroll: true });
 }
 
 function watchScroll() {
@@ -492,7 +562,8 @@ function watchScroll() {
 }
 
 function selectView(viewId) {
-  setState({ viewId, sort: VIEWS.find((view) => view.id === viewId).sort });
+  // a list opened from the side bar or the dashboard shows its stocks, not the win-rate tab of the list before
+  setState({ page: "lists", viewId, sort: VIEWS.find((view) => view.id === viewId).sort, zoneTab: "stocks" });
 }
 
 /** Switch swing lists between 2-hour and daily bars; stays on the same signal. */
@@ -502,7 +573,8 @@ function selectTimeframe(timeframe) {
   setState({ timeframe, viewId: next.id, sort: next.id === view.id ? state.sort : next.sort });
 }
 
-async function openStock(symbol) {
+async function openStock(symbol, opener = null) {
+  dashboardOpener = opener;   // given by the dashboard: the button the focus returns to on close
   const request = ++detailRequest;
   if (detailCleanup) detailCleanup();
   detailCleanup = null;
@@ -683,12 +755,15 @@ async function init() {
   const linkedView = VIEWS.find((view) => view.id === listId);
   const linkedCap = CAP_FILTERS.find((cap) => cap.id === params.get("cap"));
   const linkedPattern = PATTERN_FILTERS.find((option) => option.id === (legacy.pattern || params.get("pattern")));
+  if (params.get("list") === DASHBOARD) state = { ...state, page: DASHBOARD };   // /?list=dashboard
   if (linkedView) state = { ...state, viewId: linkedView.id, sort: linkedView.sort, timeframe: linkedView.tf || state.timeframe };
   if (linkedPattern) state = { ...state, patternFilter: linkedPattern.id };
   if (linkedCap) state = { ...state, capFilter: linkedCap.id };
   render();
   // HH/HL stages for the "TBC Zone Entry Sequence" list; the page works without them (the list is then empty)
-  getHhHlStatus().then((data) => { hhhlStatus = { daily: data.status || {}, twoHour: data.status_2h || {} }; render(); })
+  getHhHlStatus().then((data) => { hhhlStatus = {
+    daily: data.status || {}, twoHour: data.status_2h || {}, dailySince: data.status_since || {}, twoHourSince: data.status_2h_since || {},
+  }; render(); })
     .catch(() => { hhhlStatus = null; });
   // ML scores for the "ML Prediction" list; the page works without them (the list is then empty)
   getMlPredictions().then((data) => { mlData = data; render(); })

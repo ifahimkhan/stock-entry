@@ -14,7 +14,7 @@ const aboveEma = (prefix) => ({
 });
 // Lowest price-to-book a stock of each cap group may have to be listed here; a stock without a P/B stays.
 const MIN_PB = { Small: 4, Mid: 2, Large: 2 };
-const pbOk = (row) => !(isNumber(row.pb_ratio) && isNumber(MIN_PB[row.cap_category]) && row.pb_ratio < MIN_PB[row.cap_category]);
+export const pbOk = (row) => !(isNumber(row.pb_ratio) && isNumber(MIN_PB[row.cap_category]) && row.pb_ratio < MIN_PB[row.cap_category]);
 const MOVE_KINDS = { Approaching: "wait", Inside: "entry", Leaving: "breakout" };
 const RULES = [
   "SPV zone: the range (low to high) of a bullish SPV candle, an order block candle that starts a fair value gap after a structure break up. PV zone: the range of the first fair-value-gap candle after it.",
@@ -27,7 +27,7 @@ const RULES = [
 ];
 const BASE_HINT = `Active = no later day traded below the zone's low. Near = the close is inside the zone or ${NEAR_PCT}% or less above its high. `
   + "Small caps with a P/B under 4 and Mid / Large caps with a P/B under 2 are left out. "
-  + "Bullish zones only (demand under the price). The rule has not been backtested: a list to research, not a buy signal. Not investment advice. Sorted by the day the stock was noticed, newest first.";
+  + "Bullish zones only (demand under the price). The Win rate tab shows how past stocks of this list did: a list to research, not a buy signal. Not investment advice. Sorted by the day the stock was noticed, newest first.";
 
 const text = (row, prefix, kind) => {
   const where = row[`${prefix}position`] === "Inside" ? "inside" : `${row[`${prefix}distance_pct`].toFixed(2)}% above`;
@@ -58,14 +58,15 @@ const columns = ({ TICKER, CLOSE, RSI, CAP, PB }, prefix, withKind) => [TICKER,
 export function mriZoneViews(shared) {
   const base = { mark: null, needsKey: "zone_near", chip: "Near PV / SPV Zone", tabGroup: "mrizone", rules: RULES };
   const kindView = (kind, id, prefix) => ({
-    ...base, id, label: `Near ${kind} Zone`, tabLabel: `${kind} zone`, tabOf: "mrizone", toggle: aboveEma(prefix),
+    ...base, id, label: `Near ${kind} Zone`, tabLabel: `${kind} zone`, tabOf: "mrizone", toggle: aboveEma(prefix), winRate: kind,
     note: (row) => `Price ${text(row, prefix, kind)}`,
     hint: `Stocks whose latest close is near an active bullish ${kind} zone of the MRI marks (daily bars). ${BASE_HINT}`,
     filter: (row) => row[prefix.slice(0, -1)] === true && pbOk(row),
     columns: columns(shared, prefix, false), sort: { key: `${prefix}noticed`, dir: "desc" },
   });
   return [
-    { ...base, id: "mrizone", label: "Near PV / SPV Zone", tabLabel: "All", toggle: aboveEma("zone_"),
+    // winRate: this list's trades in the Win rate tab (the `kind` of stock_entry/mri_zone_backtest.py)
+    { ...base, id: "mrizone", label: "Near PV / SPV Zone", tabLabel: "All", toggle: aboveEma("zone_"), winRate: "Any",
       note: (row) => `Price ${text(row, "zone_", row.zone_kind)}${row.zone_both ? " · near both zones" : ""}`,
       hint: `Stocks whose latest close is near an active bullish SPV or PV zone of the MRI marks (daily bars); a stock near both is listed with the nearer one. ${BASE_HINT}`,
       filter: (row) => row.zone_near === true && pbOk(row),

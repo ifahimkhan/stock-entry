@@ -41,6 +41,7 @@ def settings(tmp_path: Path) -> Settings:
                    scan_path=tmp_path / "data" / "scan.json",
                    fundamentals_path=tmp_path / "data" / "fundamentals.json",
                    zone_trades_path=tmp_path / "data" / "zone_entry_trades.csv",
+                   mri_zone_trades_path=tmp_path / "data" / "mri_zone_trades.csv",
                    hh_hl_path=tmp_path / "data" / "hh_hl_entries.json",
                    ml_predictions_path=tmp_path / "data" / "ml_predictions.json",
                    ml_history_path=tmp_path / "data" / "ml_history.csv", ml_live_path=tmp_path / "data" / "ml_live.json",
@@ -248,6 +249,23 @@ def test_zone_results_op_reads_the_saved_trades(services: Services) -> None:
     assert body["error"] is None and body["data"]["summary"] == [] and body["data"]["max_sessions"] == 20
 
 
+def test_rrg_op_answers_with_an_error_envelope_when_no_index_prices_come_back(services: Services) -> None:
+    body = call(services, "rrg")   # the test fetch knows no index
+    assert body["success"] is False and "Nifty 50" in body["error"]
+
+
+def test_rrg_op_returns_the_sector_trails(settings: Settings) -> None:
+    from stock_entry.rrg import BENCHMARK, SECTOR_INDICES
+
+    dates = pd.date_range("2025-01-03", periods=80, freq="W-FRI")
+    bars = {BENCHMARK.symbol: pd.DataFrame({"Date": dates, "Close": 100.0}),
+            SECTOR_INDICES[0].symbol: pd.DataFrame({"Date": dates, "Close": [100 * 1.01 ** week for week in range(80)]})}
+    with_indices = build_services(settings, fetch=lambda symbols: {s: bars[s] for s in symbols if s in bars},
+                                  fetch_fundamentals=fake_fundamentals)
+    data = call(with_indices, "rrg")["data"]
+    assert data["sectors"][0]["name"] == SECTOR_INDICES[0].name and len(data["dates"]) == len(data["sectors"][0]["points"])
+
+
 def test_ml_predictions_op_reads_the_saved_scores(services: Services) -> None:
     assert call(services, "ml_predictions")["error"]   # no file yet
     path = services.settings.ml_predictions_path
@@ -263,3 +281,8 @@ def test_hh_hl_ops_read_the_saved_analysis(services: Services) -> None:
     path.write_text('{"data_date": "2026-11-20", "status": {"A.NS": "HL1"}, "signals": [], "summary": []}', encoding="utf-8")
     assert call(services, "hh_hl_status")["data"]["status"] == {"A.NS": "HL1"}
     assert call(services, "hh_hl_results")["data"]["signals"] == []
+
+
+def test_mri_zone_results_op_reads_the_saved_trades(services: Services) -> None:
+    body = call(services, "mri_zone_results")
+    assert body["success"] is True and body["data"]["trades"] == [] and body["data"]["rules"]

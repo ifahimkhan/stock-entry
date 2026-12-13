@@ -5,10 +5,12 @@
 
 import { el, formatPercent, isNumber } from "./format.js";
 import { renderTable, sortRows } from "./table.js";
+import { tradeStats } from "./tradestats.js";
+
+export { tradeStats };
 
 const CAPS = ["Large", "Mid"];   // small caps (and stocks without a market cap) are left out
 const PATTERNS = ["3LL-HH", "4LL-HH"];
-const FINISHED = new Set(["win", "loss", "timeout"]);
 const NO_TRAP = "none";          // stock_entry/zone_backtest.py: a daily trade that broke no trap rule
 const BEFORE_FILTERS = "Before the filters (Large + Mid)";
 /** A trade whose HH broke a trap rule on the day it entered the list (daily trades only; 2-hour ones carry none). */
@@ -44,21 +46,6 @@ const SUMMARY_COLUMNS = [
 ];
 
 const panelState = { open: { "1d": false, "2h": false }, sort: { key: "signal_at", dir: "desc" } };
-
-/** Win rate of a set of trades, as stock_entry/zone_backtest.py summarize computes it. */
-export function tradeStats(group, trades) {
-  const count = (outcome) => trades.filter((trade) => trade.outcome === outcome).length;
-  const wins = count("win");
-  const losses = count("loss");
-  const done = trades.filter((trade) => FINISHED.has(trade.outcome) && isNumber(trade.return_pct));
-  const sum = done.reduce((total, trade) => total + trade.return_pct, 0);
-  return {
-    group, trades: trades.filter((trade) => FINISHED.has(trade.outcome)).length, wins, losses,
-    timeouts: count("timeout"), open: count("open"),
-    win_rate: wins + losses ? Math.round((wins / (wins + losses)) * 1000) / 10 : null,
-    avg_return: done.length ? Math.round((sum / done.length) * 100) / 100 : null,
-  };
-}
 
 /** `trades`: the ones the list would have shown; `unfiltered`: every Large / Mid cap trade. */
 function summaryRows(trades, unfiltered) {
