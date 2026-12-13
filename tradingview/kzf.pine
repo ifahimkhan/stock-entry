@@ -1,5 +1,5 @@
 //@version=5
-// KZF: swing labels and Final, PV / SPV zones, parallel channel with P-Final, moon phase.
+// KZF: swing labels and Final, PV / SPV zones, parallel channel with P-Final, descending channel P.E, moon phase.
 //
 // One indicator that draws what the stock-entry scanner works out, with the scanner's own names:
 //
@@ -19,6 +19,11 @@
 //            lower line; a smaller close under the line keeps it). P-Final: touch 2 of the lower line is
 //            "P-Final E1", touch 3 is "P-Final E2", touch 4 "P-Final E3" and so on until the channel breaks.
 //            "E1 near", "E2 near", ... on the latest bar: the price is coming close to that touch.
+//   Desc P.E Descending channel with P.E entries (stock_entry/desc_channel.py): the upper line joins two swing
+//            highs A and B (10 bars left, 5 right; B lower than A), the lower line is parallel through the Low
+//            farthest below it between A and B. Entry zone = the lowest 10% of the width. "P.E1", "P.E2", ...
+//            = a Low in the zone, after the price went back over the middle line. It ends on a close more than
+//            2% below the lower line (Breakdown) or 2% above the upper line.
 //   FVG      bullish and bearish fair value gaps that are not filled yet, as dotted boxes.
 //   EMA      9 and 200 period exponential averages of the close.
 //   Moon     MFinal: Red from a new moon to the full moon (red dot above the first bar), Blue from the full
@@ -84,6 +89,13 @@ int  barsPerDay    = input.int(4, "Bars per session on intraday charts", minval 
 color channelColor = input.color(color.new(#9c27b0, 0), "Channel lines", inline = "ch", group = G_CHANNEL)
 color pFinalColor  = input.color(color.new(#9c27b0, 0), "P-Final", inline = "ch", group = G_CHANNEL)
 
+string G_DESC = "Descending channel P.E"
+bool showDesc    = input.bool(true, "Show the descending channel P.E", group = G_DESC)
+bool showDescPE  = input.bool(true, "Show P.E1, P.E2, ...", group = G_DESC)
+color descColor  = input.color(color.new(#00897b, 0), "Channel lines", inline = "dc", group = G_DESC)
+color descZoneColor = input.color(color.new(#089981, 0), "Entry zone", inline = "dc", group = G_DESC)
+color descPEColor = input.color(color.new(#00897b, 0), "P.E", inline = "dc", group = G_DESC)
+
 string G_MOON = "Moon phase (MFinal)"
 bool showMoon     = input.bool(true, "Show the moon marks", group = G_MOON)
 bool showMoonTint = input.bool(false, "Tint the background Red / Blue", group = G_MOON)
@@ -116,6 +128,12 @@ float BREAKDOWN_PCT     = 2.0     // Breakdown: a close more than this % below t
 int   CHANNEL_PIVOT_BARS = 5      // swing points of the channel: the extreme of this many bars on each side
 float NEAR_LINE_PCT     = 25.0
 int   LL_HIGH_BARS      = 4
+int   DESC_LEFT_BARS    = 10      // descending channel P.E: bars on the left of a swing high
+int   DESC_RIGHT_BARS   = 5       // and on its right
+int   DESC_MAX_SPAN     = 300     // most bars between swing A and swing B
+float DESC_ZONE_PCT     = 10.0    // entry zone: this % of the channel width, from the lower line up
+float DESC_BREAK_PCT    = 2.0     // Breakdown: a close this % below the lower line
+float DESC_UP_PCT       = 2.0     // cancelled: a close this % above the upper line
 
 // ================================================================ moon phase (every bar)
 moonPhaseTime(float k) =>
@@ -653,6 +671,132 @@ channelDescribe(float slope, float lower, float width, int first, int kind, int 
                 hint := "E" + str.tostring(touches) + " near"
     [ok, status, breakBar, entries, hint]
 
+// ================================================================ descending channel P.E (stock_entry/desc_channel.py)
+// Bar `b` is a swing high: higher than the `left` bars before it and not lower than the `right` bars after it.
+descPivotHigh(array<float> H, int b, int left, int right) =>
+    bool isPivot = b >= left and b + right <= array.size(H) - 1
+    if isPivot
+        float v = array.get(H, b)
+        for j = b - left to b - 1
+            if array.get(H, j) >= v
+                isPivot := false
+                break
+        if isPivot
+            for j = b + 1 to b + right
+                if array.get(H, j) > v
+                    isPivot := false
+                    break
+    isPivot
+
+// One closed bar of a live channel whose upper line is at `upper` on that bar:
+// [ended (0 no, 1 broke down, 2 left upward), visits, armed, the bar is a P.E].
+descStep(float upper, float width, int visits, bool armed, float h, float l, float c) =>
+    float lower = upper - width
+    float middle = upper - width / 2
+    float zoneTop = lower + width * DESC_ZONE_PCT / 100
+    int ended = 0
+    int newVisits = visits
+    bool newArmed = armed
+    bool entry = false
+    if c < lower * (1 - DESC_BREAK_PCT / 100)
+        ended := 1
+    else if c > upper * (1 + DESC_UP_PCT / 100)
+        ended := 2
+    else
+        bool touched = false
+        if armed and l <= zoneTop
+            newVisits += 1
+            newArmed := false
+            touched := true
+            entry := newVisits >= 2
+        // on the entry candle only the close counts: its high may have come before the low
+        if c > middle or (not touched and h >= middle)
+            newArmed := true
+    [ended, newVisits, newArmed, entry]
+
+// The latest channel, the bars walked oldest first:
+// [there is one, alive, bar of A, price of A, slope, width, bar that ended it, broke down, bars of its P.E, their numbers].
+descReplay(array<float> H, array<float> L, array<float> C) =>
+    int n = array.size(H)
+    bool has = false
+    bool alive = false
+    int aBar = -1
+    float aPrice = na
+    float slope = na
+    float width = na
+    int visits = 1          // the low between A and B is visit 1
+    bool armed = true
+    int ended = -1
+    bool brokeDown = false
+    array<int> entryBars = array.new<int>()
+    array<int> entryNums = array.new<int>()
+    int prevBar = -1        // the swing high before
+    float prevPrice = na
+    int lastEnd = -1
+    if n > 0
+        for bar = 0 to n - 1
+            bool made = false
+            int bBar = bar - DESC_RIGHT_BARS
+            if bBar >= 0
+                if descPivotHigh(H, bBar, DESC_LEFT_BARS, DESC_RIGHT_BARS)
+                    float bPrice = array.get(H, bBar)
+                    bool free = not has or not alive
+                    if free and prevBar >= 0 and prevBar > lastEnd and bPrice < prevPrice and bBar - prevBar <= DESC_MAX_SPAN
+                        float s = (bPrice - prevPrice) / (bBar - prevBar)
+                        bool fits = true
+                        float w = na
+                        for i = prevBar to bBar
+                            float up = prevPrice + s * (i - prevBar)
+                            if array.get(C, i) > up * (1 + DESC_UP_PCT / 100)
+                                fits := false
+                                break
+                            float gap = up - array.get(L, i)
+                            w := na(w) ? gap : math.max(w, gap)
+                        if fits and w > 0
+                            has := true
+                            alive := true
+                            made := true
+                            aBar := prevBar
+                            aPrice := prevPrice
+                            slope := s
+                            width := w
+                            visits := 1
+                            armed := true
+                            ended := -1
+                            brokeDown := false
+                            array.clear(entryBars)
+                            array.clear(entryNums)
+                            // the bars since B, known only now
+                            for later = bBar + 1 to bar
+                                if alive
+                                    [e, v, a, entry] = descStep(aPrice + slope * (later - aBar), width, visits, armed, array.get(H, later), array.get(L, later), array.get(C, later))
+                                    visits := v
+                                    armed := a
+                                    if entry
+                                        array.push(entryBars, later)
+                                        array.push(entryNums, v - 1)
+                                    if e != 0
+                                        alive := false
+                                        ended := later
+                                        brokeDown := e == 1
+                            if not alive
+                                lastEnd := ended
+                    prevBar := bBar
+                    prevPrice := bPrice
+            if not made and has and alive
+                [e, v, a, entry] = descStep(aPrice + slope * (bar - aBar), width, visits, armed, array.get(H, bar), array.get(L, bar), array.get(C, bar))
+                visits := v
+                armed := a
+                if entry
+                    array.push(entryBars, bar)
+                    array.push(entryNums, v - 1)
+                if e != 0
+                    alive := false
+                    ended := bar
+                    brokeDown := e == 1
+                    lastEnd := bar
+    [has, alive, aBar, aPrice, slope, width, ended, brokeDown, entryBars, entryNums]
+
 // ================================================================ drawing helpers
 addWords(array<string> words, int i, string more) =>
     string now = array.get(words, i)
@@ -661,7 +805,7 @@ addWords(array<string> words, int i, string more) =>
 var array<label> drawnLabels = array.new<label>()
 var array<line>  drawnLines  = array.new<line>()
 var array<box>   drawnBoxes  = array.new<box>()
-var table summary = table.new(position.top_right, 2, 5, bgcolor = color.new(color.gray, 85), border_width = 1, border_color = color.new(color.gray, 60))
+var table summary = table.new(position.top_right, 2, 6, bgcolor = color.new(color.gray, 85), border_width = 1, border_color = color.new(color.gray, 60))
 
 float atrSeries = ta.atr(200)
 
@@ -994,6 +1138,41 @@ if barstate.islast
                     addWords(lowWords, shift + entryAt, "P-Final E" + str.tostring(k + 1))
                     array.set(lowColor, shift + entryAt, pFinalColor)
 
+    // ---- descending channel P.E: shown while it is alive, and on the bar of its Breakdown
+    string descNow = "-"
+    if showDesc or showDescPE
+        [dHas, dAlive, dA, dPrice, dSlope, dWidth, dEnded, dBroke, dBars, dNums] = descReplay(H, L, C)
+        bool brokeNow = dHas and not dAlive and dBroke and dEnded == n - 1
+        if dHas and (dAlive or brokeNow)
+            float upEnd = dPrice + dSlope * (n - 1 - dA)
+            float lowEnd = upEnd - dWidth
+            float zoneShare = dWidth * DESC_ZONE_PCT / 100
+            string descWhere = brokeNow ? "Breakdown" : array.get(L, n - 1) <= lowEnd + zoneShare ? "In entry zone" : "In channel"
+            int peCount = array.size(dBars)
+            descNow := descWhere + (peCount > 0 ? " · P.E" + str.tostring(array.get(dNums, peCount - 1)) : "")
+            int dx1 = array.get(X, dA)
+            int dx2 = array.get(X, n - 1)
+            if showDesc
+                array.push(drawnLines, line.new(dx1, dPrice, dx2, upEnd, color = descColor, width = 2))
+                array.push(drawnLines, line.new(dx1, dPrice - dWidth, dx2, lowEnd, color = descColor, width = 2))
+                array.push(drawnLines, line.new(dx1, dPrice - dWidth / 2, dx2, upEnd - dWidth / 2, color = color.new(descColor, 50), width = 1, style = line.style_dashed))
+                array.push(drawnLines, line.new(dx1, dPrice - dWidth + zoneShare, dx2, lowEnd + zoneShare, color = descZoneColor, width = 1, style = line.style_dotted))
+                int descAhead = math.min(extendSessions * (timeframe.isintraday ? barsPerDay : 1), 480)
+                if descAhead > 0 and dAlive
+                    float fall = dSlope * descAhead
+                    array.push(drawnLines, line.new(dx2, upEnd, dx2 + descAhead, upEnd + fall, color = descColor, width = 2, style = line.style_dashed))
+                    array.push(drawnLines, line.new(dx2, lowEnd, dx2 + descAhead, lowEnd + fall, color = descColor, width = 2, style = line.style_dashed))
+                    array.push(drawnLines, line.new(dx2, lowEnd + zoneShare, dx2 + descAhead, lowEnd + zoneShare + fall, color = descZoneColor, width = 1, style = line.style_dotted))
+                array.push(drawnLabels, label.new(dx2, upEnd, "Desc channel P.E · " + descWhere, style = label.style_label_lower_left, color = color.new(descColor, 80), textcolor = descColor, size = size.small))
+                if brokeNow
+                    addWords(lowWords, n - 1, "P.E Breakdown")
+                    array.set(lowColor, n - 1, descColor)
+            if showDescPE and peCount > 0
+                for k = 0 to peCount - 1
+                    int peAt = array.get(dBars, k)
+                    addWords(lowWords, peAt, "P.E" + str.tostring(array.get(dNums, k)))
+                    array.set(lowColor, peAt, descPEColor)
+
     // ---- one label above and one below each bar that has words
     for i = 0 to n - 1
         string above = array.get(topWords, i)
@@ -1032,6 +1211,8 @@ if barstate.islast
         table.cell(summary, 1, 1, pFinalNow, text_color = inkNow, text_size = size.small, text_halign = text.align_left)
         table.cell(summary, 0, 2, "Channel", text_color = inkNow, text_size = size.small, text_halign = text.align_left)
         table.cell(summary, 1, 2, channelNow, text_color = inkNow, text_size = size.small, text_halign = text.align_left)
+        table.cell(summary, 0, 5, "Desc P.E", text_color = inkNow, text_size = size.small, text_halign = text.align_left)
+        table.cell(summary, 1, 5, descNow, text_color = inkNow, text_size = size.small, text_halign = text.align_left)
         table.cell(summary, 0, 3, "Zone", text_color = inkNow, text_size = size.small, text_halign = text.align_left)
         table.cell(summary, 1, 3, nearZone, text_color = inkNow, text_size = size.small, text_halign = text.align_left)
         table.cell(summary, 0, 4, "MFinal", text_color = inkNow, text_size = size.small, text_halign = text.align_left)
