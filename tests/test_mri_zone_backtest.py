@@ -4,9 +4,9 @@ from __future__ import annotations
 import pandas as pd
 import pytest
 
-from stock_entry.mri_zone_backtest import (ANY, TRADE_COLUMNS, merge_trades, read_trades, replay_start, stock_trades,
+from stock_entry.mri_zone_backtest import (ANY, TRADE_COLUMNS, first_signal_day, merge_trades, read_trades, stock_trades,
                                            summarize, write_trades)
-from stock_entry.mri_zones import PV, SPV
+from stock_entry.mri_zones import PV, SPV, zone_fields
 from stock_entry.smc import PV_BULL, SPV_BULL
 
 pytestmark = pytest.mark.unit
@@ -110,10 +110,46 @@ def test_saved_trades_older_than_the_replay_are_kept_and_the_rest_replaced(tmp_p
     assert read_trades(path)["signal_at"].tolist() == merged["signal_at"].tolist()
 
 
-def test_replay_start_is_the_first_day_after_the_warm_up() -> None:
-    days = pd.bdate_range("2025-01-01", periods=150)
-    starts = replay_start({"A.NS": pd.DataFrame({"Date": days}), "NEW.NS": pd.DataFrame({"Date": days[:50]})})
-    assert starts == {"A.NS": days[100]}
+def test_first_signal_day_counts_the_bars_the_trades_are_found_on() -> None:
+    """A bar without prices is not a bar of the replay: the warm-up ends one day later."""
+    bars = frame([100.0] * 8, {})
+    assert first_signal_day(bars, WARMUP) == bars["Date"].iloc[2]
+    assert first_signal_day(bars.iloc[:2], WARMUP) is None
+    holed = bars.copy()
+    holed.loc[1, "Open"] = float("nan")
+    assert first_signal_day(holed, WARMUP) == bars["Date"].iloc[3]
+    assert all(trade["signal_at"] >= bars["Date"].iloc[3] for trade in stock_trades("A.NS", holed, WARMUP))
+
+
+def test_a_signal_on_the_exit_day_starts_the_next_trade() -> None:
+    # near on bar 4 (entry bar 5), away on bar 5 where the trade wins, near again on bar 6
+    closes = [120, 120, 120, 120, 105, 109, 105, 105, 105, 105]
+    bars = frame(closes, {3: (SPV_BULL, 104.0, 100.0)}, highs={5: 115.0})
+    trades = of_kind(stock_trades("A.NS", bars, WARMUP), SPV)
+    assert [trade["outcome"] for trade in trades] == ["win", "open"]
+    assert trades[1]["signal_at"] == bars["Date"].iloc[6]
+
+
+def test_a_stock_that_came_back_during_its_trade_trades_again_once_that_one_ends() -> None:
+    # near on bar 4, away on bar 6, back on bar 7 and listed from then on; the first trade wins on bar 9
+    closes = [120, 120, 120, 120, 105, 105, 109, 105, 105, 105, 105, 105]
+    bars = frame(closes, {3: (SPV_BULL, 104.0, 100.0)}, highs={9: 112.0})
+    trades = of_kind(stock_trades("A.NS", bars, WARMUP), SPV)
+    assert [trade["outcome"] for trade in trades] == ["win", "open"]
+    assert trades[1]["signal_at"] == bars["Date"].iloc[9] and trades[1]["entry_at"] == bars["Date"].iloc[10]
+
+
+def test_a_stock_listed_through_its_trade_does_not_trade_again_in_the_same_run() -> None:
+    closes = [120, 120, 120, 120, 105, 105, 105, 105, 105, 105]
+    bars = frame(closes, {3: (SPV_BULL, 104.0, 100.0)}, highs={6: 112.0})
+    assert [trade["outcome"] for trade in of_kind(stock_trades("A.NS", bars, WARMUP), SPV)] == ["win"]
+
+
+def test_as_near_to_both_kinds_the_all_list_shows_the_pv_zone_as_the_live_list() -> None:
+    bars = frame([120, 120, 120, 120, 120, 103, 103, 103], {3: (SPV_BULL, 104.0, 100.0), 4: (PV_BULL, 106.0, 101.0)})
+    trade = of_kind(stock_trades("A.NS", bars, WARMUP), ANY)[0]
+    assert trade["zone_kind"] == PV and trade["zone_low"] == 101.0
+    assert zone_fields(bars.iloc[:6])["zone_kind"] == PV          # the live rule on the signal day
 
 
 def test_a_file_without_the_trade_columns_is_refused(tmp_path) -> None:

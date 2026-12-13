@@ -81,16 +81,17 @@ const beforeEntryView = (tf) => {
 export const PULLBACK_VIEW = {
   id: "pullback", label: "Pullback in Uptrend (1D)", mark: null, needsKey: "pullback",
   chip: "Pullback in Uptrend (1D)",
-  note: (row) => `${row.pullback_state} · ${formatPercent(row.pullback_dip_pct)} from the close of ${formatDate(row.pullback_high_date)} · up ${formatPercent(row.pullback_gain_pct)} in 120 sessions`,
+  note: (row) => `${row.pullback_state}${row.pullback_turn_date ? ` since ${formatDate(row.pullback_turn_date)}` : ""} · ${formatPercent(row.pullback_dip_pct)} from the close of ${formatDate(row.pullback_high_date)} · up ${formatPercent(row.pullback_gain_pct)} in 120 sessions`,
   hint: "Strong stocks in an uptrend that dipped. On the latest daily bar: the 50-day average close is above the 200-day one and above its own value 20 sessions ago, "
     + "the close is above the 200-day average and 30% or more above the close 120 sessions ago, "
     + "the close is 8% to 20% under the highest close of the last 20 sessions, and the stock trades 10 crore rupees or more a day (20-session average). "
-    + "State: Turning up = the latest two closes were both up; Dipping = not yet. "
+    + "State: Turning up = the latest two closes were both up; Dipping = not yet. Turned up on = the day of the second up close of that run of up closes. "
     + "In a backtest on the stored daily bars (Sep 2025 to Oct 2026, buy at the next open, hold 20 sessions) these setups gained about one point more than the average stock and fewer than half of them won: "
-    + "a list to research, not a buy signal. Sorted by the 120-session gain, strongest first.",
+    + "a list to research, not a buy signal. Sorted by the day the stock turned up, newest first; stocks still dipping come last.",
   filter: (row) => row.pullback === true,
   columns: [TICKER,
     { key: "pullback_state", label: "State", type: "text", title: "Turning up: the latest two closes were both up. Dipping: not yet" },
+    { key: "pullback_turn_date", label: "Turned up on", type: "dateyear", title: "The day the stock turned up: the second up close of the run of up closes that reaches the latest day. Empty while Dipping" },
     { key: "pullback_dip_pct", label: "Dip", type: "pct", title: "Latest close against the highest close of the last 20 sessions" },
     { key: "pullback_high_date", label: "High on", type: "date", title: "Day of that highest close" },
     { key: "pullback_high_close", label: "High close", type: "price" },
@@ -99,7 +100,7 @@ export const PULLBACK_VIEW = {
     { key: "pullback_gain_pct", label: "120-session gain", type: "pct", title: "Latest close against the close 120 sessions ago" },
     { key: "pullback_turnover_cr", label: "Turnover (Cr)", type: "num2", title: "Average of close × volume of the last 20 sessions, in crore rupees a day" },
     RSI, CAP],
-  sort: { key: "pullback_gain_pct", dir: "desc" },
+  sort: { key: "pullback_turn_date", dir: "desc" },   // newest turn first; stocks still dipping go last
 };
 const FINAL_ENTRIES = ["Entry1", "Entry2"];   // stock_entry/swings.py final_status
 const firedEntry = (final) => typeof final === "string" && FINAL_ENTRIES.some((name) => final.split(", ").includes(name));

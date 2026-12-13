@@ -5,15 +5,18 @@ lows, the parallel line passes through the farthest swing high and a second swin
   * the bars are 2-hour bars (BARS_PER_DAY a session), looked for in the latest LOOKBACK of them;
   * the channel is MIN_BARS or more bars long, from its first anchor to the latest bar;
   * only a rising channel counts: slope above FLAT_SLOPE_PCT of the price per bar (0.30% a day);
-  * after the last anchor the first close outside the lines is a break; BREAK_MAX_AGE bars after a close
-    above (BREAKDOWN_MAX_AGE bars, one session, after a close below) the channel is dropped.
+  * a channel stays once it is found, as the daily one (daily.follow): later swing points do not redraw
+    it. It ends on a close above the upper line or a close more than daily.BREAKDOWN_PCT percent below the
+    lower line; BREAK_MAX_AGE bars after a close above (BREAKDOWN_MAX_AGE bars, one session, after a
+    Breakdown) it is dropped and a new one is looked for.
 
 Touches of the lower line, counted from the first anchor to the break (or the latest bar):
   * a bar touches when its Low is within TOUCH_SHARE of the channel width of the lower line; touch 2
     (Entry 1) must come closer, within daily.ENTRY_1_TOUCH_SHARE;
   * after a touch the price must cross the middle (a later bar's High at or above the middle line)
     before the next touch counts;
-  * touch 2 is "Entry 1", touch 3 is "Entry 2" (the P-Final column of the Swings 2h table).
+  * touch 2 is "Entry 1", touch 3 "Entry 2", touch 4 "Entry 3" and so on, for as long as the channel lives
+    (the P-Final column of the Swings 2h table).
 
 Scan-row fields carry the prefix PREFIX.
 """
@@ -36,14 +39,15 @@ FLAT_SLOPE_PCT = daily.FLAT_SLOPE_PCT / BARS_PER_DAY   # per bar: the daily 0.30
 BREAK_MAX_AGE = daily.BREAK_MAX_AGE * BARS_PER_DAY     # a break above is listed while it is fewer than this many bars old
 BREAKDOWN_MAX_AGE = daily.BREAKDOWN_MAX_AGE * BARS_PER_DAY   # a Breakdown: one session of bars
 TOUCH_SHARE, MIDDLE_SHARE = daily.TOUCH_SHARE, daily.MIDDLE_SHARE   # the touch rule is the daily channel's
-ENTRY_1, ENTRY_2, ENTRY_OF_TOUCH = daily.ENTRY_1, daily.ENTRY_2, daily.ENTRY_OF_TOUCH
+ENTRY_1, ENTRY_2 = daily.ENTRY_1, daily.ENTRY_2
 REQUIRED = ("Date", "High", "Low", "Close")
 TIME_FORMAT = "%Y-%m-%d %H:%M"
 EMPTY: dict[str, Any] = {
     "channel": False, "zone": None, "position_pct": None, "lower": None, "upper": None, "start_lower": None,
     "width_pct": None,
     "slope_pct": None, "since": None, "bars": None, "break_at": None, "touches": None,
-    "final": None, "final_at": None, "final_bars": None, "entry1_at": None, "entry2_at": None, "hint": None,
+    "final": None, "final_at": None, "final_bars": None, "entry1_at": None, "entry2_at": None, "entry_times": None,
+    "hint": None,
 }
 
 
@@ -63,7 +67,7 @@ class Fit(NamedTuple):
     dates: pd.Series
     close: np.ndarray
     touches: tuple[Touch, ...]
-    hint: str | None = None   # "E1 near" / "E2 near": the entry the price is coming close to (daily.entry_hint)
+    hint: str | None = None   # "E1 near", "E2 near", ...: the entry the price is coming close to (daily.entry_hint)
 
     def line(self, bar: int) -> float:
         return self.slope * bar + self.lower
@@ -88,24 +92,31 @@ def find(bars: pd.DataFrame) -> Fit | None:
     clean = bars.dropna(subset=list(REQUIRED[1:])).tail(LOOKBACK).reset_index(drop=True)
     high, low = clean["High"].to_numpy(dtype=float), clean["Low"].to_numpy(dtype=float)
     close = clean["Close"].to_numpy(dtype=float)
-    found = daily._candidate(daily.pivots(low, high=False), daily.pivots(high, high=True), low, high, True)
-    if found is None or not daily._holds(found, high, low):
+    lows, highs = daily.pivots(low, high=False), daily.pivots(high, high=True)
+
+    def propose(bar: int) -> dict[str, Any] | None:
+        """The rising channel of the swing points known on `bar` (a pivot is known PIVOT_BARS bars later)."""
+        if bar + 1 < MIN_BARS:
+            return None
+        known = bar - daily.PIVOT_BARS
+        found = daily._candidate(lows[lows <= known], highs[highs <= known], low, high, True)
+        if found is None or not daily._holds(found, high, low):
+            return None
+        lower = found["slope"] * bar + found["lower"]
+        middle = lower + found["width"] / 2
+        if bar - found["first"] + 1 < MIN_BARS or lower <= 0:
+            return None
+        if not daily.MIN_WIDTH_PCT <= found["width"] / middle * 100 <= daily.MAX_WIDTH_PCT:
+            return None
+        return found if found["slope"] / middle * 100 > FLAT_SLOPE_PCT else None
+
+    shown = daily.follow(close, propose, BREAK_MAX_AGE, BREAKDOWN_MAX_AGE)
+    if shown is None:
         return None
+    found, break_bar, break_up = shown
     last = len(close) - 1
     slope, base, width, first = found["slope"], found["lower"], found["width"], found["first"]
-    lower = slope * last + base
-    middle = lower + width / 2
-    if last - first + 1 < MIN_BARS or lower <= 0:
-        return None
-    if not daily.MIN_WIDTH_PCT <= width / middle * 100 <= daily.MAX_WIDTH_PCT or slope / middle * 100 <= FLAT_SLOPE_PCT:
-        return None
-    break_bar, break_up = None, False
-    for bar in range(found["last"] + 1, last + 1):   # the first close outside the lines
-        line = slope * bar + base
-        if close[bar] > line + width or close[bar] < line:
-            break_bar, break_up = bar, bool(close[bar] > line + width)
-            break
-    if break_bar is not None and last - break_bar >= (BREAK_MAX_AGE if break_up else BREAKDOWN_MAX_AGE):
+    if slope * last + base <= 0:
         return None
     stop = last + 1 if break_bar is None else break_bar
     hint = daily.entry_hint(slope, base, width, first, stop, high, low) if break_bar is None else None
@@ -126,8 +137,8 @@ def _fields(fit: Fit) -> dict[str, Any]:
             else "Near upper line" if position >= 100 - daily.NEAR_LINE_PCT else "Middle")
     if fit.break_bar is not None:
         zone = daily.BREAKOUT_UP if fit.break_up else daily.BREAKDOWN
-    entry_bar = {ENTRY_OF_TOUCH[touch.number]: touch.bar for touch in fit.touches if touch.number in ENTRY_OF_TOUCH}
-    final = ENTRY_2 if ENTRY_2 in entry_bar else ENTRY_1 if ENTRY_1 in entry_bar else None
+    entry_bar = {daily.entry_name(touch.number): touch.bar for touch in fit.touches if daily.entry_name(touch.number)}
+    final = daily.entry_name(len(fit.touches))          # the latest entry: Entry 1, Entry 2, Entry 3, ...
     price = lambda value: round(float(value), daily.PRICE_DECIMALS)   # noqa: E731
     return {
         "channel": True, "zone": zone, "position_pct": round(float(position), 1),
@@ -140,6 +151,7 @@ def _fields(fit: Fit) -> dict[str, Any]:
         "final": final, "final_at": _time(fit, entry_bar.get(final)),
         "final_bars": None if final is None else last - entry_bar[final],
         "entry1_at": _time(fit, entry_bar.get(ENTRY_1)), "entry2_at": _time(fit, entry_bar.get(ENTRY_2)),
+        "entry_times": [_time(fit, bar) for bar in entry_bar.values()],   # of Entry 1, Entry 2, ... in order
     }
 
 
@@ -159,7 +171,7 @@ def channel_fields(bars: pd.DataFrame | None) -> dict[str, Any]:
 
 
 def entry_marks(bars: pd.DataFrame | None) -> dict[str, str]:
-    """{bar time: "Entry 1" / "Entry 2"} of the rising 2-hour channel of `bars`: the P-Final column."""
+    """{bar time: "Entry 1", "Entry 2", ...} of the rising 2-hour channel of `bars`: the P-Final column."""
     if bars is None or bars.empty:
         return {}
     try:
@@ -169,4 +181,4 @@ def entry_marks(bars: pd.DataFrame | None) -> dict[str, str]:
         return {}
     if fit is None:
         return {}
-    return {_time(fit, touch.bar): ENTRY_OF_TOUCH[touch.number] for touch in fit.touches if touch.number in ENTRY_OF_TOUCH}
+    return {_time(fit, touch.bar): daily.entry_name(touch.number) for touch in fit.touches if daily.entry_name(touch.number)}

@@ -73,22 +73,61 @@ def test_the_touch_of_entry_1_must_come_within_a_tenth_of_the_width() -> None:
     assert lower_touches(0.0, 0.0, 10.0, 0, 3, high, low) == [0]
 
 
-def test_p_final_is_entry_1_on_touch_2_and_entry_2_on_touch_3() -> None:
-    bars = zigzag(84, 0.0)                      # lows at 16, 32, 48, 64, 80; the channel starts at the low of bar 48
+def test_p_final_counts_the_entries_for_as_long_as_the_channel_lives() -> None:
+    bars = zigzag(84, 0.0)                      # highs at 8, 24, ...; lows at 16, 32, 48, 64, 80
     day = lambda bar: pd.Timestamp(bars["Date"].iloc[bar]).strftime("%Y-%m-%d")   # noqa: E731
     flat = parallel_channel(bars)
+    # the channel found first is kept: it still starts at the swing high of bar 8, whatever swing points came later
+    assert flat["channel_since"] == day(8)
     # a touch is the first bar whose Low is in the lowest quarter: two bars before each swing low;
-    # touch 2 (Entry 1) needs the lowest tenth: the swing low itself
-    assert (flat["channel_touches"], flat["channel_final"]) == (3, "Entry 2")
-    assert (flat["channel_entry1_at"], flat["channel_entry2_at"]) == (day(64), day(78))
+    # touch 2 (Entry 1) needs the lowest tenth: the swing low itself. Touch 1 is the low of bar 16.
+    assert (flat["channel_touches"], flat["channel_final"]) == (5, "Entry 4")
+    assert flat["channel_entry_dates"] == [day(32), day(46), day(62), day(78)]
+    assert (flat["channel_entry1_at"], flat["channel_entry2_at"]) == (day(32), day(46))
     assert (flat["channel_final_at"], flat["channel_final_days"]) == (day(78), 83 - 78)
-    shorter = parallel_channel(bars.iloc[:70])   # the third touch has not come yet
-    assert (shorter["channel_touches"], shorter["channel_final"], shorter["channel_final_at"]) == (2, "Entry 1", day(64))
-    assert shorter["channel_entry2_at"] is None
+    shorter = parallel_channel(bars.iloc[:70])   # the fifth touch has not come yet
+    assert (shorter["channel_touches"], shorter["channel_final"], shorter["channel_final_at"]) == (4, "Entry 3", day(62))
+    early = parallel_channel(bars.iloc[:46])     # two touches so far
+    assert (early["channel_final"], early["channel_entry2_at"], early["channel_entry_dates"]) == ("Entry 1", None, [day(32)])
     one = parallel_channel(zigzag(90, -1.0, start=200.0))
     assert one["channel_touches"] >= 1 and set(empty_channel()) == set(one)
     broken = parallel_channel(with_last_close(bars, 92.0))   # the breakdown bar itself is not a touch
-    assert broken["channel_touches"] == 3 and empty_channel()["channel_final"] is None
+    assert broken["channel_touches"] == 5 and empty_channel()["channel_final"] is None
+
+
+def test_a_close_less_than_two_percent_under_the_lower_line_keeps_the_channel() -> None:
+    bars = zigzag(84, 0.0)                       # lower line at 95: the Breakdown level is 93.1
+    dipped = parallel_channel(with_last_close(bars, 94.0))
+    assert (dipped["channel_status"], dipped["channel_zone"], dipped["channel_break_date"]) == (INSIDE, "Near lower line", None)
+    assert dipped["channel_position_pct"] < 0
+    broken = parallel_channel(with_last_close(bars, 93.0))
+    assert broken["channel_status"] == BREAKDOWN
+    # a dip on an earlier day does not end it either: it is one more touch, and the entries go on after it
+    middle = bars.copy()
+    middle.loc[70, ["High", "Low", "Close"]] = [94.5, 93.5, 94.0]
+    assert (parallel_channel(bars)["channel_final"], parallel_channel(middle)["channel_final"]) == ("Entry 4", "Entry 5")
+    assert parallel_channel(middle)["channel_since"] == parallel_channel(bars)["channel_since"]
+
+
+def test_a_broken_channel_is_followed_by_a_new_one_only_after_it_left_the_list() -> None:
+    from stock_entry.channel import follow
+
+    channel = {"slope": 0.0, "lower": 100.0, "width": 10.0, "first": 0, "last": 0}
+    other = {**channel, "lower": 80.0, "first": 3, "last": 3}
+    closes = np.array([105.0, 105.0, 97.0, 85.0, 85.0, 85.0])     # bar 2: Breakdown (under 98)
+    offers = iter([channel, other, other, other])
+    asked: list[int] = []
+
+    def propose(bar: int) -> dict:
+        asked.append(bar)
+        return next(offers)
+
+    found, break_bar, up = follow(closes[:3], propose, up_age=5, down_age=1)
+    assert (found, break_bar, up, asked) == (channel, 2, False, [0])           # listed on the day of the Breakdown
+    offers, asked = iter([channel, other, other, other]), []
+    found, break_bar, up = follow(closes, propose, up_age=5, down_age=1)
+    assert (found, break_bar, asked) == (other, None, [0, 3])                  # the next day a new one is taken
+    assert follow(closes, lambda bar: None, 5, 1) is None
 
 
 def test_no_channel_without_swings_or_price_columns() -> None:
@@ -197,19 +236,18 @@ def test_a_hint_says_which_entry_the_price_is_coming_close_to() -> None:
     assert hint([1.0, 6.0, 0.9], [3.0, 7.0, 3.0]) is None                # it touched: that is Entry 1 itself, no hint
     assert hint([1.0, 6.0, 0.9, 6.0, 3.9], [3.0, 7.0, 3.0, 7.0, 6.0]) == E2_NEAR
     assert hint([1.0, 6.0, 0.9, 6.0, 4.1], [3.0, 7.0, 3.0, 7.0, 6.0]) is None
-    assert hint([1.0, 6.0, 0.9, 6.0, 2.0, 6.0, 2.0], [3.0, 7.0, 3.0, 7.0, 4.0, 7.0, 4.0]) is None   # three touches: no entry left
+    assert hint([1.0, 6.0, 0.9, 6.0, 2.0, 6.0, 2.0], [3.0, 7.0, 3.0, 7.0, 4.0, 7.0, 4.0]) is None   # it touched: Entry 3 itself
+    assert hint([1.0, 6.0, 0.9, 6.0, 2.0, 6.0, 3.9], [3.0, 7.0, 3.0, 7.0, 4.0, 7.0, 6.0]) == "E3 near"   # entries go on after Entry 2
     assert hint([6.0, 2.0], [7.0, 4.0]) is None and hint([], []) is None   # no touch yet / no bars
 
 
 def test_the_channel_fields_carry_the_hint_and_a_broken_channel_has_none() -> None:
-    from stock_entry.channel import E2_NEAR
-
-    bars = zigzag(84, 0.0)   # lows at 48, 64, 80: touch 1, Entry 1, Entry 2; without the last low only Entry 1
+    bars = zigzag(84, 0.0)   # lows at 16, 32, 48, 64, 80: touch 1, Entry 1 .. Entry 4; without the last low Entry 3
     assert parallel_channel(bars)["channel_hint"] is None and empty_channel()["channel_hint"] is None
     lower = parallel_channel(bars.iloc[:76])["channel_lower"]
     near = bars.iloc[:76].copy()
     at = near.index[-1]
     near.loc[at, ["High", "Low", "Close"]] = [lower + 4.5, lower + 3.5, lower + 4.0]   # Low 35% of the width above the line
     fields = parallel_channel(near)
-    assert (fields["channel_final"], fields["channel_hint"]) == ("Entry 1", E2_NEAR)
+    assert (fields["channel_final"], fields["channel_hint"]) == ("Entry 3", "E4 near")
     assert parallel_channel(with_last_close(bars.iloc[:76], 92.0))["channel_hint"] is None   # Breakdown: no hint

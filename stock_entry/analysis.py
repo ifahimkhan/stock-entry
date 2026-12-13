@@ -8,6 +8,8 @@ import pandas as pd
 
 from stock_entry.channel import parallel_channel
 from stock_entry.channel_2h import channel_fields as two_hour_channel
+from stock_entry.desc_channel import safe_desc_channel_fields
+from stock_entry.liquidity import liquidity_fields
 from stock_entry.fundamentals import price_to_book
 from stock_entry.indicators import indicator_columns
 from stock_entry.intraday import analyze_swings
@@ -79,6 +81,8 @@ def build_row(ticker: Ticker, analyzed: pd.DataFrame, swings: pd.DataFrame | Non
         **safe_gap_up_fields(analyzed),
         **safe_zone_fields(analyzed),
         **parallel_channel(analyzed),
+        **safe_desc_channel_fields(analyzed),
+        **liquidity_fields(analyzed),
         **two_hour_channel(two_hour_bars),
         **_swing_fields(ticker.symbol, swings),
         **daily_summary(_swing_fields(ticker.symbol, daily, traps=True)),

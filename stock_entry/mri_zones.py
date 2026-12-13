@@ -120,7 +120,7 @@ def zone_fields(bars: pd.DataFrame) -> dict[str, Any]:
     near = [(zone["distance_pct"], kind) for kind, zone in found.items() if zone is not None and zone["distance_pct"] <= NEAR_PCT]
     if not near:
         return fields
-    kind = min(near)[1]                                        # the nearer zone; SPV when both are as near
+    kind = min(near)[1]                                        # the nearer zone; PV when both are as near ("PV" sorts first)
     return {**fields, "zone_near": True, "zone_both": len(near) == 2, "zone_kind": kind,
             **{f"zone_{key}": found[kind][key] for key in ZONE_KEYS}}
 
