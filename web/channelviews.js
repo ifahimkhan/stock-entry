@@ -157,7 +157,9 @@ export const HIDDEN_DETAIL_TABS = {
   fired: ["swings2h"],   // TBC Zone Entry 5+LL is a daily list
   before: ["swings2h"], before1d: ["swings2h"], beforeall: ["swings2h"],   // TBC Zone Entry (3LL & 4LL), every timeframe
   hhhl: ["swings2h"], hhhl1d: ["swings2h"], hhhlall: ["swings2h"],   // TBC Zone Entry Sequence, every timeframe
-  dch: ["swings2h"], dchentry: ["swings2h"], dchall: ["swings2h"],   // Descending Channel P.E is built on daily bars
+  dch: ["swings2h"], dchentry: ["swings2h"], dchall: ["swings2h"],   // High Liquidity is built on daily bars
+  falltight: ["swings2h"], falltightentry: ["swings2h"],                // TBC Strict (1D)
+  mrizone: ["swings2h"], mrizonespv: ["swings2h"], mrizonepv: ["swings2h"],   // Near PV / SPV Zone: daily zones
 };
 // Where values a channel tab lists (a tab not named here lists every one); the All tab always lists all.
 const CHANNEL_SHOWN_ZONES = { Horizontal: ["Near lower line", "Middle"] };

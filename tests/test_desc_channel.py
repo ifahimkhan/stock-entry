@@ -84,9 +84,9 @@ def test_bars_between_b_and_its_confirmation_are_processed_when_the_channel_is_b
 def test_fields_describe_the_live_channel_on_the_latest_bar() -> None:
     fields = desc_channel_fields(frame(*series({40: (90.0, 87.0, 89.0)})))
     assert fields["dch"] is True and fields["dch_status"] == IN_CHANNEL
-    assert (fields["dch_entry"], fields["dch_entries"], fields["dch_entry_age"]) == ("P.E1", 1, 9)
+    assert (fields["dch_entry"], fields["dch_entries"], fields["dch_entry_age"]) == ("L.E1", 1, 9)
     assert fields["dch_entry_date"] == "2026-02-26" and fields["dch_age"] == 19
-    assert fields["dch_entry_marks"] == [["2026-02-26", "P.E1"]]                # every P.E of the channel, for the chart
+    assert fields["dch_entry_marks"] == [["2026-02-26", "L.E1"]]                # every P.E of the channel, for the chart
     assert (fields["dch_upper"], fields["dch_lower"]) == (101.5, 80.5)          # bar 49
     assert fields["dch_position_pct"] == pytest.approx(92.9) and fields["dch_zone_distance_pct"] == pytest.approx(17.4)
     assert set(fields) == set(empty_desc_channel())
