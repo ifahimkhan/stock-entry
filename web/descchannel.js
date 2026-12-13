@@ -52,6 +52,30 @@ const columns = ({ TICKER, CLOSE, RSI, CAP, PB }) => [TICKER,
  * @param {{TICKER: object, CLOSE: object, RSI: object, CAP: object, PB: object}} shared  columns every list of the page uses
  * @returns {object[]} the high-liquidity list and its "P.E now" / "Any liquidity" tabs
  */
+export const DESC_CHANNEL_VIEW_IDS = ["dch", "dchentry", "dchall"];   // the lists of this section
+const hasChartChannel = (summary) => summary.dch === true && [summary.dch_upper, summary.dch_lower, summary.dch_a_price].every(isNumber)
+  && summary.dch_upper > summary.dch_lower && typeof summary.dch_a_date === "string";
+/** The stock's Descending Channel P.E as the fields the chart draws a channel from (see withChannel in detail.js),
+ *  or null without one. The upper line runs from swing high A to its value on the latest day; the lower line is
+ *  parallel; `channel_zone_share` is the share of the width the entry zone takes above the lower line. */
+export function descChartChannel(summary) {
+  if (!hasChartChannel(summary)) return null;
+  const width = summary.dch_upper - summary.dch_lower;
+  return {
+    channel: true, channel_since: summary.dch_a_date, channel_start_lower: summary.dch_a_price - width,
+    channel_lower: summary.dch_lower, channel_upper: summary.dch_upper,
+    channel_zone_share: isNumber(summary.dch_zone_top) ? (summary.dch_zone_top - summary.dch_lower) / width : null,
+    legend: "Descending channel P.E: upper, middle, lower line from swing high A; green dotted: top of the entry zone; P.E1, P.E2, … = its entries",
+  };
+}
+/** {day: "P.E1", ...} of the channel's entries; the latest one only for a scan saved before all were kept. */
+export function descChannelEntries(summary) {
+  const marks = Array.isArray(summary.dch_entry_marks) ? summary.dch_entry_marks
+    : [[summary.dch_entry_date, summary.dch_entry]];
+  return new Map(marks.filter((mark) => Array.isArray(mark) && typeof mark[0] === "string" && typeof mark[1] === "string")
+    .map(([day, text]) => [day.slice(0, 10), text]));
+}
+
 export function descChannelViews(shared) {
   const base = { mark: null, needsKey: "dch", chip: "Descending Channel P.E (1D)", tabGroup: "dch", rules: RULES, note,
     columns: columns(shared) };

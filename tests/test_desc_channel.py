@@ -86,6 +86,7 @@ def test_fields_describe_the_live_channel_on_the_latest_bar() -> None:
     assert fields["dch"] is True and fields["dch_status"] == IN_CHANNEL
     assert (fields["dch_entry"], fields["dch_entries"], fields["dch_entry_age"]) == ("P.E1", 1, 9)
     assert fields["dch_entry_date"] == "2026-02-26" and fields["dch_age"] == 19
+    assert fields["dch_entry_marks"] == [["2026-02-26", "P.E1"]]                # every P.E of the channel, for the chart
     assert (fields["dch_upper"], fields["dch_lower"]) == (101.5, 80.5)          # bar 49
     assert fields["dch_position_pct"] == pytest.approx(92.9) and fields["dch_zone_distance_pct"] == pytest.approx(17.4)
     assert set(fields) == set(empty_desc_channel())
@@ -106,7 +107,8 @@ def test_bars_with_a_price_that_is_not_a_positive_number_are_left_out() -> None:
     bad.loc[3, "Date"] = pd.NaT
     fields = desc_channel_fields(bad)
     assert fields["dch"] is True and fields["dch_entry"] == good["dch_entry"]
-    assert all(value is None or isinstance(value, (str, bool)) or np.isfinite(value) for value in fields.values())
+    assert all(value is None or isinstance(value, (str, bool, list)) or np.isfinite(value) for value in fields.values())
+    assert all(isinstance(day, str) and isinstance(text, str) for day, text in fields["dch_entry_marks"])
 
 
 def test_empty_without_a_channel_or_usable_bars() -> None:

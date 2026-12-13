@@ -55,7 +55,7 @@ IN_CHANNEL = "In channel"
 REQUIRED = ("Date", "High", "Low", "Close")
 ENTRY, BROKE_DOWN, BROKE_UP = 1, 2, 3
 KEYS = ("status", "a_date", "a_price", "b_date", "b_price", "upper", "middle", "lower", "zone_top", "width_pct",
-        "position_pct", "zone_distance_pct", "entries", "entry", "entry_date", "entry_age", "age")
+        "position_pct", "zone_distance_pct", "entries", "entry", "entry_date", "entry_age", "entry_marks", "age")
 
 
 @dataclass
@@ -205,6 +205,7 @@ def desc_channel_fields(bars: pd.DataFrame) -> dict[str, Any]:
         "dch_entry": f"P.E{entry[1]}" if entry else None,
         "dch_entry_date": _day(clean["Date"], entry[0]) if entry else None,
         "dch_entry_age": last - entry[0] if entry else None,
+        "dch_entry_marks": [[_day(clean["Date"], bar), f"P.E{number}"] for bar, number in channel.entries],   # for the chart
         "dch_age": last - channel.b_bar,
     }
 
