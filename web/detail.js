@@ -6,6 +6,7 @@ import { PLOT_MARGIN, renderChart, SHOW_CYCLE_MARKS } from "./chart.js";
 import { attachZoom, fitWindow, sliceWindow, zoomWindow, ZOOM_STEP } from "./chartzoom.js";
 import { DASH, el, formatAngle, formatBarTime, formatDate, formatPercent, formatPrice, isNumber, signClass } from "./format.js";
 import { renderTable } from "./table.js";
+import { descChannelEntries, descChartChannel } from "./descchannel.js";
 
 const HISTORY_ROWS = 40;
 // Sessions per period (about 21 a month); 12M shows every bar the page was given (Settings.detail_rows).
@@ -15,7 +16,11 @@ const DEFAULT_RANGE = "6M";
 const TWO_HOUR_RANGES = [{ label: "1W", bars: 20 }, { label: "2W", bars: 40 }, { label: "All", bars: null }];
 const TWO_HOUR_DEFAULT_RANGE = "All";
 /** P-Final of a bar ("Entry 3"), as written on the chart ("P-Final E3"); null without one. */
-const entryShort = (text) => (typeof text === "string" && text.startsWith("Entry ") ? `P-Final E${text.slice(6)}` : null);
+const entryShort = (text) => {
+  if (typeof text !== "string") return null;
+  if (text.startsWith("P.E")) return text;   // an entry of the Descending Channel P.E
+  return text.startsWith("Entry ") ? `P-Final E${text.slice(6)}` : null;
+};
 const CHANNEL_AHEAD = 10;   // sessions the channel lines are drawn on after the latest bar
 const TWO_HOUR_BARS_PER_DAY = 4;   // 2-hour bars of one NSE session
 const BREAK_MARKS = new Set(["Breakout up", "Breakdown"]);   // channel statuses written at the bar of the break
@@ -51,7 +56,8 @@ function withChannel(history, summary) {
   return history.map((bar, index) => {
     if (index < first) return bar;
     const lower = summary.channel_start_lower + step * (index - first);
-    return { ...bar, channel_lower: lower, channel_upper: lower + width };
+    const zone = isNumber(summary.channel_zone_share) ? { channel_zone_top: lower + width * summary.channel_zone_share } : {};
+    return { ...bar, channel_lower: lower, channel_upper: lower + width, ...zone };
   });
 }
 
@@ -132,8 +138,7 @@ function dailyEntries(summary) {
     .map(([day, text]) => [day.slice(0, 10), text]));
 }
 /** Daily history whose entry days carry the E1, E2, ... mark of the chart. */
-function withDailyEntries(history, summary) {
-  const entries = dailyEntries(summary);
+function withDailyEntries(history, entries) {
   if (!entries.size) return history;
   return history.map((bar) => {
     const text = entries.get(String(bar.Date).slice(0, 10));
@@ -144,8 +149,10 @@ const hasTwoHourChannel = (summary) => summary.ch2_channel === true && isNumber(
 /** The channel the chart draws, as the fields of a daily channel plus its legend text, or null.
  *  `preferTwoHour` (the stock was opened from the Ascending list): the rising 2-hour channel comes first;
  *  it is also drawn when the stock has no daily channel. On the daily chart its lines run from the day of
- *  its first anchor to the latest day. */
-function chartChannel(summary, preferTwoHour) {
+ *  its first anchor to the latest day. `descChannel` (opened from a Descending Channel P.E list): that channel. */
+function chartChannel(summary, preferTwoHour, descChannel = false) {
+  const desc = descChannel ? descChartChannel(summary) : null;
+  if (desc) return desc;
   const twoHour = hasTwoHourChannel(summary) && (preferTwoHour || !hasDailyChannel(summary));
   if (twoHour) {
     return { channel: true, channel_since: summary.ch2_since, channel_start_lower: summary.ch2_start_lower,
@@ -564,16 +571,18 @@ export function renderDetailMessage(panel, text) {
  * @param {{summary: object, history: object[], swings?: object[], swings_1d?: object[]}} detail
  * @returns {() => void} cleanup that stops the chart's resize tracking
  */
-export function renderDetail(panel, detail, { hiddenTabs = [], twoHourChannel = false } = {}) {
+export function renderDetail(panel, detail, { hiddenTabs = [], twoHourChannel = false, descChannel = false } = {}) {
   const { summary } = detail;
   // Opened from the Ascending list with a rising 2-hour channel: the chart shows the 2-hour bars, not the days.
   const twoHourBars = detail[SWING_FRAMES.twoHour.barsKey] || [];
   const twoHourChart = twoHourChannel && hasTwoHourChannel(summary) && twoHourBars.length > 1;
-  const drawnChannel = chartChannel(summary, twoHourChannel);
+  const drawnChannel = chartChannel(summary, twoHourChannel, descChannel);
+  const descDrawn = descChannel && drawnChannel !== null && descChartChannel(summary) !== null;
+  const chartEntries = descDrawn ? descChannelEntries(summary) : dailyEntries(summary);   // marks at the lower line
   const dailyBars = detail[SWING_FRAMES.daily.barsKey];
-  const dailyBreak = drawnChannel && drawnChannel.channel_since === summary.channel_since;   // the daily channel is the one drawn
+  const dailyBreak = !descDrawn && drawnChannel && drawnChannel.channel_since === summary.channel_since;   // the daily channel is the one drawn
   const dailyHistory = twoHourChart ? detail.history
-    : withBreakMark(withFinalTags(withDailyEntries(withSwingLabels(drawnChannel ? withChannel(detail.history, drawnChannel) : detail.history, dailyBars), summary), dailyBars),
+    : withBreakMark(withFinalTags(withDailyEntries(withSwingLabels(drawnChannel ? withChannel(detail.history, drawnChannel) : detail.history, dailyBars), chartEntries), dailyBars),
       dailyBreak ? summary.channel_break_date : null, summary.channel_status);
   const history = twoHourChart ? withHint(withBreakMark(twoHourHistory(twoHourBars, summary), summary.ch2_break_at, summary.ch2_zone), summary.ch2_hint)
     : withHint(dailyHistory, dailyBreak ? summary.channel_hint : null);
@@ -606,7 +615,7 @@ export function renderDetail(panel, detail, { hiddenTabs = [], twoHourChannel = 
     const latestShown = shown.length > 0 && shown[shown.length - 1] === history[history.length - 1];   // the channel is drawn on only from the latest bar
     const drawn = renderChart(chart, shown, chartMode, fullView ? fullHeight() : undefined,
       { zones, future: latestShown ? CHANNEL_AHEAD * (twoHourChart ? TWO_HOUR_BARS_PER_DAY : 1) : 0 });
-    legend.replaceChildren(...legendItems(drawn, drawnChannel ? drawnChannel.legend : null, hasSwingLabels, twoHourChart, twoHourChart || dailyEntries(summary).size > 0, { zones: hasZones, final: hasFinal }));  // matches what was drawn, e.g. line when OHLC is missing
+    legend.replaceChildren(...legendItems(drawn, drawnChannel ? drawnChannel.legend : null, hasSwingLabels, twoHourChart, twoHourChart || (!descDrawn && chartEntries.size > 0), { zones: hasZones, final: hasFinal }));  // matches what was drawn, e.g. line when OHLC is missing
     const zoomed = fitWindow(zoom, period.length).count < period.length;
     zoomInfo.textContent = zoomed
       ? `${shown.length} of ${period.length} ${twoHourChart ? "2-hour bars" : "days"} · drag to move, wheel to zoom`

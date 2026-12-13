@@ -6,6 +6,7 @@ import {
 } from "./api.js";
 import { renderCards } from "./cards.js";
 import { ASCENDING_VIEW_ID, HIDDEN_DETAIL_TABS } from "./channelviews.js";
+import { DESC_CHANNEL_VIEW_IDS } from "./descchannel.js";
 import { RSI, ML_TOP, ML_MIN_RSI, ML_T_RELIABLE, pbShown, CAP_FILTERS, fixed, days, NO_FUNDAMENTALS, NO_SWINGS, NO_DAILY_SWINGS, OLD_SCAN } from "./columns.js";
 import { renderDashboard } from "./dashboard.js";
 import { renderDetail, renderDetailMessage } from "./detail.js";
@@ -589,7 +590,7 @@ async function openStock(symbol, opener = null) {
     const detail = await getStock(symbol);
     if (request !== detailRequest) return;  // a newer click won
     // opened from the 2-hour Ascending list: the daily swings are left out
-    detailCleanup = renderDetail(dom.detail, detail, { hiddenTabs: HIDDEN_DETAIL_TABS[state.viewId] || [], twoHourChannel: state.viewId === ASCENDING_VIEW_ID });
+    detailCleanup = renderDetail(dom.detail, detail, { hiddenTabs: HIDDEN_DETAIL_TABS[state.viewId] || [], twoHourChannel: state.viewId === ASCENDING_VIEW_ID, descChannel: DESC_CHANNEL_VIEW_IDS.includes(state.viewId) });
     setState({ selected: detail.summary.ticker });
     history.replaceState(null, "", `#${encodeURIComponent(detail.summary.ticker)}`);  // bookmarkable
   } catch (error) {

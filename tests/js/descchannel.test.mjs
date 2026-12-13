@@ -20,3 +20,19 @@ test("Any liquidity still lists channels waiting for their first P.E", () => {
 test("every tab is sorted by the P.E date, newest first", () => {
   for (const item of views) assert.deepEqual(item.sort, { key: "dch_entry_date", dir: "desc" });
 });
+
+test("the chart channel runs from swing high A, parallel, with the share of the entry zone", async () => {
+  const { descChartChannel, descChannelEntries } = await import("../../web/descchannel.js");
+  const summary = { dch: true, dch_a_date: "2026-08-03", dch_a_price: 130, dch_upper: 110, dch_lower: 90, dch_zone_top: 92,
+    dch_entry: "P.E2", dch_entry_date: "2026-11-20", dch_entry_marks: [["2026-10-05", "P.E1"], ["2026-11-20", "P.E2"]] };
+  const drawn = descChartChannel(summary);
+  assert.equal(drawn.channel_since, "2026-08-03");
+  assert.equal(drawn.channel_start_lower, 110);                      // A (130) less the width (20)
+  assert.deepEqual([drawn.channel_lower, drawn.channel_upper], [90, 110]);
+  assert.ok(Math.abs(drawn.channel_zone_share - 0.1) < 1e-9);
+  assert.equal(descChartChannel({ ...summary, dch: false }), null);
+  assert.equal(descChartChannel({ ...summary, dch_a_price: null }), null);
+  assert.deepEqual([...descChannelEntries(summary)], [["2026-10-05", "P.E1"], ["2026-11-20", "P.E2"]]);
+  assert.deepEqual([...descChannelEntries({ ...summary, dch_entry_marks: undefined })], [["2026-11-20", "P.E2"]]);   // an older scan
+  assert.equal(descChannelEntries({ dch_entry: null, dch_entry_date: null }).size, 0);
+});

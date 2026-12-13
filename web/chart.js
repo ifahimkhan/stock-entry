@@ -103,6 +103,14 @@ function drawLine(root, bars, scales) {
   root.append(svg("path", { d: path }, "fill: none; stroke: var(--series); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round"));
 }
 
+/** Top of the entry zone of a channel (bars that carry channel_zone_top): a dotted line above the lower line. */
+function drawZoneTop(root, inside, scales) {
+  const zoned = inside.filter(({ bar }) => isNumber(bar.channel_zone_top));
+  if (zoned.length < 2) return;
+  const path = zoned.map(({ bar, index }, at) => `${at === 0 ? "M" : "L"}${scales.x(index).toFixed(1)},${scales.y(bar.channel_zone_top).toFixed(1)}`).join(" ");
+  root.append(svg("path", { d: path, class: "channel-zone" }, "fill: none; stroke: var(--good, #089981); stroke-width: 1.2; stroke-dasharray: 2 4;"));
+}
+
 /** Parallel channel: the bars that carry channel_lower / channel_upper get the two lines and a dashed middle.
  *  When the latest bar is in the channel, the lines are drawn on, dashed, over the `scales.future` sessions
  *  ahead at the same slope, with the two line prices at the end. */
@@ -117,6 +125,7 @@ function drawChannel(root, bars, scales) {
   line((bar) => bar.channel_upper, false);
   line((bar) => bar.channel_lower, false);
   line((bar) => (bar.channel_upper + bar.channel_lower) / 2, true);
+  drawZoneTop(root, inside, scales);
   const latest = inside[inside.length - 1];
   if (!scales.future || latest.index !== bars.length - 1) return;
   const before = inside[inside.length - 2];
