@@ -2,6 +2,7 @@
 // swing highs, with the L.E entries at its lower line, and how much of the stock trades in a day
 // (stock_entry/liquidity.py). The numbers in the texts are those modules' constants, in words.
 
+import { SMALL_CAP_MIN_PB, smallCapPbOk } from "./channelviews.js";
 import { formatDate, formatPrice, isNumber } from "./format.js";
 
 const HIGH_LIQUIDITY_CR = 50;    // same number as HIGH_LIQUIDITY_CR in stock_entry/liquidity.py
@@ -76,18 +77,21 @@ export function descChannelEntries(summary) {
     .map(([day, text]) => [day.slice(0, 10), text]));
 }
 
+// Every tab of the section: a live channel; a small cap only with a P/B of SMALL_CAP_MIN_PB or more (as in Parallel Channel).
+const inSection = (row) => row.dch === true && smallCapPbOk(row);
+const SMALL_CAP_RULE = ` Small caps are listed only with a P/B of ${SMALL_CAP_MIN_PB} or more.`;
 export function descChannelViews(shared) {
   const base = { mark: null, needsKey: "dch", chip: "High Liquidity (1D)", tabGroup: "dch", rules: RULES, note,
     columns: columns(shared) };
   return [
     { ...base, id: "dch", label: "High Liquidity (1D)", tabLabel: "High liquidity",
-      hint: `Only stocks that trade ₹${HIGH_LIQUIDITY_CR} crore or more a day, with a L.E in their channel (channels still waiting for L.E1 are in the Any liquidity tab). ${HINT} Sorted by the day of the L.E, newest first.`,
-      filter: (row) => row.dch === true && liquid(row) && Boolean(row.dch_entry_date), sort: { key: "dch_entry_date", dir: "desc" } },
+      hint: `Only stocks that trade ₹${HIGH_LIQUIDITY_CR} crore or more a day, with a L.E in their channel (channels still waiting for L.E1 are in the Any liquidity tab). ${HINT} Sorted by the day of the L.E, newest first.${SMALL_CAP_RULE}`,
+      filter: (row) => inSection(row) && liquid(row) && Boolean(row.dch_entry_date), sort: { key: "dch_entry_date", dir: "desc" } },
     { ...base, id: "dchentry", label: "High Liquidity (1D): entry now", tabLabel: "Entry now", tabOf: "dch",
-      hint: `High-liquidity stocks whose latest Low is in the entry zone (also without a new L.E that day), or whose latest L.E is ${RECENT_ENTRY_BARS} sessions old or less. ${HINT} Sorted by the day of the L.E, newest first.`,
-      filter: (row) => row.dch === true && liquid(row) && recentEntry(row), sort: { key: "dch_entry_date", dir: "desc" } },
+      hint: `High-liquidity stocks whose latest Low is in the entry zone (also without a new L.E that day), or whose latest L.E is ${RECENT_ENTRY_BARS} sessions old or less. ${HINT} Sorted by the day of the L.E, newest first.${SMALL_CAP_RULE}`,
+      filter: (row) => inSection(row) && liquid(row) && recentEntry(row), sort: { key: "dch_entry_date", dir: "desc" } },
     { ...base, id: "dchall", label: "High Liquidity (1D): any liquidity", tabLabel: "Any liquidity", tabOf: "dch",
-      hint: `Every stock with a live channel, whatever it trades. ${HINT} Sorted by the day of the L.E, newest first; stocks without a L.E come last.`,
-      filter: (row) => row.dch === true, sort: { key: "dch_entry_date", dir: "desc" } },
+      hint: `Every stock with a live channel, whatever it trades. ${HINT} Sorted by the day of the L.E, newest first; stocks without a L.E come last.${SMALL_CAP_RULE}`,
+      filter: inSection, sort: { key: "dch_entry_date", dir: "desc" } },
   ];
 }

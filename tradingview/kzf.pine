@@ -59,6 +59,7 @@ bool showBullZones = input.bool(true, "Show bullish zones", group = G_ZONE)
 bool showBearZones = input.bool(false, "Show bearish zones", group = G_ZONE)
 bool showUsedZones = input.bool(false, "Show zones that were traded through", group = G_ZONE)
 int  maxZones      = input.int(12, "Most zones drawn", minval = 1, maxval = 100, group = G_ZONE)
+string zoneTextSide = input.string("Center", "Place of the SPV / PV name in its box", options = ["Left", "Center", "Right"], group = G_ZONE, tooltip = "An active zone runs on to the right edge of the chart. Center: the name sits in the middle of the box. Right: at the right edge of the chart. Left: at the candle that made the zone.")
 color spvBullColor = input.color(color.new(#089981, 75), "SPV bullish", inline = "zb", group = G_ZONE)
 color pvBullColor  = input.color(color.new(#2962ff, 80), "PV bullish", inline = "zb", group = G_ZONE)
 color spvBearColor = input.color(color.new(#f23645, 75), "SPV bearish", inline = "zr", group = G_ZONE)
@@ -907,6 +908,7 @@ if barstate.islast
             finalBar := i
 
     // ---- PV / SPV zones
+    string zoneTextAlign = zoneTextSide == "Left" ? text.align_left : zoneTextSide == "Right" ? text.align_right : text.align_center
     int zonesDrawn = 0
     string nearZone = "-"
     if showBullZones or showBearZones
@@ -1012,7 +1014,7 @@ if barstate.islast
                     color tint = bias == 1 ? (isSpv ? spvBullColor : pvBullColor) : (isSpv ? spvBearColor : pvBearColor)
                     color edge = color.new(tint, active ? 20 : 70)
                     string name = (isSpv ? "SPV" : "PV") + (bias == 1 ? "" : " bear") + (active ? "" : " (used)")
-                    box zone = box.new(array.get(X, startBar), zoneHigh, array.get(X, active ? n - 1 : usedBar), zoneLow, border_color = edge, border_width = 1, bgcolor = active ? tint : color.new(tint, 92), extend = active ? extend.right : extend.none, text = name, text_size = size.small, text_color = edge, text_halign = text.align_right, text_valign = text.align_center)
+                    box zone = box.new(array.get(X, startBar), zoneHigh, array.get(X, active ? n - 1 : usedBar), zoneLow, border_color = edge, border_width = 1, bgcolor = active ? tint : color.new(tint, 92), extend = active ? extend.right : extend.none, text = name, text_size = size.small, text_color = edge, text_halign = zoneTextAlign, text_valign = text.align_center)
                     array.push(drawnBoxes, zone)
                     zonesDrawn += 1
 

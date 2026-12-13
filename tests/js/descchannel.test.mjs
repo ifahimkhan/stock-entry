@@ -42,3 +42,13 @@ test("the section is named High Liquidity and its entry tab Entry now", () => {
   assert.equal(view("dchentry").tabLabel, "Entry now");
   assert.equal(view("dch").columns.find((item) => item.key === "dch_entry").label, "Last L.E");
 });
+
+test("a small cap is listed in the section only with a P/B of 4 or more", () => {
+  for (const id of ["dch", "dchentry", "dchall"]) {
+    const base = row({ dch_status: "In entry zone", cap_category: "Small" });
+    assert.equal(view(id).filter({ ...base, pb_ratio: 4 }), true);
+    assert.equal(view(id).filter({ ...base, pb_ratio: 3.9 }), false);
+    assert.equal(view(id).filter({ ...base, pb_ratio: null }), false);
+    assert.equal(view(id).filter({ ...base, cap_category: "Mid", pb_ratio: 2.5 }), true);
+  }
+});
