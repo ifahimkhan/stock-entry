@@ -57,13 +57,13 @@ export function descChannelViews(shared) {
     columns: columns(shared) };
   return [
     { ...base, id: "dch", label: "Descending Channel P.E: high liquidity", tabLabel: "High liquidity",
-      hint: `Only stocks that trade ₹${HIGH_LIQUIDITY_CR} crore or more a day. ${HINT} Sorted by traded value, highest first.`,
-      filter: (row) => row.dch === true && liquid(row), sort: { key: "liq_value_cr", dir: "desc" } },
+      hint: `Only stocks that trade ₹${HIGH_LIQUIDITY_CR} crore or more a day, with a P.E in their channel (channels still waiting for P.E1 are in the Any liquidity tab). ${HINT} Sorted by the day of the P.E, newest first.`,
+      filter: (row) => row.dch === true && liquid(row) && Boolean(row.dch_entry_date), sort: { key: "dch_entry_date", dir: "desc" } },
     { ...base, id: "dchentry", label: "Descending Channel P.E: at an entry", tabLabel: "P.E now", tabOf: "dch",
       hint: `High-liquidity stocks whose latest Low is in the entry zone (also without a new P.E that day), or whose latest P.E is ${RECENT_ENTRY_BARS} sessions old or less. ${HINT} Sorted by the day of the P.E, newest first.`,
       filter: (row) => row.dch === true && liquid(row) && recentEntry(row), sort: { key: "dch_entry_date", dir: "desc" } },
     { ...base, id: "dchall", label: "Descending Channel P.E: any liquidity", tabLabel: "Any liquidity", tabOf: "dch",
-      hint: `Every stock with a live channel, whatever it trades. ${HINT} Sorted by traded value, highest first.`,
-      filter: (row) => row.dch === true, sort: { key: "liq_value_cr", dir: "desc" } },
+      hint: `Every stock with a live channel, whatever it trades. ${HINT} Sorted by the day of the P.E, newest first; stocks without a P.E come last.`,
+      filter: (row) => row.dch === true, sort: { key: "dch_entry_date", dir: "desc" } },
   ];
 }

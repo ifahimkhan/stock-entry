@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ASCENDING_VIEW, CHANNEL_ALL, SMALL_CAP_MIN_PB, channelView, smallCapPbOk } from "../../web/channelviews.js";
+import { ASCENDING_VIEW, CHANNEL_ALL, HIDDEN_DETAIL_TABS, SMALL_CAP_MIN_PB, channelView, smallCapPbOk } from "../../web/channelviews.js";
 
 const row = (over) => ({ ticker: "A.NS", channel: true, channel_type: "Horizontal", channel_zone: "Middle", cap_category: "Small", pb_ratio: 5, ...over });
 
@@ -29,4 +29,9 @@ test("every tab of the Parallel Channel section leaves out the small caps under 
   const all = CHANNEL_ALL.rowsOf([row({}), low, rising, { ...rising, ticker: "C.NS", pb_ratio: 6 }]);
   assert.deepEqual(all.map((item) => item.ticker), ["A.NS", "C.NS"]);
   assert.equal(CHANNEL_ALL.filter(low), false);
+});
+
+test("a stock opened from a TBC Zone Entry or Descending Channel P.E list has no Swings 2h tab", () => {
+  for (const id of ["before", "before1d", "beforeall", "fired", "hhhl", "hhhl1d", "hhhlall", "dch", "dchentry", "dchall"]) assert.deepEqual(HIDDEN_DETAIL_TABS[id], ["swings2h"]);
+  assert.equal(HIDDEN_DETAIL_TABS.pullback, undefined);   // other lists keep it
 });
