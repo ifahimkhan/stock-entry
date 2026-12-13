@@ -13,8 +13,9 @@ Trade rules, the same as the TBC Zone Entry win rate (stock_entry/zone_backtest.
 - Win: a daily high reaches entry x (1 + TARGET); loss: a daily low reaches entry x (1 - STOP); a session
   that opens beyond a level fills at that open. Both levels inside one candle count as a loss.
 - Timeout: neither level within MAX_SESSIONS sessions; return at that close. Open: still running.
-- One trade at a time per stock and list: a stock that leaves the list and comes back while its trade is
-  still running does not start a second one.
+- One trade at a time per stock and list: a stock that comes into the list while its trade is still
+  running starts no second one; if it is still listed on the day that trade ends, the next trade starts
+  from that day.
 
 Run `python -m stock_entry.mri_zone_backtest` to replay every stock of the daily store and save the trades.
 """
@@ -61,26 +62,38 @@ def _zones(frame: pd.DataFrame, kind: str) -> list[dict[str, Any]]:
 
 def _nearest_by_day(frame: pd.DataFrame, kinds: tuple[str, ...]) -> list[dict[str, Any] | None]:
     """For each day, the zone the list shows: the nearest active zone of `kinds` within NEAR_PCT of the
-    close (the newer one, then SPV, when as near), with its distance; None on a day the stock is not listed."""
+    close, with its distance; None on a day the stock is not listed. As near: the newer zone of a kind,
+    and PV before SPV, as the live list picks (mri_zones.zone_fields)."""
     close = frame["Close"].to_numpy(dtype=float)
     best: list[dict[str, Any] | None] = [None] * len(frame)
-    for kind in kinds:
+    for kind in sorted(kinds, reverse=True):          # SPV first, so that a PV zone as near replaces it
         for zone in _zones(frame, kind):
             for day in range(zone["at"], zone["end"]):
                 if close[day] < zone["low"]:
                     continue
                 distance = max(0.0, (close[day] - zone["high"]) / close[day] * PERCENT)
                 held = best[day]
-                if distance <= NEAR_PCT and (held is None or distance < held["distance"]
-                                             or (distance == held["distance"] and held["kind"] == kind and zone["at"] > held["at"])):
+                if distance <= NEAR_PCT and (held is None or distance < held["distance"] or (
+                        distance == held["distance"] and (held["kind"] != kind or zone["at"] > held["at"]))):
                     best[day] = {**zone, "distance": distance}
     return best
+
+
+def _priced(frame: pd.DataFrame) -> pd.DataFrame:
+    return frame.dropna(subset=["Open", "High", "Low", "Close"]).reset_index(drop=True)
+
+
+def first_signal_day(frame: pd.DataFrame, warmup: int = WARMUP_BARS) -> pd.Timestamp | None:
+    """The first day `stock_trades` can give a signal for (the bars before it are warm-up); None when the
+    stock has too few bars. `frame`: the analysed daily bars, as for stock_trades."""
+    clean = _priced(frame)
+    return pd.Timestamp(clean["Date"].iloc[warmup]) if len(clean) > warmup else None
 
 
 def stock_trades(ticker: str, frame: pd.DataFrame, warmup: int = WARMUP_BARS) -> list[dict[str, Any]]:
     """The scored trades of one stock. `frame`: its analysed daily bars (Date, Open, High, Low, Close and
     the mri_ columns), oldest first."""
-    clean = frame.dropna(subset=["Open", "High", "Low", "Close"]).reset_index(drop=True)
+    clean = _priced(frame)
     if len(clean) <= warmup:
         return []
     dates = pd.to_datetime(clean["Date"]).reset_index(drop=True)
@@ -90,10 +103,19 @@ def stock_trades(ticker: str, frame: pd.DataFrame, warmup: int = WARMUP_BARS) ->
     for kind in KINDS:
         listed = _nearest_by_day(clean, KINDS_OF[kind])
         busy_until = -1                                      # position of the running trade's exit bar
+        waiting = False                                      # came into the list during a trade, still listed
         for day in range(warmup, len(clean)):
             zone = listed[day]
-            if zone is None or listed[day - 1] is not None or day <= busy_until:
+            if zone is None:
+                waiting = False
                 continue
+            entered = listed[day - 1] is None
+            if day < busy_until:                             # a signal on the exit day enters after the exit
+                waiting = waiting or entered
+                continue
+            if not (entered or waiting):
+                continue
+            waiting = False
             signal = Signal(TIMEFRAME, ticker, dates[zone["candle"]], dates[day], kind, float(close.iloc[day]), None)
             outcome = score(signal, clean)
             trades.append({
@@ -110,31 +132,35 @@ def stock_trades(ticker: str, frame: pd.DataFrame, warmup: int = WARMUP_BARS) ->
     return trades
 
 
-def replay(frames: dict[str, pd.DataFrame]) -> pd.DataFrame:
-    """Trades of every stock; `frames`: daily bars per ticker as the daily store keeps them."""
+def replay(frames: dict[str, pd.DataFrame]) -> tuple[pd.DataFrame, dict[str, pd.Timestamp]]:
+    """(trades of every stock, per replayed stock the first day it could give a signal for).
+    `frames`: daily bars per ticker as the daily store keeps them. The first days come from the analysed
+    bars the trades are found on (the analysis drops filler bars), so that merge_trades keeps exactly the
+    saved trades this replay could not see."""
     from stock_entry.analysis import analyze   # here, not at the top: analysis imports mri_zones
 
     rows: list[dict[str, Any]] = []
+    starts: dict[str, pd.Timestamp] = {}
     for ticker in sorted(frames):
         bars = frames[ticker]
         if bars is None or len(bars) <= WARMUP_BARS:
             continue
         try:
-            rows += stock_trades(ticker, analyze(bars.sort_values("Date")))
-        except Exception:  # one bad stock must not stop the replay
+            analysed = analyze(bars.sort_values("Date"))
+            start = first_signal_day(analysed)
+            if start is None:
+                continue
+            rows += stock_trades(ticker, analysed)
+            starts[ticker] = start
+        except Exception:  # one bad stock must not stop the replay: its saved trades are kept as they are
             logger.exception("PV / SPV zone replay failed for %s", ticker)
-    return pd.DataFrame(rows, columns=TRADE_COLUMNS)
-
-
-def replay_start(frames: dict[str, pd.DataFrame]) -> dict[str, pd.Timestamp]:
-    """Per stock, the first day the replay can give a signal for (its bars before that are warm-up)."""
-    return {ticker: pd.to_datetime(bars["Date"]).sort_values().iloc[WARMUP_BARS]
-            for ticker, bars in frames.items() if bars is not None and len(bars) > WARMUP_BARS}
+    return pd.DataFrame(rows, columns=TRADE_COLUMNS), starts
 
 
 def merge_trades(saved: pd.DataFrame, fresh: pd.DataFrame, starts: dict[str, pd.Timestamp]) -> pd.DataFrame:
     """The replayed trades, plus the saved ones the replay can no longer see: the daily store keeps a fixed
-    number of days, so a trade whose signal is older than its stock's first replayed day would be lost."""
+    number of days, so a trade whose signal is older than its stock's first replayed day would be lost.
+    The saved trades of a stock that was not replayed (dropped from the store, or failed) are kept as saved."""
     if saved.empty:
         merged = fresh
     else:
@@ -182,7 +208,8 @@ RULES = (f"A trade starts the day a stock enters the list (close inside an activ
          f"above its high, and not listed the day before). Entry at the open of the next session. Win = +{TARGET:.0%} "
          f"before -{STOP:.0%} (daily highs / lows; a gap through a level fills at the open; both in one candle counts as "
          f"a loss). Timeout = neither within {MAX_SESSIONS} sessions. Win rate = wins / (wins + losses). One trade at a "
-         "time per stock and list. Replayed without hindsight on the current stock list, so stocks that were dropped "
+         "time per stock and list; a stock that came into the list during its trade and is still listed when the "
+         "trade ends starts the next one that day. Replayed without hindsight on the current stock list, so stocks that were dropped "
          "are missing. No costs or slippage. Past results, not a forecast; not investment advice.")
 
 
@@ -216,7 +243,8 @@ def main() -> int:
     if not frames:
         logger.error("No daily bars in %s: run the scan first", settings.daily_bars_path)
         return 1
-    trades = merge_trades(read_trades(settings.mri_zone_trades_path), replay(frames), replay_start(frames))
+    fresh, starts = replay(frames)
+    trades = merge_trades(read_trades(settings.mri_zone_trades_path), fresh, starts)
     write_trades(trades, settings.mri_zone_trades_path)
     for row in summarize(trades):
         logger.info("%s: %d trades, %d wins, %d losses, %d timeouts, %d open, win rate %s%%, avg return %s%%",

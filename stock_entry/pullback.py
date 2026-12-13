@@ -9,7 +9,8 @@ On the latest daily bar, all of these hold:
     rupees or more.
 
 pullback_state tells whether the dip is still on ("Dipping") or the latest two closes were both up
-("Turning up").
+("Turning up"). pullback_turn_date is the day it turned up: the second up close of the run of up closes
+that reaches the latest day (empty while Dipping).
 
 In a backtest on the stored daily bars (Sep 2025 - Oct 2026, buy at the next open, hold 20 sessions) these
 setups gained about a point more than the average stock, and fewer than half of them won: a list to
@@ -44,7 +45,7 @@ PRICE_DECIMALS = 2
 DIPPING, TURNING_UP = "Dipping", "Turning up"
 REQUIRED = ("Date", "Close", "Volume")
 EMPTY: dict[str, Any] = {
-    "pullback": False, "pullback_state": None, "pullback_dip_pct": None, "pullback_high_date": None,
+    "pullback": False, "pullback_state": None, "pullback_turn_date": None, "pullback_dip_pct": None, "pullback_high_date": None,
     "pullback_high_close": None, "pullback_gain_pct": None, "pullback_ma50_pct": None,
     "pullback_turnover_cr": None,
 }
@@ -52,6 +53,18 @@ EMPTY: dict[str, Any] = {
 
 def empty_pullback() -> dict[str, Any]:
     return dict(EMPTY)
+
+
+def turn_bar(close: np.ndarray) -> int | None:
+    """Position of the bar on which the stock turned up: the second up close of the run of up closes that
+    reaches the latest bar. None when the latest two closes were not both up."""
+    last = len(close) - 1
+    if last < 2 or not close[last] > close[last - 1] > close[last - 2]:
+        return None
+    first_up = last
+    while first_up > 1 and close[first_up - 1] > close[first_up - 2]:
+        first_up -= 1
+    return first_up + 1
 
 
 def pullback_fields(bars: pd.DataFrame) -> dict[str, Any]:
@@ -76,11 +89,13 @@ def pullback_fields(bars: pd.DataFrame) -> dict[str, Any]:
     dipped = -MAX_DIP_PCT - ROUNDING <= dip <= -MIN_DIP_PCT + ROUNDING
     if not (uptrend and dipped and gain >= GAIN_PCT and turnover >= MIN_TURNOVER_CR):   # NaN turnover: not liquid
         return empty_pullback()
-    turning = bool(close[-1] > close[-2] > close[-3])
+    turned = turn_bar(close)
+    turning = turned is not None
     high_day = clean["Date"].iloc[len(clean) - HIGH_DAYS + high_at]
     number = lambda value: round(float(value), PRICE_DECIMALS)   # noqa: E731
     return {
         "pullback": True, "pullback_state": TURNING_UP if turning else DIPPING,
+        "pullback_turn_date": pd.Timestamp(clean["Date"].iloc[turned]).strftime("%Y-%m-%d") if turning else None,
         "pullback_dip_pct": number(dip), "pullback_high_date": pd.Timestamp(high_day).strftime("%Y-%m-%d"),
         "pullback_high_close": number(recent[high_at]), "pullback_gain_pct": number(gain),
         "pullback_ma50_pct": number((last / short - 1) * 100), "pullback_turnover_cr": number(turnover),

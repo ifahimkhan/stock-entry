@@ -5,7 +5,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from stock_entry.pullback import (DIPPING, MIN_BARS, TURNING_UP, apply_to_scan, empty_pullback, pullback_fields)
+from stock_entry.pullback import (DIPPING, MIN_BARS, TURNING_UP, apply_to_scan, empty_pullback, pullback_fields,
+                                  turn_bar)
 
 pytestmark = pytest.mark.unit
 
@@ -18,6 +19,10 @@ def bars(tail: list[float], volume: float = VOLUME, rise_to: float = 300.0) -> p
     closes = [*np.geomspace(100.0, rise_to, RISE_BARS), *tail]
     return pd.DataFrame({"Date": pd.date_range("2025-01-01", periods=len(closes), freq="B"),
                          "Close": closes, "Volume": volume})
+
+
+def day(frame: pd.DataFrame, position: int) -> str:
+    return pd.Timestamp(frame["Date"].iloc[position]).strftime("%Y-%m-%d")
 
 
 DIP = [290.0, 280.0, 272.0, 266.0]            # 11.3% under the high of 300, falling
@@ -37,8 +42,19 @@ def test_a_dip_in_a_strong_uptrend_is_a_pullback() -> None:
 def test_two_up_closes_in_a_row_are_turning_up() -> None:
     found = pullback_fields(bars(TURN))
     assert (found["pullback"], found["pullback_state"], found["pullback_dip_pct"]) == (True, TURNING_UP, -10.0)
+    assert found["pullback_turn_date"] == day(bars(TURN), -1)                 # the second up close: the latest day
     one_up = pullback_fields(bars([290.0, 275.0, 262.0, 266.0]))
-    assert one_up["pullback_state"] == DIPPING
+    assert one_up["pullback_state"] == DIPPING and one_up["pullback_turn_date"] is None
+
+
+def test_the_turn_date_stays_on_the_second_up_close_while_the_closes_keep_rising() -> None:
+    rising = bars([290.0, 262.0, 264.0, 266.0, 268.0, 270.0])                 # up closes from 264 on: turned on 266
+    found = pullback_fields(rising)
+    assert (found["pullback_state"], found["pullback_turn_date"]) == (TURNING_UP, day(rising, -3))
+    again = bars([290.0, 262.0, 264.0, 266.0, 263.0, 265.0, 267.0])           # a down close starts the count again
+    assert pullback_fields(again)["pullback_turn_date"] == day(again, -1)
+    assert turn_bar(np.array([3.0, 2.0, 1.0])) is None and turn_bar(np.array([1.0, 2.0])) is None
+    assert turn_bar(np.array([1.0, 2.0, 3.0, 4.0])) == 2                      # nothing before the first close: it is no up close
 
 
 def test_the_dip_must_be_between_8_and_20_percent() -> None:

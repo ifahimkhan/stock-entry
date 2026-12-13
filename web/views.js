@@ -31,6 +31,7 @@ import {
 import { DASH, formatDate, formatPercent, formatPrice, isNumber } from "./format.js";
 import { gapUpViews } from "./gapup.js";
 import { mriZoneViews } from "./mrizones.js";
+import { descChannelViews } from "./descchannel.js";
 import { DAILY, TIMEFRAMES, PULLBACK_VIEW, ENTRY_FIRED_VIEW, zoneEntry2View, allTimeframesView, SWING_VIEWS } from "./swingviews.js";
 
 // Old bookmark ids, from when each timeframe and LL count had its own chip.
@@ -191,6 +192,7 @@ const ALL_VIEWS = [
   PULLBACK_VIEW,
   ...gapUpViews({ TICKER, CLOSE, RSI, CAP }),
   ...mriZoneViews({ TICKER, CLOSE, RSI, CAP, PB }),
+  ...descChannelViews({ TICKER, CLOSE, RSI, CAP, PB }),
   {
     id: "ml", label: `ML Prediction: top ${ML_TOP}`, mark: null,
     chip: "ML Prediction",

@@ -39,31 +39,36 @@ def test_a_bar_that_stops_before_the_end_is_not_counted() -> None:
 def test_rising_two_hour_channel_is_found_with_its_entries() -> None:
     bars = zigzag()
     fit = find(bars)
-    assert fit is not None and fit.first == 72 and fit.break_bar is None
-    assert [touch.number for touch in fit.touches] == [1, 2, 3]
+    # found at its first two swing lows (bars 24 and 48) and kept: later swing points do not redraw it
+    assert fit is not None and fit.first == 24 and fit.break_bar is None
+    assert [(touch.bar, touch.number) for touch in fit.touches] == [(24, 1), (47, 2), (69, 3), (93, 4), (117, 5)]
     fields = channel_fields(bars)
     assert fields[f"{PREFIX}channel"] is True
-    assert fields[f"{PREFIX}bars"] == 48 and fields[f"{PREFIX}touches"] == 3
+    assert fields[f"{PREFIX}bars"] == 96 and fields[f"{PREFIX}touches"] == 5
     assert fields[f"{PREFIX}slope_pct"] > 0.3                      # per day: steeper than a flat channel
-    # the lower line rises 0.1 a bar over the 47 bars from the first anchor to the latest bar
-    assert round(fields[f"{PREFIX}lower"] - fields[f"{PREFIX}start_lower"], 2) == 4.7
+    # the lower line rises 0.1 a bar over the 95 bars from the first anchor to the latest bar
+    assert round(fields[f"{PREFIX}lower"] - fields[f"{PREFIX}start_lower"], 2) == 9.5
     assert round(fields[f"{PREFIX}upper"] - fields[f"{PREFIX}lower"], 2) == 8.4
-    assert fields[f"{PREFIX}final"] == ENTRY_2 and fields[f"{PREFIX}zone"] == "Near lower line"
-    assert fields[f"{PREFIX}entry1_at"] < fields[f"{PREFIX}entry2_at"] == fields[f"{PREFIX}final_at"]
+    assert fields[f"{PREFIX}final"] == "Entry 4" and fields[f"{PREFIX}zone"] == "Near lower line"
+    times = fields[f"{PREFIX}entry_times"]
+    assert len(times) == 4 and times == sorted(times) and times[-1] == fields[f"{PREFIX}final_at"]
+    assert (fields[f"{PREFIX}entry1_at"], fields[f"{PREFIX}entry2_at"]) == (times[0], times[1])
     marks = entry_marks(bars)
-    assert sorted(marks.values()) == [ENTRY_1, ENTRY_2]
+    assert sorted(marks.values()) == [ENTRY_1, ENTRY_2, "Entry 3", "Entry 4"]
     assert marks[fields[f"{PREFIX}entry1_at"]] == ENTRY_1 and marks[fields[f"{PREFIX}entry2_at"]] == ENTRY_2
 
 
-def test_only_the_second_touch_so_far_is_entry_1() -> None:
-    bars = zigzag(bars=114)   # the price has not come back to the lower line after the second touch
+def test_the_latest_touch_so_far_names_the_entry() -> None:
+    bars = zigzag(bars=114)   # the price has not come back to the lower line after the fourth touch
     fields = channel_fields(bars)
-    assert fields[f"{PREFIX}channel"] is True and fields[f"{PREFIX}touches"] == 2
-    assert fields[f"{PREFIX}final"] == ENTRY_1 and fields[f"{PREFIX}entry2_at"] is None
+    assert fields[f"{PREFIX}channel"] is True and fields[f"{PREFIX}touches"] == 4
+    assert fields[f"{PREFIX}final"] == "Entry 3"
+    early = channel_fields(zigzag(bars=68))   # two touches
+    assert early[f"{PREFIX}final"] == ENTRY_1 and early[f"{PREFIX}entry2_at"] is None
 
 
 def test_a_channel_shorter_than_40_bars_is_not_listed() -> None:
-    assert channel_fields(zigzag(bars=108)) == empty_channel()    # 37 bars from the first anchor
+    assert channel_fields(zigzag(bars=60)) == empty_channel()    # 36 bars from the first anchor
 
 
 def test_flat_and_falling_channels_are_not_listed() -> None:
@@ -77,13 +82,17 @@ def test_no_bars_give_empty_fields_and_no_marks() -> None:
     assert channel_fields(pd.DataFrame({"Date": [], "Close": []})) == empty_channel()
 
 
-def test_a_close_below_the_lower_line_is_a_breakdown_and_ends_the_touch_count() -> None:
+def test_a_close_two_percent_below_the_lower_line_is_a_breakdown_and_ends_the_touch_count() -> None:
     bars = zigzag()
-    low_line = 100.0 + 0.1 * 119
+    low_line = 100.0 + 0.1 * 119                 # 111.9: the Breakdown level is 2% under it, about 109.7
     broken = bars.copy()
-    broken.loc[119, ["Open", "High", "Low", "Close"]] = [low_line - 1, low_line - 0.5, low_line - 3, low_line - 2]
+    broken.loc[119, ["Open", "High", "Low", "Close"]] = [low_line - 1, low_line - 0.5, low_line - 4, low_line - 3]
     fields = channel_fields(broken)
     assert fields[f"{PREFIX}zone"] == "Breakdown" and fields[f"{PREFIX}break_at"] == "2026-01-15 07:15"
+    dipped = bars.copy()                         # a close under the line by less than 2% keeps the channel
+    dipped.loc[119, ["Open", "High", "Low", "Close"]] = [low_line - 1, low_line - 0.5, low_line - 2, low_line - 1.5]
+    fields = channel_fields(dipped)
+    assert fields[f"{PREFIX}zone"] == "Near lower line" and fields[f"{PREFIX}break_at"] is None
 
 
 def test_csv_apply_and_stock_detail_carry_the_channel() -> None:
@@ -93,7 +102,7 @@ def test_csv_apply_and_stock_detail_carry_the_channel() -> None:
     scan = {"rows": [{"ticker": "UP.NS", "at_closing_high": True}, {"ticker": "GONE.NS"}]}
     updated, _ = apply_bars(scan, {"UP.NS": zigzag()})
     in_csv, missing = updated["rows"]
-    assert in_csv[f"{PREFIX}final"] == ENTRY_2            # looked for at a closing high too
+    assert in_csv[f"{PREFIX}final"] == "Entry 4"          # looked for at a closing high too
     assert missing[f"{PREFIX}channel"] is False           # not in the CSV: empty fields
     assert scan["rows"][0] == {"ticker": "UP.NS", "at_closing_high": True}   # the input is unchanged
     points = _with_p_final([{"time": "2026-01-05 09:15"}, {"time": "2026-01-05 11:15"}], {"2026-01-05 11:15": ENTRY_1})
@@ -108,7 +117,7 @@ def _with_close(bars: pd.DataFrame, at: int, close: float) -> pd.DataFrame:
 
 def test_a_two_hour_breakdown_is_not_listed_the_next_session() -> None:
     bars = zigzag()
-    below = lambda at: 100.0 + 0.1 * at - 2.0   # noqa: E731  (two under the lower line at that bar)
+    below = lambda at: 100.0 + 0.1 * at - 3.0   # noqa: E731  (three under the lower line at that bar: over 2%)
     assert channel_fields(_with_close(bars, 116, below(116)))[f"{PREFIX}zone"] == "Breakdown"   # 3 bars ago: same session
     assert channel_fields(_with_close(bars, 115, below(115))) == empty_channel()                # 4 bars ago: a session
 

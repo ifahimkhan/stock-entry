@@ -290,7 +290,10 @@ function renderListTabs(view) {
       onclick: () => setState({ page: "lists", viewId: list.id, sort: list.sort, zoneTab: "stocks" }),
     })), ...(view.winRate ? [el("button", {
       type: "button", "aria-pressed": String(winRate), text: `Win rate (${view.tabLabel})`,
-      onclick: () => setState({ zoneTab: "winrate" }),
+      onclick: () => {
+        if (mriZoneResultsError) { mriZoneResultsAsked = false; mriZoneResultsError = null; }   // a failed load is tried again
+        setState({ zoneTab: "winrate" });
+      },
     })] : []));
     return;
   }

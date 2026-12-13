@@ -14,7 +14,8 @@ const DEFAULT_RANGE = "6M";
 // Chart of the 2-hour bars (a stock opened from the Ascending list): 4 bars a session
 const TWO_HOUR_RANGES = [{ label: "1W", bars: 20 }, { label: "2W", bars: 40 }, { label: "All", bars: null }];
 const TWO_HOUR_DEFAULT_RANGE = "All";
-const ENTRY_SHORT = { "Entry 1": "P-Final E1", "Entry 2": "P-Final E2" };   // P-Final of a bar, as written on the chart
+/** P-Final of a bar ("Entry 3"), as written on the chart ("P-Final E3"); null without one. */
+const entryShort = (text) => (typeof text === "string" && text.startsWith("Entry ") ? `P-Final E${text.slice(6)}` : null);
 const CHANNEL_AHEAD = 10;   // sessions the channel lines are drawn on after the latest bar
 const TWO_HOUR_BARS_PER_DAY = 4;   // 2-hour bars of one NSE session
 const BREAK_MARKS = new Set(["Breakout up", "Breakdown"]);   // channel statuses written at the bar of the break
@@ -111,7 +112,7 @@ function twoHourHistory(bars, summary) {
     return {
       Date: bar.time, Open: bar.open, High: bar.high, Low: bar.low, Close: bar.close, Volume: bar.volume,
       pct_change: isNumber(previous) && previous !== 0 ? ((bar.close - previous) / previous) * 100 : null,
-      swing_label: bar.label || null, entry_mark: ENTRY_SHORT[bar.p_final] || null, entry_text: bar.p_final || null,
+      swing_label: bar.label || null, entry_mark: entryShort(bar.p_final), entry_text: bar.p_final || null,
       ...finalFields(bar),
       ...(last - index <= span ? { channel_lower: lower, channel_upper: lower + width } : {}),
     };
@@ -120,19 +121,23 @@ function twoHourHistory(bars, summary) {
 
 const hasDailyChannel = (summary) => summary.channel === true && isNumber(summary.channel_start_lower);
 const ASCENDING_TYPE = "Ascending";   // a daily Ascending channel is replaced by the 2-hour one: no daily P-Final
-/** {day: "Entry 1" / "Entry 2"} of the stock's daily Descending / Horizontal channel (stock_entry/channel.py). */
+/** The entries of a channel in order, as [when, "Entry 1"], [when, "Entry 2"], ...: from the list of all of them,
+ *  or from the two fields a scan saved before that list existed. */
+const entryList = (all, first, second) => (Array.isArray(all) ? all : [first, second])
+  .map((when, index) => [when, `Entry ${index + 1}`]).filter(([when]) => typeof when === "string");
+/** {day: "Entry 1", "Entry 2", ...} of the stock's daily Descending / Horizontal channel (stock_entry/channel.py). */
 function dailyEntries(summary) {
   if (!hasDailyChannel(summary) || summary.channel_type === ASCENDING_TYPE) return new Map();
-  return new Map([[summary.channel_entry1_at, "Entry 1"], [summary.channel_entry2_at, "Entry 2"]]
-    .filter(([day]) => typeof day === "string").map(([day, text]) => [day.slice(0, 10), text]));
+  return new Map(entryList(summary.channel_entry_dates, summary.channel_entry1_at, summary.channel_entry2_at)
+    .map(([day, text]) => [day.slice(0, 10), text]));
 }
-/** Daily history whose entry days carry the E1 / E2 mark of the chart. */
+/** Daily history whose entry days carry the E1, E2, ... mark of the chart. */
 function withDailyEntries(history, summary) {
   const entries = dailyEntries(summary);
   if (!entries.size) return history;
   return history.map((bar) => {
     const text = entries.get(String(bar.Date).slice(0, 10));
-    return text ? { ...bar, entry_mark: ENTRY_SHORT[text], entry_text: text } : bar;
+    return text ? { ...bar, entry_mark: entryShort(text), entry_text: text } : bar;
   });
 }
 const hasTwoHourChannel = (summary) => summary.ch2_channel === true && isNumber(summary.ch2_start_lower);
@@ -162,7 +167,7 @@ function legendItems(drawn, channel, swings, twoHour = false, entries = twoHour,
     ...(drawn === "candles" && !twoHour ? [item(el("span", { class: "tag", text: "SPV" }), "MRI SPV / PV candle")] : []),
     ...(swings ? [item(el("span", { class: "tag", text: "HH" }), `HH / HL / LH / LL swing label (${twoHour ? "2h" : "1D"}, Clean)`)] : []),
     ...(more.final ? [item(el("span", { class: "tag", text: "Final" }), "Before Entry / Entry1 / Entry2 / LH breakout (Final column)")] : []),
-    ...(entries ? [item(el("span", { class: "tag", text: "P-Final" }), "P-Final E1 / E2: Entry 1 / Entry 2 at the lower line")] : []),
+    ...(entries ? [item(el("span", { class: "tag", text: "P-Final" }), "P-Final E1, E2, …: the entries at the lower line, in order")] : []),
     ...(more.zones ? [item(el("span", { class: "zone-swatch spv" }), "Active bullish SPV zone"), item(el("span", { class: "zone-swatch pv" }), "Active bullish PV zone")] : []),
     ...(channel ? [item(el("span", { class: "line channel" }), `${channel}; dashed: the next ${CHANNEL_AHEAD} sessions at the same slope`)] : []),
     ...(!twoHour ? [item(el("span", { class: "mark moon-blue" }), "MFinal Blue: first day after a full moon (under the candle); blue background until the new moon"),
@@ -283,9 +288,9 @@ const FINAL_TITLE = "Final: Before Entry on an HH that comes right after an LH b
   + "Entry2 on the first 3-rule candle after the Clean labels LH, HH, HL, HH in a row, once the last HH is confirmed, closing below that HH's close; "
   + "LH breakout > level when the close breaks the last LH (comma separated when a bar has more than one)";
 const P_FINAL_COLUMN = { key: "p_final", label: "P-Final", type: "text",
-  title: "Rising 2-hour parallel channel: Entry 1 = touch 2 of its lower line, Entry 2 = touch 3 (a bar's High must reach the middle line between two touches)" };
+  title: "Rising 2-hour parallel channel: Entry 1 = touch 2 of its lower line, Entry 2 = touch 3, and so on until the channel breaks (a bar's High must reach the middle line between two touches)" };
 const DAILY_P_FINAL_COLUMN = { ...P_FINAL_COLUMN,
-  title: "Daily parallel channel (Descending / Horizontal): Entry 1 = touch 2 of its lower line, Entry 2 = touch 3 (a day's High must reach the middle line between two touches)" };
+  title: "Daily parallel channel (Descending / Horizontal): Entry 1 = touch 2 of its lower line, Entry 2 = touch 3, and so on until the channel breaks (a day's High must reach the middle line between two touches)" };
 // Daily table only: the moon phase of the day (stock_entry/moon.py), a confirmation next to Final.
 // Written on the first day of a phase only; the days after it keep that colour until the next one.
 const MFINAL_COLUMN = { key: "mfinal_first", label: "MFinal", type: "moon",
@@ -433,17 +438,17 @@ function collapsibleFacts(texts) {
 
 /** The rising 2-hour channel and its entries in a sentence (above the Swings 2h table). */
 function channelFact(summary) {
-  if (summary.ch2_channel !== true) return "P-Final: Entry 1 / Entry 2 at the lower line of the rising 2-hour channel.";
-  const entries = [summary.ch2_entry1_at && `Entry 1 on ${formatBarTime(summary.ch2_entry1_at)}`,
-    summary.ch2_entry2_at && `Entry 2 on ${formatBarTime(summary.ch2_entry2_at)}`].filter(Boolean);
+  if (summary.ch2_channel !== true) return "P-Final: Entry 1, Entry 2, … at the lower line of the rising 2-hour channel.";
+  const entries = entryList(summary.ch2_entry_times, summary.ch2_entry1_at, summary.ch2_entry2_at)
+    .map(([when, text]) => `${text} on ${formatBarTime(when)}`);
   return `Rising 2-hour channel since ${formatBarTime(summary.ch2_since)} (${plural(summary.ch2_bars, "bar")}, ${formatPrice(summary.ch2_lower)} to ${formatPrice(summary.ch2_upper)}, ${summary.ch2_zone}): `
     + `${entries.length ? entries.join(", ") : "one touch of the lower line so far, no entry yet"}. See the P-Final column.`;
 }
 
 /** The daily Descending / Horizontal channel and its entries in a sentence (above the Swings 1D table). */
 function dailyChannelFact(summary) {
-  const entries = [summary.channel_entry1_at && `Entry 1 on ${formatDate(summary.channel_entry1_at, true)}`,
-    summary.channel_entry2_at && `Entry 2 on ${formatDate(summary.channel_entry2_at, true)}`].filter(Boolean);
+  const entries = entryList(summary.channel_entry_dates, summary.channel_entry1_at, summary.channel_entry2_at)
+    .map(([when, text]) => `${text} on ${formatDate(when, true)}`);
   const none = summary.channel_touches ? "one touch of the lower line so far, no entry yet" : "no touch of the lower line yet";
   return `${summary.channel_type} daily channel since ${formatDate(summary.channel_since, true)} (${plural(summary.channel_days, "day")}, ${formatPrice(summary.channel_lower)} to ${formatPrice(summary.channel_upper)}, ${summary.channel_zone}): `
     + `${entries.length ? entries.join(", ") : none}. See the P-Final column.`;
