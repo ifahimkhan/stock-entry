@@ -1,0 +1,139 @@
+//@version=5
+// TBC HH / HL / LH / LL Marker
+//
+// Marks every swing point as HH (higher high), HL (higher low), LH (lower high) or LL (lower low).
+// Same rules as the scanner's raw swing labels (stock_entry/swings.py, column swing_label):
+//   1. A swing high / low is a pivot with `left` bars before it and `right` bars after it.
+//   2. Pivots are joined into a zigzag (two highs or two lows in a row: only the valid one is kept).
+//   3. Each zigzag point is named from the four points before it.
+//
+// A pivot is only known `right` bars after it formed, so a label appears `right` bars late and is drawn
+// back on the pivot bar. It never moves or disappears afterwards. The latest `right` bars carry no label.
+//
+// Not included: the scanner's clean-up rules and trap rules (they use later bars). The "3LL-HH / 4LL-HH"
+// tag here counts the raw LLs since the previous HH, so it can differ from the scanner's list.
+indicator("TBC HH / HL / LH / LL Marker", shorttitle = "TBC HH LL", overlay = true, max_labels_count = 500)
+
+// ---------------------------------------------------------------- inputs
+int  leftBars   = input.int(5, "Pivot bars to the left", minval = 1)
+int  rightBars  = input.int(5, "Pivot bars to the right", minval = 1)
+int  maxBack    = input.int(1000, "Bars to look back for earlier swing points", minval = 10)
+bool showCount  = input.bool(true, "Tag an HH that follows 3 or 4 LLs (3LL-HH / 4LL-HH)")
+bool showHH     = input.bool(true, "Show HH", inline = "show")
+bool showHL     = input.bool(true, "Show HL", inline = "show")
+bool showLH     = input.bool(true, "Show LH", inline = "show")
+bool showLL     = input.bool(true, "Show LL", inline = "show")
+color upColor   = input.color(color.new(color.green, 0), "HH / HL colour", inline = "colour")
+color downColor = input.color(color.new(color.red, 0), "LH / LL colour", inline = "colour")
+
+int MAX_POINTS = 600   // zigzag points kept in memory
+
+// ---------------------------------------------------------------- pivots
+float pivotHigh = ta.pivothigh(high, leftBars, rightBars)
+float pivotLow  = ta.pivotlow(low, leftBars, rightBars)
+
+// ---------------------------------------------------------------- zigzag state (committed values of earlier bars)
+var float dirLast    = na   // direction of the latest zigzag candidate: 1 = high, -1 = low
+var float dirBefore  = na   // the one before it
+var float priceLast  = na   // price of the latest zigzag point
+var float priceBefore = na  // the one before it
+var array<float> pointDir   = array.new<float>()
+var array<float> pointPrice = array.new<float>()
+var array<int>   pointBar   = array.new<int>()
+var int llCount = 0         // LLs since the previous HH
+
+// valuewhen(not na(x), x, 1): the previous committed value, counting the current one when it exists.
+previousOf(float current, float last, float before) =>
+    na(current) ? before : last
+
+// The four zigzag points before this one, alternating direction (0.0 when one is missing).
+findPrevious(float dir) =>
+    float other = dir == 1 ? -1.0 : 1.0
+    array<float> found = array.new<float>(4, 0.0)
+    int start = array.size(pointDir) - 1
+    for step = 0 to 3
+        float target = step % 2 == 0 ? other : dir
+        if start >= 0
+            for j = start to 0
+                if bar_index - array.get(pointBar, j) > maxBack
+                    break
+                if array.get(pointDir, j) == target
+                    array.set(found, step, array.get(pointPrice, j))
+                    start := j - 1
+                    break
+    found
+
+// ---------------------------------------------------------------- this bar's zigzag point
+float dir   = not na(pivotHigh) ? 1.0 : not na(pivotLow) ? -1.0 : na
+float price = not na(pivotHigh) ? pivotHigh : not na(pivotLow) ? pivotLow : na
+float dirPrev = previousOf(dir, dirLast, dirBefore)
+
+if not na(pivotLow) and dir == -1 and dirPrev == -1 and not na(pivotHigh) and pivotHigh > previousOf(price, priceLast, priceBefore)
+    price := na
+if not na(pivotHigh) and dir == 1 and dirPrev == 1 and not na(pivotLow) and pivotLow < previousOf(price, priceLast, priceBefore)
+    price := na
+if dir == 1 and dirPrev == -1 and not na(price) and price < previousOf(price, priceLast, priceBefore)
+    dir := na
+if dir == -1 and previousOf(dir, dirLast, dirBefore) == 1 and not na(price) and price > previousOf(price, priceLast, priceBefore)
+    dir := na
+if na(dir)
+    price := na
+
+// ---------------------------------------------------------------- name the point
+bool isHH = false
+bool isHL = false
+bool isLH = false
+bool isLL = false
+if not na(price) and not na(dir)
+    array<float> earlier = findPrevious(dir)
+    float a = price
+    float b = array.get(earlier, 0)
+    float c = array.get(earlier, 1)
+    float d = array.get(earlier, 2)
+    float e = array.get(earlier, 3)
+    isHH := a > b and a > c and c > b and c > d
+    isLL := a < b and a < c and c < b and c < d
+    isHL := (a >= c and (b > c and b > d and d > c and d > e)) or (a < b and a > c and b < d)
+    isLH := (a <= c and (b < c and b < d and d < c and d < e)) or (a > b and a < c and b > d)
+
+// One label per bar; when two fit, the order is HH, LL, HL, LH (as the scanner does).
+string tag = isHH ? "HH" : isLL ? "LL" : isHL ? "HL" : isLH ? "LH" : na
+string pattern = na
+if tag == "LL"
+    llCount += 1
+if tag == "HH"
+    pattern := llCount == 3 ? "3LL-HH" : llCount == 4 ? "4LL-HH" : na
+    llCount := 0
+
+// ---------------------------------------------------------------- draw on the pivot bar
+bool shown = (tag == "HH" and showHH) or (tag == "HL" and showHL) or (tag == "LH" and showLH) or (tag == "LL" and showLL)
+if shown
+    bool atHigh = dir == 1
+    bool bullish = tag == "HH" or tag == "HL"
+    string words = showCount and not na(pattern) ? tag + "\n" + pattern : tag
+    label.new(bar_index - rightBars, atHigh ? high[rightBars] : low[rightBars], words,
+         style = atHigh ? label.style_label_down : label.style_label_up,
+         color = color.new(bullish ? upColor : downColor, 100),
+         textcolor = bullish ? upColor : downColor, size = size.small)
+
+// ---------------------------------------------------------------- commit this bar
+if not na(dir)
+    dirBefore := dirLast
+    dirLast := dir
+if not na(price)
+    priceBefore := priceLast
+    priceLast := price
+    array.push(pointDir, dir)
+    array.push(pointPrice, price)
+    array.push(pointBar, bar_index)
+    if array.size(pointDir) > MAX_POINTS
+        array.shift(pointDir)
+        array.shift(pointPrice)
+        array.shift(pointBar)
+
+// ---------------------------------------------------------------- alerts (fire when the label is confirmed)
+alertcondition(tag == "HH", "HH confirmed", "Higher high confirmed")
+alertcondition(tag == "HL", "HL confirmed", "Higher low confirmed")
+alertcondition(tag == "LH", "LH confirmed", "Lower high confirmed")
+alertcondition(tag == "LL", "LL confirmed", "Lower low confirmed")
+alertcondition(tag == "HH" and not na(pattern), "3LL-HH or 4LL-HH", "HH after 3 or 4 lower lows")
