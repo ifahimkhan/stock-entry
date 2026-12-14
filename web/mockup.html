@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Stock Entry: layout mockup</title>
+<!-- Static mockup of the proposed app shell. Sample data only, not wired to the API. -->
+<style>
+:root {
+  --page: #ffffff; --surface: #ffffff; --surface-2: #f5f7fa; --ink: #424242; --ink-2: #666666; --muted: #8f8f8f;
+  --grid: #eeeeee; --border: #e3e3e3; --wash: #f5f7fa; --action: #387ed1; --action-tint: rgba(56,126,209,.1);
+  --brand: #f0582a; --up-text: #1e8e42; --down-text: #d2423d; --good-tint: rgba(76,175,80,.12); --warn-tint: rgba(232,164,0,.14);
+  --warn-text: #a86a00; --shadow: rgba(0,0,0,.1); --overlay: rgba(0,0,0,.4);
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px;
+  --bar-h: 48px; --nav-h: 56px; --side-w: 232px; --radius: 4px;
+  --font: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+}
+:root[data-theme="dark"] {
+  --page: #191919; --surface: #1f1f1f; --surface-2: #262a30; --ink: #dedede; --ink-2: #b0b0b0; --muted: #808080;
+  --grid: #2b2b2b; --border: #333333; --wash: #262a30; --action: #5a9be6; --action-tint: rgba(90,155,230,.16);
+  --brand: #ff7043; --up-text: #66c56b; --down-text: #f0716c; --good-tint: rgba(91,184,95,.16); --warn-tint: rgba(240,180,41,.16);
+  --warn-text: #f0b429; --shadow: rgba(0,0,0,.5); --overlay: rgba(0,0,0,.6);
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { font: 13px/1.45 var(--font); color: var(--ink); background: var(--page); }
+h1, h2, h3, p { margin: 0; }
+button { font: inherit; color: inherit; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 6px 12px; cursor: pointer; }
+button:hover { background: var(--wash); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--action); outline-offset: 1px; }
+.ghost { border-color: transparent; background: transparent; }
+.icon { width: 36px; height: 36px; padding: 0; font-size: 17px; line-height: 1; border-color: transparent; background: transparent; color: var(--ink-2); }
+.primary { background: var(--action); border-color: var(--action); color: #fff; }
+.primary:hover { background: var(--action); filter: brightness(.94); }
+.up { color: var(--up-text); } .down { color: var(--down-text); } .dim { color: var(--muted); }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+[hidden] { display: none !important; }
+
+/* ---------- Shell: sidebar | (app bar / content) ---------- */
+.app { display: grid; grid-template-columns: var(--side-w) minmax(0, 1fr); height: 100vh; height: 100dvh; }
+.sidebar { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--border); background: var(--surface); }
+.brand { display: flex; align-items: center; gap: var(--s2); height: var(--bar-h); padding: 0 var(--s4); border-bottom: 1px solid var(--border); flex: none; }
+.brand h1 { font-size: 15px; font-weight: 500; }
+.live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--brand); }
+.nav { overflow-y: auto; padding: var(--s2) 0 var(--s4); flex: 1; }
+.nav-group { padding: var(--s4) var(--s4) var(--s1); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.nav-item { display: flex; justify-content: space-between; align-items: center; gap: var(--s2); width: 100%; min-height: 36px;
+  padding: 0 var(--s4); border: 0; border-left: 2px solid transparent; border-radius: 0; background: transparent; text-align: left; color: var(--ink-2); }
+.nav-item[aria-current="true"] { color: var(--brand); border-left-color: var(--brand); background: var(--wash); font-weight: 500; }
+.nav-count { font-size: 11px; color: var(--muted); }
+.side-foot { flex: none; padding: var(--s3) var(--s4); border-top: 1px solid var(--border); font-size: 11px; color: var(--muted); }
+
+.main { display: grid; grid-template-rows: var(--bar-h) minmax(0, 1fr); min-width: 0; min-height: 0; }
+.appbar { display: flex; align-items: center; gap: var(--s2); padding: 0 var(--s4); border-bottom: 1px solid var(--border); background: var(--surface); }
+.appbar-title { display: none; font-size: 15px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0; }
+.search { flex: 1; max-width: 420px; }
+.search input { width: 100%; font: inherit; color: var(--ink); background: var(--surface-2); border: 1px solid transparent; border-radius: var(--radius); padding: 7px 12px; }
+.search input:focus { background: var(--surface); border-color: var(--action); outline: none; }
+.appbar-meta { margin-left: auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.menu-btn, .search-btn, .search-close { display: none; }
+
+.content { display: grid; grid-template-columns: minmax(0, 1fr); min-height: 0; }
+body.has-detail .content { grid-template-columns: minmax(0, 3fr) minmax(360px, 2fr); }
+.pane { min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+
+/* ---------- List pane ---------- */
+.list-head { position: relative; display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; padding: var(--s4) var(--s5) var(--s2); }
+.list-head h2 { font-size: 17px; font-weight: 400; margin-right: auto; }
+.count { color: var(--muted); font-size: 13px; }
+.badge-n { display: inline-block; min-width: 16px; padding: 0 4px; margin-left: 4px; border-radius: 8px; background: var(--action); color: #fff; font-size: 11px; text-align: center; }
+.active-filters { display: flex; gap: var(--s2); flex-wrap: wrap; padding: 0 var(--s5) var(--s3); }
+.active-filters:empty { display: none; }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 4px 3px 10px; border-radius: 12px; background: var(--action-tint); color: var(--action); border: 0; font-size: 12px; }
+.note { margin: 0 var(--s5) var(--s3); padding: var(--s3); border-radius: var(--radius); background: var(--surface-2); color: var(--ink-2); font-size: 12px; }
+.subtabs { display: flex; gap: var(--s1); padding: 0 var(--s5); border-bottom: 1px solid var(--grid); }
+.subtabs button, .dtabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; padding: 8px 12px; color: var(--ink-2); white-space: nowrap; }
+.subtabs button[aria-selected="true"], .dtabs button[aria-selected="true"] { color: var(--brand); border-bottom-color: var(--brand); font-weight: 500; }
+
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: 10px var(--s3); border-bottom: 1px solid var(--grid); white-space: nowrap; text-align: left; }
+th:first-child, td:first-child { padding-left: var(--s5); }
+th:last-child, td:last-child { padding-right: var(--s5); }
+th { position: sticky; top: 0; background: var(--surface); color: var(--muted); font-weight: 400; font-size: 12px; z-index: 1; }
+th.num, td.num { text-align: right; }
+tbody tr { cursor: pointer; }
+tbody tr:hover { background: var(--wash); }
+tbody tr[aria-selected="true"] { background: var(--action-tint); }
+.tag { display: inline-block; padding: 1px 8px; border-radius: 2px; font-size: 11px; }
+.tag.good { background: var(--good-tint); color: var(--up-text); }
+.tag.warn { background: var(--warn-tint); color: var(--warn-text); }
+
+.cards { display: none; list-style: none; margin: 0; padding: 0 var(--s4) var(--s4); gap: var(--s2); }
+.card { display: grid; grid-template-columns: 1fr auto; gap: 2px var(--s3); padding: var(--s3) var(--s4); border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); cursor: pointer; }
+.card strong { font-weight: 500; font-size: 14px; }
+.card .sub { color: var(--muted); font-size: 12px; }
+
+/* ---------- Filters: popover on desktop, bottom sheet on phones ---------- */
+.filter-panel { position: absolute; right: var(--s5); top: 100%; z-index: 30; width: 320px; padding: var(--s4);
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 4px 20px var(--shadow); }
+.filter-panel h3 { font-size: 12px; font-weight: 400; color: var(--muted); margin: var(--s3) 0 var(--s2); }
+.filter-panel h3:first-child { margin-top: 0; }
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.seg button { border: 0; border-left: 1px solid var(--border); border-radius: 0; padding: 8px 4px; font-size: 12px; background: transparent; color: var(--ink-2); }
+.seg button:first-child { border-left: 0; }
+.seg button[aria-pressed="true"] { background: var(--action-tint); color: var(--action); font-weight: 500; }
+.sheet-actions { display: flex; justify-content: flex-end; gap: var(--s2); margin-top: var(--s4); }
+
+/* ---------- Detail pane ---------- */
+.detail { border-left: 1px solid var(--border); background: var(--surface); }
+body:not(.has-detail) .detail { display: none; }
+.detail-bar { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: var(--s2); padding: var(--s2) var(--s4) 0; background: var(--surface); }
+.detail-bar h2 { font-size: 18px; font-weight: 500; }
+.detail-bar .price { margin-left: auto; text-align: right; font-size: 16px; }
+.back { display: none; }
+.dtabs { position: sticky; top: 44px; z-index: 2; display: flex; gap: var(--s1); overflow-x: auto; scrollbar-width: none; padding: 0 var(--s4); background: var(--surface); border-bottom: 1px solid var(--grid); }
+.detail-body { padding: var(--s4); display: grid; gap: var(--s4); }
+.chart { width: 100%; height: 240px; border: 1px solid var(--grid); border-radius: var(--radius); }
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2); }
+.stat { padding: var(--s3); border: 1px solid var(--grid); border-radius: var(--radius); }
+.stat span { display: block; color: var(--muted); font-size: 11px; }
+.stat b { font-weight: 500; font-size: 14px; }
+
+.scrim { position: fixed; inset: 0; z-index: 40; background: var(--overlay); }
+.bottom-nav { display: none; }
+.more-menu { position: fixed; z-index: 60; right: var(--s2); bottom: calc(var(--nav-h) + var(--s2) + env(safe-area-inset-bottom)); display: grid; min-width: 200px; padding: var(--s1) 0;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 4px 20px var(--shadow); }
+.more-menu button { border: 0; border-radius: 0; text-align: left; min-height: 44px; padding: 0 var(--s4); }
+
+/* ---------- Tablet and below: sidebar becomes a drawer, detail slides over ---------- */
+@media (max-width: 1099px) {
+  .app { grid-template-columns: minmax(0, 1fr); }
+  .sidebar { position: fixed; inset: 0 auto 0 0; z-index: 50; width: min(300px, 86vw); transform: translateX(-102%); transition: transform .22s ease; }
+  body.drawer-open .sidebar { transform: none; box-shadow: 4px 0 20px var(--shadow); }
+  .nav-item { min-height: 44px; }
+  .menu-btn { display: inline-block; }
+  .content, body.has-detail .content { grid-template-columns: minmax(0, 1fr); }
+  .detail { position: fixed; inset: 0 0 0 auto; z-index: 45; width: min(560px, 100%); box-shadow: -4px 0 20px var(--shadow); }
+  .back { display: inline-block; }
+  #detail-close { display: none; }
+  th.wide, td.wide { display: none; }
+}
+
+/* ---------- Phone: one 48px bar on top, thumb bar at the bottom, cards, full-screen detail ---------- */
+@media (max-width: 699px) {
+  .appbar { padding: 0 var(--s2); }
+  .appbar-title { display: block; }
+  .search, .appbar-meta, .appbar .desk { display: none; }
+  .search-btn { display: inline-block; }
+  body.searching .search { display: block; max-width: none; }
+  body.searching .search-close { display: inline-block; }
+  body.searching .appbar-title, body.searching .menu-btn, body.searching .search-btn { display: none; }
+  .search input { font-size: 16px; } /* stops iOS zoom on focus */
+  .list-head { padding: var(--s3) var(--s4) var(--s2); }
+  .list-head h2, .list-head .filter-btn { display: none; }
+  .active-filters, .subtabs { padding-left: var(--s4); padding-right: var(--s4); }
+  .note { margin: 0 var(--s4) var(--s3); }
+  .list-pane { padding-bottom: calc(var(--nav-h) + var(--s4) + env(safe-area-inset-bottom)); }
+  .table-wrap { display: none; }
+  .cards { display: grid; padding-top: var(--s3); }
+  .detail { width: 100%; box-shadow: none; }
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .chart { height: 200px; }
+  .filter-panel { position: fixed; inset: auto 0 0 0; top: auto; z-index: 55; width: auto; border-radius: 12px 12px 0 0; border-width: 1px 0 0;
+    padding-bottom: calc(var(--s4) + env(safe-area-inset-bottom)); }
+  .seg button { min-height: 44px; }
+  .bottom-nav { position: fixed; inset: auto 0 0 0; z-index: 35; display: grid; grid-template-columns: repeat(4, 1fr); height: calc(var(--nav-h) + env(safe-area-inset-bottom));
+    padding-bottom: env(safe-area-inset-bottom); background: var(--surface); border-top: 1px solid var(--border); }
+  .bottom-nav button { display: grid; place-content: center; justify-items: center; gap: 2px; border: 0; border-radius: 0; background: transparent; font-size: 11px; color: var(--ink-2); padding: 0; }
+  .bottom-nav button span { font-size: 18px; line-height: 1; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar" id="sidebar" aria-label="Lists">
+    <div class="brand"><span class="live-dot" aria-hidden="true"></span><h1>Stock Entry</h1></div>
+    <nav class="nav" id="nav"></nav>
+    <p class="side-foot">Mockup with sample data</p>
+  </aside>
+
+  <div class="main">
+    <header class="appbar">
+      <button type="button" class="icon menu-btn" id="menu-btn" aria-label="Open lists">☰</button>
+      <span class="appbar-title" id="appbar-title"></span>
+      <form class="search" role="search" onsubmit="return false">
+        <input type="search" id="search-input" placeholder="Search symbol or name, e.g. TCS" aria-label="Find a stock">
+      </form>
+      <button type="button" class="icon search-close" id="search-close" aria-label="Close search">✕</button>
+      <button type="button" class="icon search-btn" id="search-btn" aria-label="Search">⌕</button>
+      <span class="appbar-meta">Scan of 11 Dec · 1,842 stocks</span>
+      <button type="button" class="ghost desk">TradingView</button>
+      <button type="button" class="icon desk theme-toggle" aria-label="Switch theme">☾</button>
+      <button type="button" class="primary desk">Run scan</button>
+    </header>
+
+    <div class="content">
+      <section class="pane list-pane" aria-labelledby="list-title">
+        <div class="list-head">
+          <h2><span id="list-title"></span> <span class="count" id="list-count"></span></h2>
+          <button type="button" class="ghost" id="info-btn" aria-expanded="false">ⓘ About this list</button>
+          <button type="button" class="filter-btn" id="filter-btn" aria-haspopup="dialog">Filters<span class="badge-n" id="filter-n" hidden></span></button>
+          <div class="filter-panel" id="filter-panel" role="dialog" aria-label="Filters" hidden>
+            <div id="filter-groups"></div>
+            <div class="sheet-actions">
+              <button type="button" id="filter-reset">Reset</button>
+              <button type="button" class="primary" id="filter-done">Done</button>
+            </div>
+          </div>
+        </div>
+        <div class="active-filters" id="active-filters"></div>
+        <p class="note" id="note" hidden>What the list shows and the strategy rules live here: one tap away, not always on screen.</p>
+        <div class="subtabs" role="tablist">
+          <button type="button" role="tab" aria-selected="true">Stocks</button>
+          <button type="button" role="tab" aria-selected="false">Win rate</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Stock</th><th class="wide">Sector</th><th class="num">Close</th><th class="num">Chg %</th><th class="num wide">RSI</th><th>Where</th><th>Hint</th><th class="wide">Cap</th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+        </div>
+        <ul class="cards" id="cards"></ul>
+      </section>
+
+      <section class="pane detail" id="detail" aria-label="Stock detail">
+        <div class="detail-bar">
+          <button type="button" class="icon back" id="detail-back" aria-label="Back to the list">←</button>
+          <div><h2 id="d-ticker"></h2><p class="dim" id="d-name"></p></div>
+          <div class="price"><div id="d-close"></div><div id="d-chg"></div></div>
+          <button type="button" class="icon" id="detail-close" aria-label="Close stock detail">✕</button>
+        </div>
+        <div class="dtabs" role="tablist">
+          <button type="button" role="tab" aria-selected="true">Chart</button>
+          <button type="button" role="tab" aria-selected="false">Entry</button>
+          <button type="button" role="tab" aria-selected="false">Swing 2h</button>
+          <button type="button" role="tab" aria-selected="false">Swing 1D</button>
+          <button type="button" role="tab" aria-selected="false">Fundamentals</button>
+        </div>
+        <div class="detail-body">
+          <svg class="chart" viewBox="0 0 400 200" preserveAspectRatio="none" aria-label="Price chart placeholder">
+            <polyline fill="none" stroke="var(--action)" stroke-width="2" vector-effect="non-scaling-stroke"
+              points="0,150 30,140 60,155 90,120 120,128 150,96 180,110 210,84 240,92 270,60 300,74 330,48 360,58 400,30"/>
+            <line x1="0" y1="165" x2="400" y2="45" stroke="var(--brand)" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>
+          </svg>
+          <div class="stats" id="d-stats"></div>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<nav class="bottom-nav" aria-label="Main">
+  <button type="button" id="bn-lists"><span>☰</span>Lists</button>
+  <button type="button" id="bn-search"><span>⌕</span>Search</button>
+  <button type="button" id="bn-filter"><span>⚙</span>Filter</button>
+  <button type="button" id="bn-more"><span>⋯</span>More</button>
+</nav>
+<div class="more-menu" id="more-menu" hidden>
+  <button type="button">Run scan</button>
+  <button type="button">TradingView login</button>
+  <button type="button" class="theme-toggle">Switch theme</button>
+</div>
+<div class="scrim" id="scrim" hidden></div>
+
+<script>
+// Sample data only: the real app fills these from the scan.
+const GROUPS = [
+  { name: "Entries", views: [["Entry today", 18], ["Zone Entry 5+LL", 9], ["Pullback in Uptrend", 27], ["Gap up", 6]] },
+  { name: "Parallel Channel 1D", views: [["All", 64], ["Ascending", 31], ["Descending", 22], ["Sideways", 11]] },
+  { name: "Parallel Channel 2h", views: [["Ascending", 42]] },
+  { name: "Swing", views: [["Swing 2h", 35], ["Swing 1D", 48]] },
+  { name: "Model", views: [["ML scores", 120]] },
+];
+const FILTERS = [
+  { key: "cap", label: "Market cap", options: ["All caps", "Large", "Mid", "Small"] },
+  { key: "tf", label: "Timeframe", options: ["2h", "1D"] },
+  { key: "pattern", label: "Lower lows before the HH", options: ["All", "3LL-HH", "4LL-HH"] },
+];
+const STOCKS = [
+  ["TCS", "Tata Consultancy Services", "IT", 4012.35, 1.24, 58.2, "Near lower line", "E1 near", "Large"],
+  ["INFY", "Infosys", "IT", 1876.10, 0.62, 54.7, "Mid channel", "", "Large"],
+  ["RELIANCE", "Reliance Industries", "Energy", 1298.45, -0.38, 47.9, "Near lower line", "E2 near", "Large"],
+  ["HDFCBANK", "HDFC Bank", "Banks", 1764.90, 0.91, 61.3, "Near upper line", "", "Large"],
+  ["PERSISTENT", "Persistent Systems", "IT", 6120.00, 2.85, 66.1, "Above upper line", "", "Mid"],
+  ["POLYCAB", "Polycab India", "Capital goods", 7044.25, -1.12, 44.0, "Near lower line", "E1 near", "Mid"],
+  ["DIXON", "Dixon Technologies", "Electronics", 15980.50, 1.76, 59.8, "Mid channel", "", "Mid"],
+  ["KPITTECH", "KPIT Technologies", "IT", 1422.70, 0.34, 51.2, "Near lower line", "E2 near", "Mid"],
+  ["CDSL", "Central Depository Services", "Financials", 1688.15, -0.74, 45.5, "Mid channel", "", "Small"],
+  ["IEX", "Indian Energy Exchange", "Utilities", 176.42, 0.18, 49.3, "Near lower line", "E1 near", "Small"],
+  ["TANLA", "Tanla Platforms", "IT", 702.85, -2.05, 38.6, "Near lower line", "", "Small"],
+  ["BSE", "BSE Ltd", "Financials", 5310.60, 3.12, 71.4, "Above upper line", "", "Mid"],
+].map(([ticker, name, sector, close, chg, rsi, where, hint, cap]) => ({ ticker, name, sector, close, chg, rsi, where, hint, cap }));
+
+const DEFAULTS = Object.freeze({ cap: "All caps", tf: "2h", pattern: "All" });
+let state = { group: "Parallel Channel 2h", view: "Ascending", filters: DEFAULTS, ticker: null };
+
+const $ = (id) => document.getElementById(id);
+const el = (tag, attrs = {}, children = []) => {
+  const node = document.createElement(tag);
+  Object.entries(attrs).forEach(([k, v]) => (k === "text" ? (node.textContent = v) : node.setAttribute(k, v)));
+  [].concat(children).forEach((c) => node.append(c));
+  return node;
+};
+const price = (n) => n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const pct = (n) => `${n > 0 ? "+" : ""}${n.toFixed(2)}%`;
+const setState = (patch) => { state = { ...state, ...patch }; render(); };
+const setOverlay = (name, on) => {
+  document.body.classList.toggle(name, on);
+  $("scrim").hidden = !document.body.classList.contains("drawer-open") && $("filter-panel").hidden && $("more-menu").hidden;
+};
+const closeOverlays = () => { $("filter-panel").hidden = true; $("more-menu").hidden = true; setOverlay("drawer-open", false); };
+
+function renderNav() {
+  $("nav").replaceChildren(...GROUPS.flatMap((g) => [
+    el("div", { class: "nav-group", text: g.name }),
+    ...g.views.map(([view, count]) => {
+      const current = g.name === state.group && view === state.view;
+      const btn = el("button", { type: "button", class: "nav-item", "aria-current": String(current) },
+        [el("span", { text: view }), el("span", { class: "nav-count", text: String(count) })]);
+      btn.addEventListener("click", () => { closeOverlays(); setState({ group: g.name, view, ticker: null }); });
+      return btn;
+    }),
+  ]));
+}
+
+function renderFilters() {
+  $("filter-groups").replaceChildren(...FILTERS.flatMap((f) => [
+    el("h3", { text: f.label }),
+    el("div", { class: "seg", role: "group", "aria-label": f.label }, f.options.map((opt) => {
+      const btn = el("button", { type: "button", "aria-pressed": String(state.filters[f.key] === opt), text: opt });
+      btn.addEventListener("click", () => setState({ filters: { ...state.filters, [f.key]: opt } }));
+      return btn;
+    })),
+  ]));
+  const active = FILTERS.filter((f) => state.filters[f.key] !== DEFAULTS[f.key]);
+  $("filter-n").hidden = active.length === 0;
+  $("filter-n").textContent = String(active.length);
+  $("active-filters").replaceChildren(...active.map((f) => {
+    const pill = el("button", { type: "button", class: "pill", "aria-label": `Remove filter ${state.filters[f.key]}` },
+      [state.filters[f.key], el("span", { "aria-hidden": "true", text: "✕" })]);
+    pill.addEventListener("click", () => setState({ filters: { ...state.filters, [f.key]: DEFAULTS[f.key] } }));
+    return pill;
+  }));
+}
+
+function renderList() {
+  const cap = state.filters.cap;
+  const shown = STOCKS.filter((s) => cap === "All caps" || s.cap === cap);
+  const title = `${state.group} · ${state.view}`;
+  $("list-title").textContent = title;
+  $("list-count").textContent = `(${shown.length})`;
+  $("appbar-title").textContent = `${state.view} (${shown.length})`;
+  const hintTag = (s) => (s.hint ? el("span", { class: `tag ${s.hint.startsWith("E1") ? "good" : "warn"}`, text: s.hint }) : "");
+  const open = (s) => () => setState({ ticker: s.ticker });
+  $("rows").replaceChildren(...shown.map((s) => {
+    const tr = el("tr", { tabindex: "0", "aria-selected": String(s.ticker === state.ticker) }, [
+      el("td", {}, el("strong", { text: s.ticker })), el("td", { class: "wide dim", text: s.sector }),
+      el("td", { class: "num", text: price(s.close) }), el("td", { class: `num ${s.chg >= 0 ? "up" : "down"}`, text: pct(s.chg) }),
+      el("td", { class: "num wide", text: s.rsi.toFixed(1) }), el("td", { text: s.where }), el("td", {}, hintTag(s)),
+      el("td", { class: "wide dim", text: s.cap }),
+    ]);
+    tr.addEventListener("click", open(s));
+    tr.addEventListener("keydown", (e) => { if (e.key === "Enter") open(s)(); });
+    return tr;
+  }));
+  $("cards").replaceChildren(...shown.map((s) => {
+    const li = el("li", { class: "card", tabindex: "0" }, [
+      el("strong", { text: s.ticker }), el("span", { class: "num", text: price(s.close) }),
+      el("span", { class: "sub", text: `${s.where} · ${s.cap}` }), el("span", { class: `num ${s.chg >= 0 ? "up" : "down"}`, text: pct(s.chg) }),
+      el("span", {}, hintTag(s)),
+    ]);
+    li.addEventListener("click", open(s));
+    return li;
+  }));
+}
+
+function renderDetail() {
+  const s = STOCKS.find((x) => x.ticker === state.ticker);
+  document.body.classList.toggle("has-detail", Boolean(s));
+  if (!s) return;
+  $("d-ticker").textContent = s.ticker;
+  $("d-name").textContent = `${s.name} · ${s.sector}`;
+  $("d-close").textContent = price(s.close);
+  $("d-chg").textContent = pct(s.chg);
+  $("d-chg").className = s.chg >= 0 ? "up" : "down";
+  const stats = [["Where", s.where], ["Hint", s.hint || "None"], ["RSI", s.rsi.toFixed(1)], ["Cap", s.cap], ["Entry 1", price(s.close * 0.97)], ["Entry 2", price(s.close * 0.94)]];
+  $("d-stats").replaceChildren(...stats.map(([k, v]) => el("div", { class: "stat" }, [el("span", { text: k }), el("b", { text: v })])));
+}
+
+function render() { renderNav(); renderFilters(); renderList(); renderDetail(); }
+
+const toggleFilter = () => { const show = $("filter-panel").hidden; closeOverlays(); $("filter-panel").hidden = !show; setOverlay("x", false); };
+const toggleTheme = () => { const root = document.documentElement; root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark"; };
+$("menu-btn").addEventListener("click", () => setOverlay("drawer-open", true));
+$("bn-lists").addEventListener("click", () => { closeOverlays(); setOverlay("drawer-open", true); });
+$("filter-btn").addEventListener("click", toggleFilter);
+$("bn-filter").addEventListener("click", toggleFilter);
+$("filter-done").addEventListener("click", closeOverlays);
+$("filter-reset").addEventListener("click", () => setState({ filters: DEFAULTS }));
+$("bn-more").addEventListener("click", () => { const show = $("more-menu").hidden; closeOverlays(); $("more-menu").hidden = !show; setOverlay("x", false); });
+$("scrim").addEventListener("click", closeOverlays);
+$("search-btn").addEventListener("click", () => { document.body.classList.add("searching"); $("search-input").focus(); });
+$("bn-search").addEventListener("click", () => { closeOverlays(); document.body.classList.add("searching"); $("search-input").focus(); });
+$("search-close").addEventListener("click", () => document.body.classList.remove("searching"));
+$("info-btn").addEventListener("click", () => { $("note").hidden = !$("note").hidden; $("info-btn").setAttribute("aria-expanded", String(!$("note").hidden)); });
+$("detail-close").addEventListener("click", () => setState({ ticker: null }));
+$("detail-back").addEventListener("click", () => setState({ ticker: null }));
+document.querySelectorAll(".theme-toggle").forEach((b) => b.addEventListener("click", () => { toggleTheme(); closeOverlays(); }));
+document.querySelectorAll("[role=tablist]").forEach((list) => list.addEventListener("click", (e) => {
+  if (e.target.getAttribute("role") !== "tab") return;
+  list.querySelectorAll("[role=tab]").forEach((t) => t.setAttribute("aria-selected", String(t === e.target)));
+}));
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeOverlays(); });
+// mockup.html#TCS opens that stock straight away (handy for screenshots).
+const wanted = decodeURIComponent(location.hash.slice(1)).toUpperCase();
+if (STOCKS.some((s) => s.ticker === wanted)) state = { ...state, ticker: wanted };
+render();
+</script>
+</body>
+</html>
