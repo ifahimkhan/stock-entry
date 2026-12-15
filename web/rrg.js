@@ -1,4 +1,4 @@
-/** Sector rotation graph of the dashboard: NSE sector indices against the Nifty 50, week by week.
+/** Sector rotation graph of the dashboard: NSE sector indices against the Nifty 50, week by week or day by day.
  *  The server works out the numbers (stock_entry/rrg.py); rrgmath.js holds the arithmetic of the drawing. */
 import { el, formatDate } from "./format.js";
 import { CENTRE, QUADRANTS, axisRange, placeLabels, pointAt, quadrantOf, tableRows, ticksOf, trailAt, turnsOf } from "./rrgmath.js";
@@ -8,9 +8,15 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 const WIDE = { width: 640, height: 460, left: 46, right: 626, top: 14, bottom: 418 };
 const NARROW = { width: 360, height: 372, left: 34, right: 352, top: 12, bottom: 332 };
 const NARROW_BELOW_PX = 520;
-const TAIL_WEEKS = 6;         // how far back each trail reaches
+const TAIL_WEEKS = 6;         // how far back each trail reaches, in weeks (or days)
 const INTRO_WEEKS = 10;       // played once when the graph first shows
-const STEP_MS = 420;          // one week of play
+const STEP_MS = 420;          // one week (or day) of play
+/** The time units of the graph, the default first: `value` is what the server is asked for. */
+const TIME_UNITS = [
+  { value: "weekly", option: "Weekly", one: "week", many: "weeks", slider: "Week", when: (date) => `Week ending ${date}`, spoken: (date) => `week ending ${date}` },
+  { value: "daily", option: "Daily", one: "day", many: "days", slider: "Day", when: (date) => date, spoken: (date) => date },
+];
+const unitOf = (timeframe) => TIME_UNITS.find((unit) => unit.value === timeframe) || TIME_UNITS[0];
 const LABEL = { gap: 9, height: 12, charWidth: 6.3, pad: 4 };
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 /** Where each quadrant's name sits in the plot. */
@@ -60,8 +66,10 @@ function frame(range, toX, toY, PLOT) {
   ];
 }
 
-/** Builds the graph for `data` inside `card` and returns nothing: its controls keep it going. */
-function drawGraph(card, data) {
+/** Builds the graph for `data` inside `card` and returns nothing: its controls keep it going.
+ *  `picker` is the time unit dropdown, put next to the play controls. */
+function drawGraph(card, data, picker) {
+  const unit = unitOf(data.timeframe);
   const sectors = data.sectors;
   const lastWeek = data.dates.length - 1;
   const range = axisRange(sectors);
@@ -88,7 +96,7 @@ function drawGraph(card, data) {
   ]);
 
   const playButton = el("button", { type: "button", class: "rrg-play" });
-  const slider = el("input", { type: "range", class: "rrg-slider", min: "0", max: String(lastWeek), step: "1", "aria-label": "Week" });
+  const slider = el("input", { type: "range", class: "rrg-slider", min: "0", max: String(lastWeek), step: "1", "aria-label": unit.slider });
   const weekText = el("span", { class: "rrg-week", "aria-live": "off" });
   const turnsText = el("p", { class: "rrg-turns" });
   const tableBody = el("tbody");
@@ -126,14 +134,14 @@ function drawGraph(card, data) {
     const week = Math.round(position);
     const rows = tableRows(sectors, week, TAIL_WEEKS);
     slider.value = String(week);
-    slider.setAttribute("aria-valuetext", `Week ending ${formatDate(data.dates[week], true)}`);
-    weekText.textContent = `Week ending ${formatDate(data.dates[week], true)}`;
+    slider.setAttribute("aria-valuetext", unit.when(formatDate(data.dates[week], true)));
+    weekText.textContent = unit.when(formatDate(data.dates[week], true));
     const turns = turnsOf(sectors, week, TAIL_WEEKS);
     turnsText.replaceChildren(
-      el("span", {}, [el("strong", { text: "Turned up " }), el("span", { text: `(into Improving or Leading in ${TAIL_WEEKS} weeks): ${listText(turns.up)}.` })]),
+      el("span", {}, [el("strong", { text: "Turned up " }), el("span", { text: `(into Improving or Leading in ${TAIL_WEEKS} ${unit.many}): ${listText(turns.up)}.` })]),
       el("span", {}, [el("strong", { text: "Turned down " }), el("span", { text: `(into Weakening or Lagging): ${listText(turns.down)}.` })]),
     );
-    plot.setAttribute("aria-label", `Sector rotation against the ${data.benchmark}, week ending ${formatDate(data.dates[week], true)}. `
+    plot.setAttribute("aria-label", `Sector rotation against the ${data.benchmark}, ${unit.spoken(formatDate(data.dates[week], true))}. `
       + rows.map((row) => `${row.name}: ${row.to}`).join(", "));
     marks.forEach((mark) => {
       const at = mark.sector.points[week];
@@ -214,8 +222,8 @@ function drawGraph(card, data) {
   const missing = data.missing.length ? ` No data for: ${data.missing.join(", ")}.` : "";
   card.replaceChildren(
     el("h3", { class: "dash-card-title", text: `Sector rotation against the ${data.benchmark}` }),
-    el("p", { class: "dash-card-note", text: `NSE sector indices, weekly. Each trail is the last ${TAIL_WEEKS} weeks; the dot is the week shown.${missing}` }),
-    el("div", { class: "rrg-controls" }, [playButton, slider, weekText]),
+    el("p", { class: "dash-card-note", text: `NSE sector indices, ${unit.value}. Each trail is the last ${TAIL_WEEKS} ${unit.many}; the dot is the ${unit.one} shown.${missing}` }),
+    el("div", { class: "rrg-controls" }, [picker, playButton, slider, weekText]),
     el("div", { class: "rrg-body" }, [
       plot,
       el("div", { class: "rrg-side" }, [
@@ -225,12 +233,12 @@ function drawGraph(card, data) {
           el("dd", { text: quadrant.reading }),
         ])),
         el("p", { class: "rrg-method", text: "Sectors tend to move clockwise: Leading, Weakening, Lagging, Improving. "
-          + `RS-Ratio and RS-Momentum follow the RRG method over ${data.window} weeks; the published JdK formulas are not public, `
+          + `RS-Ratio and RS-Momentum follow the RRG method over ${data.window} ${unit.many}; the published JdK formulas are not public, `
           + "so values are close to a licensed RRG chart, not identical. A reading aid, not a recommendation." }),
       ]),
     ]),
     el("div", { class: "table-wrap rrg-table-wrap" }, [el("table", { class: "rrg-table" }, [
-      el("thead", {}, [el("tr", {}, ["Sector", "Quadrant", "RS-Ratio", "RS-Momentum", `Over ${TAIL_WEEKS} weeks`].map((text, index) => (
+      el("thead", {}, [el("tr", {}, ["Sector", "Quadrant", "RS-Ratio", "RS-Momentum", `Over ${TAIL_WEEKS} ${unit.many}`].map((text, index) => (
         el("th", { scope: "col", class: index === 2 || index === 3 ? "num" : "", text }))))]),
       tableBody,
     ])]),
@@ -243,24 +251,37 @@ function drawGraph(card, data) {
 }
 
 /**
- * @param {() => Promise<object>} load asks the server for the graph's data
+ * @param {(timeframe: string) => Promise<object>} load asks the server for the graph's data in a time unit ("weekly" or "daily")
  * @returns {{ node: HTMLElement, show: () => void }} the card to put in the dashboard, and what to call when the
  *          dashboard is shown: the data is asked for once, the first time
  */
 export function createRrgCard(load) {
   const node = el("section", { class: "dash-card dash-wide rrg-card", "aria-label": "Sector rotation" });
   let asked = false;
-  const message = (text, retry) => node.replaceChildren(
+  let timeframe = TIME_UNITS[0].value;
+  let request = 0;   // of the latest load: an answer to an earlier one is dropped
+  /** The time unit dropdown. Built again with each drawing; `refocus` gives it the keyboard focus back. */
+  const picker = (refocus) => {
+    const select = el("select", { onchange: () => { timeframe = select.value; fetchData(true); } },
+      TIME_UNITS.map((unit) => el("option", { value: unit.value, text: unit.option })));
+    select.value = timeframe;
+    if (refocus) queueMicrotask(() => select.focus({ preventScroll: true }));
+    return el("label", { class: "rrg-timeframe" }, [el("span", { text: "Time unit" }), select]);
+  };
+  const message = (text, retry, refocus) => node.replaceChildren(
     el("h3", { class: "dash-card-title", text: "Sector rotation against the Nifty 50" }),
     el("p", { class: "dash-empty", role: retry ? "alert" : null, text }),
-    retry ? el("button", { type: "button", onclick: retry, text: "Try again" }) : null,
+    retry ? el("div", { class: "rrg-controls" }, [picker(refocus), el("button", { type: "button", onclick: () => retry(false), text: "Try again" })]) : null,
   );
-  const fetchData = async () => {
+  const fetchData = async (refocus = false) => {
+    request += 1;
+    const mine = request;
     message("Loading sector index prices…");
     try {
-      drawGraph(node, await load());
+      const data = await load(timeframe);
+      if (mine === request) drawGraph(node, data, picker(refocus));
     } catch (error) {
-      message(error instanceof Error ? error.message : "The sector rotation graph could not be loaded.", fetchData);
+      if (mine === request) message(error instanceof Error ? error.message : "The sector rotation graph could not be loaded.", fetchData, refocus);
     }
   };
   return {
@@ -268,7 +289,7 @@ export function createRrgCard(load) {
     show: () => {
       if (asked) return;
       asked = true;
-      fetchData();
+      fetchData(false);
     },
   };
 }

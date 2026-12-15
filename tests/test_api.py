@@ -213,6 +213,25 @@ def test_rrg_endpoint_returns_the_sector_trails(settings: Settings) -> None:
     assert sector["quadrant"] in {"Leading", "Weakening"} and sector["points"][-1]["ratio"] > 100
 
 
+def test_rrg_endpoint_takes_the_time_unit(settings: Settings) -> None:
+    def daily_bars(symbols: list[str]) -> dict[str, pd.DataFrame]:
+        from stock_entry.rrg import BENCHMARK, SECTOR_INDICES
+
+        days = pd.bdate_range("2025-01-01", periods=400)
+        data = {BENCHMARK.symbol: pd.DataFrame({"Date": days, "Close": 100.0}),
+                SECTOR_INDICES[0].symbol: pd.DataFrame({"Date": days, "Close": [100 * 1.002 ** n for n in range(400)]})}
+        return {symbol: data[symbol] for symbol in symbols if symbol in data}
+
+    client = create_app(settings, fetch=daily_bars, fetch_fundamentals=fake_fundamentals).test_client()
+    by_day = client.get("/api/rrg?timeframe=daily").get_json()["data"]
+    weekly = client.get("/api/rrg").get_json()["data"]
+    assert by_day["timeframe"] == "daily" and weekly["timeframe"] == "weekly"
+    gap = pd.to_datetime(by_day["dates"]).to_series().diff().dt.days.max()
+    assert gap <= 3 < pd.to_datetime(weekly["dates"]).to_series().diff().dt.days.max()
+    refused = client.get("/api/rrg?timeframe=monthly")
+    assert refused.status_code == 400 and "timeframe" in refused.get_json()["error"]
+
+
 def test_rrg_endpoint_says_so_when_prices_cannot_be_had(client: FlaskClient, settings: Settings) -> None:
     body = client.get("/api/rrg")   # the usual test fetch knows no index
     assert body.status_code == 502 and "Nifty 50" in body.get_json()["error"]

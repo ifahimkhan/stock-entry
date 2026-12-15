@@ -68,7 +68,7 @@ export const getMriZoneResults = () => request("mri_zone_results");
 export const getHhHlStatus = () => request("hh_hl_status");
 export const getHhHlResults = () => request("hh_hl_results");
 export const getMlPredictions = () => request("ml_predictions");
-export const getRrg = () => request("rrg");
+export const getRrg = (timeframe = "weekly") => request("rrg", { timeframe });
 
 // The live site is shared by every visitor, so it never takes a TradingView login from the page:
 // there the login comes from the Streamlit secrets (TV_USERNAME / TV_PASSWORD). The server refuses these too.

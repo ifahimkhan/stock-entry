@@ -14,7 +14,7 @@ from stock_entry.config import Settings
 from stock_entry.fundamentals import FetchOne
 from stock_entry.history import StockNotFoundError
 from stock_entry.market_data import MarketDataError
-from stock_entry.rrg import RrgError
+from stock_entry.rrg import TIMEFRAMES, RrgError
 from stock_entry.services import Fetch, build_services
 from stock_entry.tickers import InvalidSymbolError, normalize_symbol
 from stock_entry.tv_login import TradingViewLogin, TradingViewLoginError
@@ -174,9 +174,12 @@ def create_app(settings: Settings, fetch: Fetch | None = None,
 
     @app.get("/api/rrg")
     def get_rrg() -> tuple[Response, int]:
-        """Sector indices against the Nifty 50 for the dashboard's rotation graph."""
+        """Sector indices against the Nifty 50 for the dashboard's rotation graph (?timeframe=weekly|daily)."""
+        timeframe = request.args.get("timeframe", TIMEFRAMES[0])
+        if timeframe not in TIMEFRAMES:
+            return _fail(f"timeframe must be one of: {', '.join(TIMEFRAMES)}.", 400)
         try:
-            return _ok(services.rrg.get())
+            return _ok(services.rrg.get(timeframe))
         except MarketDataError as exc:
             logger.error("Index price download failed: %s", exc)
             return _fail("Could not reach Yahoo Finance. Check the internet connection and try again.", 502)
