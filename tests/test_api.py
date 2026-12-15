@@ -230,6 +230,31 @@ def test_rrg_endpoint_takes_the_time_unit(settings: Settings) -> None:
     assert gap <= 3 < pd.to_datetime(weekly["dates"]).to_series().diff().dt.days.max()
     refused = client.get("/api/rrg?timeframe=monthly")
     assert refused.status_code == 400 and "timeframe" in refused.get_json()["error"]
+    scored = client.get("/api/rrg?formula=zscore").get_json()["data"]
+    assert scored["formula"] == "zscore" and weekly["formula"] == "ratio"
+    refused = client.get("/api/rrg?formula=jdk")
+    assert refused.status_code == 400 and "formula" in refused.get_json()["error"]
+
+
+def test_sector_breadth_endpoint(settings: Settings, tmp_path: Path) -> None:
+    from stock_entry.rrg import SECTOR_INDICES
+
+    index = SECTOR_INDICES[0]
+    members = tmp_path / "sector_members.csv"
+    members.write_text(f"index,sector,symbol\n{index.symbol},{index.name},UP.NS\n{index.symbol},{index.name},DOWN.NS\n", encoding="utf-8")
+    days = pd.bdate_range("2025-01-01", periods=260)
+    bars = {"UP.NS": pd.DataFrame({"Date": days, "Close": [100 * 1.002 ** n for n in range(260)]}),
+            "DOWN.NS": pd.DataFrame({"Date": days, "Close": [100 * 0.998 ** n for n in range(260)]})}
+    with_members = replace(settings, sector_members_path=members)
+    client = create_app(with_members, fetch=lambda symbols: {s: bars[s] for s in symbols if s in bars},
+                        fetch_fundamentals=fake_fundamentals).test_client()
+    data = client.get("/api/sector-breadth").get_json()["data"]
+    assert data["sectors"][0]["name"] == index.name
+    assert data["sectors"][0]["averages"]["50"] == {"above": 1, "counted": 2, "pct": 50.0}
+
+    none = create_app(replace(settings, sector_members_path=tmp_path / "absent.csv"), fetch=lambda symbols: {},
+                      fetch_fundamentals=fake_fundamentals).test_client().get("/api/sector-breadth")
+    assert none.status_code == 502 and "sector_breadth" in none.get_json()["error"]
 
 
 def test_rrg_endpoint_says_so_when_prices_cannot_be_had(client: FlaskClient, settings: Settings) -> None:

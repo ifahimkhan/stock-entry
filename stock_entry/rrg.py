@@ -17,6 +17,14 @@ approximation, so the picture matches a licensed RRG chart in shape but not to t
 
 The same look-back, smoothing and trail length are used for both time units: weekly counts them in weeks,
 daily in trading days.
+
+A second formula, "zscore", puts every sector on one scale by dividing by its own variation:
+
+    RS-Ratio    = 100 + (RS - its average over `window` bars) / its standard deviation over `window` bars
+    RS-Momentum = 100 + (RS-Ratio - its average) / its standard deviation, over `window` bars
+
+A value is then a number of standard deviations from 100, not a percentage: a calm sector (FMCG) and a
+volatile one (Metal) reach equally far from the centre. What is lost is the size of the out-performance.
 """
 from __future__ import annotations
 
@@ -36,6 +44,10 @@ WEEK_END = "W-FRI"
 WEEKLY = "weekly"
 DAILY = "daily"
 TIMEFRAMES: tuple[str, ...] = (WEEKLY, DAILY)   # the time units the page offers, the default first
+RATIO = "ratio"       # value against its moving average, in percent
+ZSCORE = "zscore"     # value against its moving average, in standard deviations
+FORMULAS: tuple[str, ...] = (RATIO, ZSCORE)     # the default first
+FLAT_SHARE = 1e-9     # a standard deviation under this share of the average is "no variation": the centre
 MAX_CARRIED_WEEKS = 1   # a sector with no bar in a week (or day) keeps its last close for this many bars
 DEGRADED_CACHE_SECONDS = 60   # an answer with sectors missing is asked for again soon
 Fetch = Callable[[list[str]], dict[str, pd.DataFrame]]
@@ -74,17 +86,33 @@ def quadrant(ratio: float, momentum: float) -> str:
     return "Improving" if momentum >= CENTRE else "Lagging"
 
 
+def _zscore(values: pd.Series, window: int) -> pd.Series:
+    """CENTRE plus the distance of each value from its rolling average, in rolling standard deviations.
+    A stretch without variation sits on the centre (it would divide by zero)."""
+    mean = values.rolling(window).mean()
+    deviation = values.rolling(window).std(ddof=0)
+    flat = deviation <= FLAT_SHARE * mean.abs()
+    scored = CENTRE + (values - mean) / deviation.where(~flat)
+    return scored.where(~flat, CENTRE).where(mean.notna())
+
+
 def relative_rotation(sector: pd.Series, benchmark: pd.Series, window: int = WINDOW_WEEKS,
-                      smooth: int = SMOOTH_WEEKS) -> pd.DataFrame:
+                      smooth: int = SMOOTH_WEEKS, formula: str = RATIO) -> pd.DataFrame:
     """RS-Ratio and RS-Momentum per bar (columns `ratio`, `momentum`), NaN until there is enough history.
 
-    `sector` and `benchmark` are closes on the same index.
+    `sector` and `benchmark` are closes on the same index. `formula` is "ratio" or "zscore" (module docstring).
     """
+    if formula not in FORMULAS:
+        raise ValueError(f"formula must be one of {', '.join(FORMULAS)}, not {formula!r}")
     raw = sector / benchmark
     # ewm carries its last value over a gap; a week without a price must stay empty, not look measured
     strength = raw.ewm(span=smooth, adjust=False).mean().where(raw.notna())
-    ratio = CENTRE * strength / strength.rolling(window).mean()
-    momentum = CENTRE * ratio / ratio.rolling(window).mean()
+    if formula == ZSCORE:
+        ratio = _zscore(strength, window)
+        momentum = _zscore(ratio, window)
+    else:
+        ratio = CENTRE * strength / strength.rolling(window).mean()
+        momentum = CENTRE * ratio / ratio.rolling(window).mean()
     return pd.DataFrame({"ratio": ratio, "momentum": momentum})
 
 
@@ -127,11 +155,12 @@ def _points(rotation: pd.DataFrame, shown: pd.Series) -> list[dict[str, Any]]:
 
 
 def build_rrg(frames: dict[str, pd.DataFrame], trail: int = TRAIL_WEEKS, window: int = WINDOW_WEEKS,
-              timeframe: str = WEEKLY) -> dict[str, Any]:
+              timeframe: str = WEEKLY, formula: str = RATIO) -> dict[str, Any]:
     """The graph's data from daily (or weekly) bars per symbol, as download_history returns them.
 
     `timeframe` is the time unit of one point: "weekly" (the last close of each week) or "daily" (every
-    trading day, which needs daily bars). `trail` and `window` count that unit.
+    trading day, which needs daily bars). `trail` and `window` count that unit. `formula` is "ratio" or
+    "zscore" (module docstring).
 
     The benchmark's weeks (days) are those of the graph: every sector is lined up on them, so one index that
     Yahoo serves a day late does not shift or drop the others. A sector without a bar in a week (day) carries
@@ -140,6 +169,8 @@ def build_rrg(frames: dict[str, pd.DataFrame], trail: int = TRAIL_WEEKS, window:
     """
     if timeframe not in TIMEFRAMES:
         raise ValueError(f"timeframe must be one of {', '.join(TIMEFRAMES)}, not {timeframe!r}")
+    if formula not in FORMULAS:
+        raise ValueError(f"formula must be one of {', '.join(FORMULAS)}, not {formula!r}")
     if BENCHMARK.symbol not in frames:
         raise RrgError(f"No prices came back for the {BENCHMARK.name}, the benchmark of the graph.")
     benchmark = _closes(frames[BENCHMARK.symbol], timeframe)
@@ -154,7 +185,7 @@ def build_rrg(frames: dict[str, pd.DataFrame], trail: int = TRAIL_WEEKS, window:
             missing.append(index.name)
             continue
         closes = _closes(frames[index.symbol], timeframe).reindex(benchmark.index).ffill(limit=MAX_CARRIED_WEEKS)
-        rotation = relative_rotation(closes, benchmark, window).reindex(weeks)
+        rotation = relative_rotation(closes, benchmark, window, formula=formula).reindex(weeks)
         if rotation.isna().any().any():
             missing.append(index.name)
             continue
@@ -164,35 +195,46 @@ def build_rrg(frames: dict[str, pd.DataFrame], trail: int = TRAIL_WEEKS, window:
     if not sectors:
         raise RrgError("Not enough price history came back for any sector index.")
     dates = [shown[week].strftime("%Y-%m-%d") for week in weeks]
-    return {"benchmark": BENCHMARK.name, "timeframe": timeframe, "window": window, "as_of": dates[-1],
+    return {"benchmark": BENCHMARK.name, "timeframe": timeframe, "formula": formula, "window": window, "as_of": dates[-1],
             "dates": dates, "sectors": sectors, "missing": missing}
 
 
 class RrgService:
-    """Downloads the index prices and keeps the answer for `cache_seconds`: index prices change once a day,
-    and every open dashboard asks for the same graph. Each time unit has its own kept answer. An answer with
-    sectors missing (Yahoo sent only part) is kept for a minute only. One download at a time: callers that
-    arrive during it wait for its answer."""
+    """Downloads the index prices and keeps them for `cache_seconds`: index prices change once a day, and
+    every open dashboard asks for the same graph. One download serves every time unit and formula; each of
+    those answers is worked out once and kept. Prices with sectors missing (Yahoo sent only part) are kept
+    for a minute only. One download at a time: callers that arrive during it wait for its answer."""
 
     def __init__(self, fetch: Fetch, cache_seconds: int, clock: Callable[[], float] = time.monotonic) -> None:
         self._fetch = fetch
         self._cache_seconds = cache_seconds
         self._clock = clock
         self._lock = threading.Lock()
-        self._cached: dict[str, tuple[float, dict[str, Any]]] = {}
+        self._frames: tuple[float, dict[str, pd.DataFrame]] | None = None
+        self._built: dict[tuple[str, str], dict[str, Any]] = {}
 
-    def get(self, timeframe: str = WEEKLY) -> dict[str, Any]:
+    def get(self, timeframe: str = WEEKLY, formula: str = RATIO) -> dict[str, Any]:
         """Raises MarketDataError when Yahoo cannot be reached, RrgError when too little came back and
-        ValueError for an unknown `timeframe`. A failure is not kept: the next call tries again."""
+        ValueError for an unknown `timeframe` or `formula`. A failure is not kept: the next call tries again."""
         if timeframe not in TIMEFRAMES:
             raise ValueError(f"timeframe must be one of {', '.join(TIMEFRAMES)}, not {timeframe!r}")
+        if formula not in FORMULAS:
+            raise ValueError(f"formula must be one of {', '.join(FORMULAS)}, not {formula!r}")
+        key = (timeframe, formula)
         with self._lock:
-            if timeframe in self._cached:
-                kept_at, kept = self._cached[timeframe]
-                keep_for = min(self._cache_seconds, DEGRADED_CACHE_SECONDS) if kept["missing"] else self._cache_seconds
-                if self._clock() - kept_at < keep_for:
-                    return kept
+            if self._frames is not None:
+                kept_at, frames = self._frames
+                age = self._clock() - kept_at
+                if age < self._cache_seconds:
+                    kept = self._built.get(key)
+                    if kept is None:
+                        kept = build_rrg(frames, timeframe=timeframe, formula=formula)
+                        self._built = {**self._built, key: kept}
+                    if not kept["missing"] or age < DEGRADED_CACHE_SECONDS:
+                        return kept
             symbols = [BENCHMARK.symbol, *(index.symbol for index in SECTOR_INDICES)]
-            result = build_rrg(self._fetch(symbols), timeframe=timeframe)
-            self._cached = {**self._cached, timeframe: (self._clock(), result)}
+            frames = self._fetch(symbols)
+            result = build_rrg(frames, timeframe=timeframe, formula=formula)
+            self._frames = (self._clock(), frames)
+            self._built = {key: result}
             return result

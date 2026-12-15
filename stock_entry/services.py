@@ -16,6 +16,7 @@ from stock_entry.history import HistoryService
 from stock_entry.market_data import download_history
 from stock_entry.rrg import RrgService
 from stock_entry.scanner import Scanner
+from stock_entry.sector_breadth import SectorBreadthService
 from stock_entry.store import ScanStore
 from stock_entry.tickers import Ticker
 from stock_entry.tickers import load_universe as read_universe
@@ -47,6 +48,7 @@ class Services:
     scanner: Scanner
     history: HistoryService
     rrg: RrgService
+    sector_breadth: SectorBreadthService
     tv_login: TradingViewLogin | None = None   # None when tests pass their own bars
 
     def known_ticker(self, symbol: str) -> Ticker:
@@ -103,5 +105,6 @@ def build_services(settings: Settings, fetch: Fetch | None = None,
     # Index prices are not kept in the daily-bar file of the stocks: a plain download, or the test's fetch.
     rrg_fetch = partial(download_history, period=settings.rrg_period, interval="1d") if daily_store is not None else fetch
     rrg = RrgService(rrg_fetch, settings.rrg_cache_seconds)
+    sector_breadth = SectorBreadthService(rrg_fetch, settings.sector_members_path, settings.rrg_cache_seconds)
     return Services(settings=settings, load_universe=load_universe, store=store, fundamentals=fundamentals,
-                    scanner=scanner, history=history, rrg=rrg, tv_login=tv_login)
+                    scanner=scanner, history=history, rrg=rrg, sector_breadth=sector_breadth, tv_login=tv_login)

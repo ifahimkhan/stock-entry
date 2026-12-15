@@ -19,7 +19,8 @@ from typing import Any, Callable
 from stock_entry.clock import now_ist
 from stock_entry.history import StockNotFoundError
 from stock_entry.market_data import MarketDataError
-from stock_entry.rrg import TIMEFRAMES, RrgError
+from stock_entry.rrg import FORMULAS, TIMEFRAMES, RrgError
+from stock_entry.sector_breadth import BreadthError
 from stock_entry.services import Services
 from stock_entry.tickers import InvalidSymbolError, normalize_symbol
 from stock_entry.hh_hl import results as hh_hl_results
@@ -147,17 +148,33 @@ def _ml_predictions(services: Services, request: dict[str, Any]) -> Any:
 
 
 def _rrg(services: Services, request: dict[str, Any]) -> Any:
-    """Sector indices against the Nifty 50 for the dashboard's rotation graph ("timeframe": weekly or daily)."""
+    """Sector indices against the Nifty 50 for the dashboard's rotation graph
+    ("timeframe": weekly or daily, "formula": ratio or zscore)."""
     timeframe = request.get("timeframe") or TIMEFRAMES[0]
+    formula = request.get("formula") or FORMULAS[0]
     if timeframe not in TIMEFRAMES:
         raise BridgeError(f"timeframe must be one of: {', '.join(TIMEFRAMES)}.")
+    if formula not in FORMULAS:
+        raise BridgeError(f"formula must be one of: {', '.join(FORMULAS)}.")
     try:
-        return services.rrg.get(timeframe)
+        return services.rrg.get(timeframe, formula)
     except MarketDataError as exc:
         logger.error("Index price download failed: %s", exc)
         raise BridgeError("Could not reach Yahoo Finance. Try again in a minute.") from exc
     except RrgError as exc:
         logger.error("Sector rotation graph: %s", exc)
+        raise BridgeError(str(exc)) from exc
+
+
+def _sector_breadth(services: Services, request: dict[str, Any]) -> Any:
+    """Share of each sector index's member stocks above their 50- and 200-day average."""
+    try:
+        return services.sector_breadth.get()
+    except MarketDataError as exc:
+        logger.error("Sector member price download failed: %s", exc)
+        raise BridgeError("Could not reach Yahoo Finance. Try again in a minute.") from exc
+    except BreadthError as exc:
+        logger.error("Sector breadth: %s", exc)
         raise BridgeError(str(exc)) from exc
 
 
@@ -177,6 +194,7 @@ HANDLERS: dict[str, Handler] = {
     "hh_hl_results": _hh_hl(status_only=False),
     "ml_predictions": _ml_predictions,
     "rrg": _rrg,
+    "sector_breadth": _sector_breadth,
 }
 
 
