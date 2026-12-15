@@ -34,7 +34,7 @@ export const getHhHlResults = () => request("/api/hh-hl-results");
 export const getMlPredictions = () => request("/api/ml-predictions");
 export const getRrg = (timeframe = "weekly", formula = "ratio") => request(`/api/rrg?timeframe=${encodeURIComponent(timeframe)}&formula=${encodeURIComponent(formula)}`);
 export const getSectorBreadth = () => request("/api/sector-breadth");
-export const getRrgStocks = (sector, timeframe = "weekly", formula = "ratio", against = "nifty") => request(
+export const getRrgStocks = (sector, timeframe = "weekly", formula = "ratio", against = "sector") => request(
   `/api/rrg/stocks?${new URLSearchParams({ sector, timeframe, formula, against })}`);
 
 // TradingView login (local app only): the password goes in the POST body, never in the URL.

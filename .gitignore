@@ -33,3 +33,6 @@ analysis/output/
 
 # Kronos (pretrained model code, cloned for analysis/ml_prediction.py; see analysis/README.md)
 vendor/
+
+# Market caps of the sector member stocks: fetched from Yahoo when missing, a cache only
+data/sector_caps.json

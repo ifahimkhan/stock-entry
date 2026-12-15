@@ -7,19 +7,24 @@ against the sector index itself (who leads the sector). Members come from data/s
 """
 from __future__ import annotations
 
+import logging
 import threading
 import time
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Mapping
 
 import pandas as pd
 
 from stock_entry.rrg import BENCHMARK, FORMULAS, RATIO, SECTOR_INDICES, TIMEFRAMES, WEEKLY, Index, build_rotation
 from stock_entry.sector_breadth import SUFFIX, BreadthError, read_members
+from stock_entry.strategy import cap_category
+
+logger = logging.getLogger(__name__)
 
 NIFTY = "nifty"       # every stock against the Nifty 50, like the sector graph
 SECTOR = "sector"     # every stock against its own sector index
-AGAINST: tuple[str, ...] = (NIFTY, SECTOR)   # the default first
+AGAINST: tuple[str, ...] = (SECTOR, NIFTY)   # the default first: every sector of the graph has its own index
+Caps = Callable[[list[str]], Mapping[str, "float | None"]]
 DEGRADED_CACHE_SECONDS = 60   # prices with stocks missing are asked for again soon
 Fetch = Callable[[list[str]], dict[str, pd.DataFrame]]
 
@@ -38,15 +43,20 @@ def stock_label(symbol: str) -> str:
 
 
 def build_sector_stocks(sector: Index, members: tuple[str, ...], frames: dict[str, pd.DataFrame],
-                        timeframe: str = WEEKLY, formula: str = RATIO, against: str = NIFTY) -> dict[str, Any]:
-    """The member stocks of `sector` against the Nifty 50 or the sector index. Raises RrgError when the
-    benchmark or every stock lacks prices."""
+                        timeframe: str = WEEKLY, formula: str = RATIO, against: str = SECTOR,
+                        caps: Mapping[str, float | None] | None = None) -> dict[str, Any]:
+    """The member stocks of `sector` against the sector index or the Nifty 50. `caps` gives the market cap
+    (crore rupees) by symbol: each stock gets "market_cap_cr" and "cap" ("Large", "Mid", "Small", or ""
+    when not known). Raises RrgError when the benchmark or every stock lacks prices."""
     if against not in AGAINST:
         raise ValueError(f"against must be one of {', '.join(AGAINST)}, not {against!r}")
     benchmark = BENCHMARK if against == NIFTY else Index(sector.symbol, f"Nifty {sector.name} index")
     items = [Index(symbol, stock_label(symbol)) for symbol in members]
     result = build_rotation(frames, benchmark, items, timeframe=timeframe, formula=formula, what=f"{sector.name} stock")
-    return {**result, "sector": {"symbol": sector.symbol, "name": sector.name}, "against": against}
+    caps = caps or {}
+    stocks = [{**stock, "market_cap_cr": caps.get(stock["symbol"]), "cap": cap_category(caps.get(stock["symbol"]))}
+              for stock in result["sectors"]]
+    return {**result, "sectors": stocks, "sector": {"symbol": sector.symbol, "name": sector.name}, "against": against}
 
 
 class SectorStocksService:
@@ -55,16 +65,27 @@ class SectorStocksService:
     sector. Prices with stocks missing are kept for a minute only. One download at a time."""
 
     def __init__(self, fetch: Fetch, members_path: Path, cache_seconds: int,
-                 clock: Callable[[], float] = time.monotonic) -> None:
+                 clock: Callable[[], float] = time.monotonic, caps: Caps | None = None) -> None:
+        self._caps = caps
         self._fetch = fetch
         self._members_path = members_path
         self._cache_seconds = cache_seconds
         self._clock = clock
         self._lock = threading.Lock()
-        self._frames: dict[str, tuple[float, tuple[str, ...], dict[str, pd.DataFrame]]] = {}
+        self._frames: dict[str, tuple[float, tuple[str, ...], dict[str, pd.DataFrame], Mapping[str, float | None]]] = {}
         self._built: dict[tuple[str, str, str, str], dict[str, Any]] = {}
 
-    def get(self, sector_symbol: str, timeframe: str = WEEKLY, formula: str = RATIO, against: str = NIFTY) -> dict[str, Any]:
+    def _market_caps(self, members: tuple[str, ...]) -> Mapping[str, float | None]:
+        """Without market caps the graph still shows: only the cap filter has nothing to go by."""
+        if self._caps is None:
+            return {}
+        try:
+            return self._caps(list(members))
+        except Exception as exc:
+            logger.error("Market caps of the sector stocks could not be loaded: %s", exc)
+            return {}
+
+    def get(self, sector_symbol: str, timeframe: str = WEEKLY, formula: str = RATIO, against: str = SECTOR) -> dict[str, Any]:
         """Raises ValueError for an unknown sector, time unit, formula or benchmark, BreadthError without a
         member list, MarketDataError when Yahoo cannot be reached and RrgError when too little came back."""
         sector = sector_index(sector_symbol)
@@ -75,12 +96,12 @@ class SectorStocksService:
         with self._lock:
             kept_frames = self._frames.get(sector.symbol)
             if kept_frames is not None:
-                kept_at, members, frames = kept_frames
+                kept_at, members, frames, caps = kept_frames
                 age = self._clock() - kept_at
                 if age < self._cache_seconds:
                     kept = self._built.get(key)
                     if kept is None:
-                        kept = build_sector_stocks(sector, members, frames, timeframe, formula, against)
+                        kept = build_sector_stocks(sector, members, frames, timeframe, formula, against, caps)
                         self._built = {**self._built, key: kept}
                     if not kept["missing"] or age < DEGRADED_CACHE_SECONDS:
                         return kept
@@ -88,7 +109,8 @@ class SectorStocksService:
             if not members:
                 raise BreadthError(f"No member list for {sector.name}. Run: python -m stock_entry.sector_breadth")
             frames = self._fetch(list(dict.fromkeys([BENCHMARK.symbol, sector.symbol, *members])))
-            result = build_sector_stocks(sector, members, frames, timeframe, formula, against)
-            self._frames = {**self._frames, sector.symbol: (self._clock(), members, frames)}
+            caps = self._market_caps(members)
+            result = build_sector_stocks(sector, members, frames, timeframe, formula, against, caps)
+            self._frames = {**self._frames, sector.symbol: (self._clock(), members, frames, caps)}
             self._built = {**{k: v for k, v in self._built.items() if k[0] != sector.symbol}, key: result}
             return result
