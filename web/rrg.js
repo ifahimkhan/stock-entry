@@ -17,6 +17,32 @@ const TIME_UNITS = [
   { value: "daily", option: "Daily", one: "day", many: "days", slider: "Day", when: (date) => date, spoken: (date) => date },
 ];
 const unitOf = (timeframe) => TIME_UNITS.find((unit) => unit.value === timeframe) || TIME_UNITS[0];
+/** The formulas of the graph, the default first: `value` is what the server is asked for. */
+const FORMULAS = [
+  { value: "ratio", option: "Ratio to average",
+    method: (window, many) => `RS-Ratio and RS-Momentum are the relative strength against its own ${window}-${many.slice(0, -1)} average, in percent: `
+      + "a volatile sector moves farther from 100 than a calm one. The published JdK formulas are not public, so values are close to a licensed RRG chart, not identical." },
+  { value: "zscore", option: "Z-score",
+    method: (window, many) => `RS-Ratio and RS-Momentum are z-scores over ${window} ${many}: how many standard deviations the relative strength is from its own average, `
+      + "plus 100. Calm and volatile sectors share one scale; the size of the out-performance is not shown. Not the licensed JdK formula." },
+];
+const formulaOf = (value) => FORMULAS.find((formula) => formula.value === value) || FORMULAS[0];
+const BREADTH_DAYS = ["50", "200"];   // the averages of the two breadth columns
+/** Text of one breadth cell: "8 of 10 · 80%". @param {{state: string, bySymbol?: object}} breadth */
+function breadthText(breadth, symbol, days) {
+  if (breadth.state === "loading") return "…";
+  const count = breadth.state === "ready" && breadth.bySymbol[symbol] ? breadth.bySymbol[symbol].averages[days] : null;
+  if (!count || count.pct === null || count.pct === undefined) return "–";
+  return `${count.above} of ${count.counted} · ${Math.round(count.pct)}%`;
+}
+/** The line under the table that says what the breadth columns are, or why they are empty. */
+function breadthNote(breadth) {
+  if (breadth.state === "loading") return "Sector breadth: loading the prices of the member stocks…";
+  if (breadth.state === "failed") return `Sector breadth could not be loaded: ${breadth.error}`;
+  const missing = breadth.data.missing.length ? ` No data for: ${breadth.data.missing.join(", ")}.` : "";
+  return `Above 50-day / 200-day: member stocks of the NSE sector index that closed above their own 50- and 200-day average on ${formatDate(breadth.data.as_of, true)} `
+    + `(always daily, whatever the time unit). A strong sector with few members above rests on a few heavy stocks.${missing}`;
+}
 const LABEL = { gap: 9, height: 12, charWidth: 6.3, pad: 4 };
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
 /** Where each quadrant's name sits in the plot. */
@@ -66,10 +92,13 @@ function frame(range, toX, toY, PLOT) {
   ];
 }
 
-/** Builds the graph for `data` inside `card` and returns nothing: its controls keep it going.
- *  `picker` is the time unit dropdown, put next to the play controls. */
-function drawGraph(card, data, picker) {
+/** Builds the graph for `data` inside `card`: its controls keep it going.
+ *  `pickers` are the time unit and formula dropdowns, put next to the play controls; `getBreadth` gives the
+ *  sector breadth as it is now ({ state: "loading" | "ready" | "failed", ... }).
+ *  @returns {() => void} draws the table again, for when the breadth has arrived */
+function drawGraph(card, data, pickers, getBreadth) {
   const unit = unitOf(data.timeframe);
+  const formula = formulaOf(data.formula);
   const sectors = data.sectors;
   const lastWeek = data.dates.length - 1;
   const range = axisRange(sectors);
@@ -100,6 +129,7 @@ function drawGraph(card, data, picker) {
   const weekText = el("span", { class: "rrg-week", "aria-live": "off" });
   const turnsText = el("p", { class: "rrg-turns" });
   const tableBody = el("tbody");
+  const breadthLine = el("p", { class: "rrg-method rrg-breadth-note" });
 
   const placeAll = () => {
     const heads = marks.map((mark) => {
@@ -149,6 +179,8 @@ function drawGraph(card, data, picker) {
     });
     // The rows are built again: the sector button that had the keyboard focus gets it back.
     const focused = tableBody.contains(document.activeElement) ? document.activeElement.dataset.symbol : null;
+    const breadth = getBreadth();
+    breadthLine.textContent = breadthNote(breadth);
     tableBody.replaceChildren(...rows.map((row) => el("tr", { class: focus === row.symbol ? "is-picked" : "" }, [
       el("th", { scope: "row" }, [el("button", {
         type: "button", class: "rrg-pick", "data-symbol": row.symbol, "aria-pressed": String(focus === row.symbol), title: "Show this sector alone in the graph",
@@ -158,6 +190,7 @@ function drawGraph(card, data, picker) {
       el("td", { class: "num", text: fixed2(row.ratio) }),
       el("td", { class: "num", text: fixed2(row.momentum) }),
       el("td", { text: row.turned ? `${row.from} → ${row.to}` : `Stayed ${row.to}` }),
+      ...BREADTH_DAYS.map((days) => el("td", { class: "num", text: breadthText(breadth, row.symbol, days) })),
     ])));
     const again = focused ? [...tableBody.querySelectorAll(".rrg-pick")].find((button) => button.dataset.symbol === focused) : null;
     if (again) again.focus({ preventScroll: true });
@@ -223,7 +256,7 @@ function drawGraph(card, data, picker) {
   card.replaceChildren(
     el("h3", { class: "dash-card-title", text: `Sector rotation against the ${data.benchmark}` }),
     el("p", { class: "dash-card-note", text: `NSE sector indices, ${unit.value}. Each trail is the last ${TAIL_WEEKS} ${unit.many}; the dot is the ${unit.one} shown.${missing}` }),
-    el("div", { class: "rrg-controls" }, [picker, playButton, slider, weekText]),
+    el("div", { class: "rrg-controls" }, [...pickers, playButton, slider, weekText]),
     el("div", { class: "rrg-body" }, [
       plot,
       el("div", { class: "rrg-side" }, [
@@ -233,63 +266,85 @@ function drawGraph(card, data, picker) {
           el("dd", { text: quadrant.reading }),
         ])),
         el("p", { class: "rrg-method", text: "Sectors tend to move clockwise: Leading, Weakening, Lagging, Improving. "
-          + `RS-Ratio and RS-Momentum follow the RRG method over ${data.window} ${unit.many}; the published JdK formulas are not public, `
-          + "so values are close to a licensed RRG chart, not identical. A reading aid, not a recommendation." }),
+          + `${formula.method(data.window, unit.many)} A reading aid, not a recommendation.` }),
       ]),
     ]),
     el("div", { class: "table-wrap rrg-table-wrap" }, [el("table", { class: "rrg-table" }, [
-      el("thead", {}, [el("tr", {}, ["Sector", "Quadrant", "RS-Ratio", "RS-Momentum", `Over ${TAIL_WEEKS} ${unit.many}`].map((text, index) => (
-        el("th", { scope: "col", class: index === 2 || index === 3 ? "num" : "", text }))))]),
+      el("thead", {}, [el("tr", {}, ["Sector", "Quadrant", "RS-Ratio", "RS-Momentum", `Over ${TAIL_WEEKS} ${unit.many}`,
+        ...BREADTH_DAYS.map((days) => `Above ${days}-day`)].map((text, index) => (
+        el("th", { scope: "col", class: index === 2 || index === 3 || index > 4 ? "num" : "", text }))))]),
       tableBody,
     ])]),
+    breadthLine,
   );
   placeAll();
   drawMarks();
   drawWeek();
   setPlayText();
   if (!reduced() && lastWeek >= INTRO_WEEKS) play(lastWeek - INTRO_WEEKS);   // once: the trails rotate into place
+  return drawWeek;
 }
 
 /**
- * @param {(timeframe: string) => Promise<object>} load asks the server for the graph's data in a time unit ("weekly" or "daily")
+ * @param {(timeframe: string, formula: string) => Promise<object>} load asks the server for the graph's data in a
+ *        time unit ("weekly" or "daily") and formula ("ratio" or "zscore")
+ * @param {() => Promise<object>} loadBreadth asks the server for the sector breadth; asked once, with the first graph
  * @returns {{ node: HTMLElement, show: () => void }} the card to put in the dashboard, and what to call when the
  *          dashboard is shown: the data is asked for once, the first time
  */
-export function createRrgCard(load) {
+export function createRrgCard(load, loadBreadth) {
   const node = el("section", { class: "dash-card dash-wide rrg-card", "aria-label": "Sector rotation" });
   let asked = false;
-  let timeframe = TIME_UNITS[0].value;
+  const chosen = { timeframe: TIME_UNITS[0].value, formula: FORMULAS[0].value };
   let request = 0;   // of the latest load: an answer to an earlier one is dropped
-  /** The time unit dropdown. Built again with each drawing; `refocus` gives it the keyboard focus back. */
-  const picker = (refocus) => {
-    const select = el("select", { onchange: () => { timeframe = select.value; fetchData(true); } },
-      TIME_UNITS.map((unit) => el("option", { value: unit.value, text: unit.option })));
-    select.value = timeframe;
-    if (refocus) queueMicrotask(() => select.focus({ preventScroll: true }));
-    return el("label", { class: "rrg-timeframe" }, [el("span", { text: "Time unit" }), select]);
+  let breadth = { state: "loading" };
+  let redrawTable = null;   // of the graph on the card, null while a message shows
+  /** One dropdown. Built again with each drawing; `refocus` names the one that gets the keyboard focus back. */
+  const picker = (name, label, options, refocus) => {
+    const select = el("select", { onchange: () => { chosen[name] = select.value; fetchData(name); } },
+      options.map((option) => el("option", { value: option.value, text: option.option })));
+    select.value = chosen[name];
+    if (refocus === name) queueMicrotask(() => select.focus({ preventScroll: true }));
+    return el("label", { class: "rrg-timeframe" }, [el("span", { text: label }), select]);
   };
-  const message = (text, retry, refocus) => node.replaceChildren(
-    el("h3", { class: "dash-card-title", text: "Sector rotation against the Nifty 50" }),
-    el("p", { class: "dash-empty", role: retry ? "alert" : null, text }),
-    retry ? el("div", { class: "rrg-controls" }, [picker(refocus), el("button", { type: "button", onclick: () => retry(false), text: "Try again" })]) : null,
-  );
-  const fetchData = async (refocus = false) => {
+  const pickers = (refocus) => [picker("timeframe", "Time unit", TIME_UNITS, refocus), picker("formula", "Formula", FORMULAS, refocus)];
+  const message = (text, retry, refocus) => {
+    redrawTable = null;
+    node.replaceChildren(
+      el("h3", { class: "dash-card-title", text: "Sector rotation against the Nifty 50" }),
+      el("p", { class: "dash-empty", role: retry ? "alert" : null, text }),
+      retry ? el("div", { class: "rrg-controls" }, [...pickers(refocus), el("button", { type: "button", onclick: () => retry(null), text: "Try again" })]) : null,
+    );
+  };
+  const fetchData = async (refocus = null) => {
     request += 1;
     const mine = request;
     message("Loading sector index prices…");
     try {
-      const data = await load(timeframe);
-      if (mine === request) drawGraph(node, data, picker(refocus));
+      const data = await load(chosen.timeframe, chosen.formula);
+      if (mine === request) redrawTable = drawGraph(node, data, pickers(refocus), () => breadth);
     } catch (error) {
       if (mine === request) message(error instanceof Error ? error.message : "The sector rotation graph could not be loaded.", fetchData, refocus);
     }
+  };
+  /** The breadth does not depend on the time unit or formula: asked for once, the table is filled in when it comes. */
+  const fetchBreadth = async () => {
+    try {
+      const data = await loadBreadth();
+      breadth = { state: "ready", data, bySymbol: Object.fromEntries(data.sectors.map((sector) => [sector.symbol, sector])) };
+    } catch (error) {
+      breadth = { state: "failed", error: error instanceof Error ? error.message : "no answer from the server." };
+    }
+    if (redrawTable) redrawTable();
   };
   return {
     node,
     show: () => {
       if (asked) return;
       asked = true;
-      fetchData(false);
+      fetchData();
+      if (loadBreadth) fetchBreadth();
+      else breadth = { state: "failed", error: "not available here." };
     },
   };
 }

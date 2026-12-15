@@ -8,7 +8,7 @@ import pytest
 
 from stock_entry.market_data import MarketDataError
 from stock_entry.rrg import (
-    BENCHMARK, SECTOR_INDICES, RrgError, RrgService, build_rrg, quadrant, relative_rotation,
+    BENCHMARK, FORMULAS, SECTOR_INDICES, RrgError, RrgService, build_rrg, quadrant, relative_rotation,
 )
 
 WEEKS = 80
@@ -200,10 +200,57 @@ def test_service_keeps_one_answer_for_each_timeframe() -> None:
         return {BENCHMARK.symbol: daily(0.0, days), **{index.symbol: daily(0.002, days) for index in SECTOR_INDICES}}
 
     service = RrgService(fetch, cache_seconds=3600, clock=lambda: 0.0)
-    weekly, by_day = service.get(), service.get("daily")
+    weekly, by_day, scored = service.get(), service.get("daily"), service.get("weekly", "zscore")
     assert weekly["timeframe"] == "weekly" and by_day["timeframe"] == "daily"
-    assert service.get("weekly") is weekly and service.get("daily") is by_day
-    assert len(calls) == 2
+    assert weekly["formula"] == "ratio" and scored["formula"] == "zscore"
+    assert service.get("weekly") is weekly and service.get("daily") is by_day and service.get("weekly", "zscore") is scored
+    assert len(calls) == 1   # one download serves every time unit and formula
+
+
+def test_formulas_offered() -> None:
+    assert FORMULAS == ("ratio", "zscore")
+
+
+def test_zscore_of_a_sector_that_moves_with_the_benchmark_sits_at_the_centre() -> None:
+    bench = pd.Series(growth(0.004))
+    rotation = relative_rotation(bench * 3, bench, formula="zscore").dropna()
+    assert len(rotation) > 20
+    assert (rotation["ratio"] == 100).all() and (rotation["momentum"] == 100).all()
+
+
+def test_zscore_puts_a_calm_and_a_volatile_sector_on_one_scale() -> None:
+    """Both rise steadily against the benchmark, one ten times faster: the ratio formula shows the size,
+    the z-score shows the same steady trend for both."""
+    bench = pd.Series([100.0] * WEEKS)
+    calm, wild = pd.Series(growth(0.001)), pd.Series(growth(0.01))
+    by_ratio = [relative_rotation(s, bench)["ratio"].iloc[-1] - 100 for s in (calm, wild)]
+    by_score = [relative_rotation(s, bench, formula="zscore")["ratio"].iloc[-1] - 100 for s in (calm, wild)]
+    assert by_ratio[1] > 5 * by_ratio[0] > 0
+    assert by_score[0] > 1 and abs(by_score[1] - by_score[0]) < 0.1
+
+
+def test_zscore_stays_within_the_range_of_its_window() -> None:
+    bench = pd.Series([100.0] * WEEKS)
+    values = pd.Series([100 + (7 * week) % 13 for week in range(WEEKS)], dtype=float)
+    rotation = relative_rotation(values, bench, window=14, formula="zscore").dropna()
+    limit = (14 - 1) ** 0.5 + 1e-9   # the farthest one value of 14 can be from their average
+    assert rotation.sub(100).abs().max().max() <= limit
+    assert rotation.notna().all().all()
+
+
+def test_build_with_the_zscore_formula() -> None:
+    result = build_rrg(frames(up=growth(0.01), down=growth(-0.01)), trail=12, formula="zscore")
+    up, down = result["sectors"]
+    assert result["formula"] == "zscore"
+    assert up["points"][-1]["ratio"] > 100 > down["points"][-1]["ratio"]
+    assert up["quadrant"] == quadrant(up["points"][-1]["ratio"], up["points"][-1]["momentum"])
+
+
+def test_an_unknown_formula_is_refused() -> None:
+    with pytest.raises(ValueError, match="formula"):
+        build_rrg(frames(up=growth(0.01)), formula="jdk")
+    with pytest.raises(ValueError, match="formula"):
+        RrgService(lambda symbols: frames(up=growth(0.01)), cache_seconds=60).get("weekly", "jdk")
 
 
 def test_build_needs_the_benchmark_and_at_least_one_sector() -> None:

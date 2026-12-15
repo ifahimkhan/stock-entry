@@ -55,6 +55,8 @@ class Settings:
     # Sector rotation graph (stock_entry.rrg): index prices from Yahoo, weekly closes of this much history
     rrg_period: str = "2y"
     rrg_cache_seconds: int = 3600
+    # Sector breadth (stock_entry.sector_breadth): members of the NSE sector indices, from the NSE's lists
+    sector_members_path: Path = PROJECT_ROOT / "data" / "sector_members.csv"
     detail_rows: int = 252           # daily bars returned for the single-stock view: 12 months, the longest chart period
     # Streamlit (public) only: how soon a visitor may start another scan. Prices are daily, so a
     # fresh scan rarely changes, and back-to-back scans get the server rate-limited by Yahoo.
