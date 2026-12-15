@@ -17,6 +17,7 @@ from stock_entry.market_data import download_history
 from stock_entry.rrg import RrgService
 from stock_entry.scanner import Scanner
 from stock_entry.sector_breadth import SectorBreadthService
+from stock_entry.sector_caps import MarketCapStore, fetch_market_cap_cr
 from stock_entry.sector_stocks import SectorStocksService
 from stock_entry.store import ScanStore
 from stock_entry.tickers import Ticker
@@ -108,6 +109,9 @@ def build_services(settings: Settings, fetch: Fetch | None = None,
     rrg_fetch = partial(download_history, period=settings.rrg_period, interval="1d") if daily_store is not None else fetch
     rrg = RrgService(rrg_fetch, settings.rrg_cache_seconds)
     sector_breadth = SectorBreadthService(rrg_fetch, settings.sector_members_path, settings.rrg_cache_seconds)
-    sector_stocks = SectorStocksService(rrg_fetch, settings.sector_members_path, settings.rrg_cache_seconds)
+    # In tests (a `fetch` was given) Yahoo is not asked: only the caps already in the file are used.
+    sector_caps = MarketCapStore(settings.sector_caps_path, fetch_market_cap_cr if daily_store is not None else (lambda symbol: None),
+                                 settings.fundamentals_max_age_days, settings.fundamentals_workers)
+    sector_stocks = SectorStocksService(rrg_fetch, settings.sector_members_path, settings.rrg_cache_seconds, caps=sector_caps.get)
     return Services(settings=settings, load_universe=load_universe, store=store, fundamentals=fundamentals,
                     scanner=scanner, history=history, rrg=rrg, sector_breadth=sector_breadth, sector_stocks=sector_stocks, tv_login=tv_login)

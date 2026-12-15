@@ -1,6 +1,7 @@
 """API integration tests: real Flask app, fake price download, temp files."""
 from __future__ import annotations
 
+import json
 import time
 from dataclasses import replace
 from pathlib import Path
@@ -9,6 +10,7 @@ import pandas as pd
 import pytest
 from flask.testing import FlaskClient
 
+from stock_entry.clock import now_ist
 from stock_entry.app import CLIENT_HEADER, CLIENT_HEADER_VALUE, create_app
 from stock_entry.config import PROJECT_ROOT, Settings, load_settings
 from stock_entry.fundamentals import Fundamentals
@@ -266,10 +268,14 @@ def test_rrg_stocks_endpoint(settings: Settings, tmp_path: Path) -> None:
     days = pd.bdate_range("2025-01-01", periods=400)
     rates = {BENCHMARK.symbol: 0.0, index.symbol: 0.001, "UP.NS": 0.002, "DOWN.NS": -0.002}
     bars = {symbol: pd.DataFrame({"Date": days, "Close": [100 * (1 + rate) ** n for n in range(400)]}) for symbol, rate in rates.items()}
-    client = create_app(replace(settings, sector_members_path=members), fetch=lambda symbols: {s: bars[s] for s in symbols if s in bars},
+    caps = tmp_path / "sector_caps.json"
+    caps.write_text(json.dumps({"UP.NS": {"market_cap_cr": 150000.0, "fetched_at": now_ist().isoformat()}}), encoding="utf-8")
+    client = create_app(replace(settings, sector_members_path=members, sector_caps_path=caps), fetch=lambda symbols: {s: bars[s] for s in symbols if s in bars},
                         fetch_fundamentals=fake_fundamentals).test_client()
-    data = client.get("/api/rrg/stocks", query_string={"sector": index.symbol}).get_json()["data"]
+    assert client.get("/api/rrg/stocks", query_string={"sector": index.symbol}).get_json()["data"]["against"] == "sector"
+    data = client.get("/api/rrg/stocks", query_string={"sector": index.symbol, "against": "nifty"}).get_json()["data"]
     assert data["sector"]["name"] == index.name and data["benchmark"] == "Nifty 50"
+    assert [(stock["cap"], stock["market_cap_cr"]) for stock in data["sectors"]] == [("Large", 150000.0), ("", None)]
     assert [(stock["name"], stock["points"][-1]["ratio"] > 100) for stock in data["sectors"]] == [("UP", True), ("DOWN", False)]
     choice = {"sector": index.symbol, "timeframe": "daily", "formula": "zscore", "against": "sector"}
     other = client.get("/api/rrg/stocks", query_string=choice).get_json()["data"]

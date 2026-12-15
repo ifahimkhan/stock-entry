@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
-  CENTRE, QUADRANTS, axisRange, fitRange, moveOf, placeLabels, pointAt, quadrantOf, tableRows, ticksIn, ticksOf, trailAt, turnsOf,
+  ALL_CAPS, CENTRE, QUADRANTS, axisRange, capCounts, fitRange, stocksOfCap, moveOf, placeLabels, pointAt, quadrantOf, tableRows, ticksIn, ticksOf, trailAt, turnsOf,
 } from "../../web/rrgmath.js";
 
 const point = (ratio, momentum) => ({ date: "2026-01-02", ratio, momentum });
@@ -107,4 +107,13 @@ test("ticksIn gives round values with 100 among them, in an off-centre range too
     const ticks = ticksIn(range);
     assert.ok(ticks.includes(CENTRE) && ticks.length <= 7 && ticks[0] >= range.min && ticks.at(-1) <= range.max, JSON.stringify(ticks));
   }
+});
+
+test("stocksOfCap keeps one market-cap group, or every stock", () => {
+  const stocks = [{ name: "A", cap: "Large" }, { name: "B", cap: "Mid" }, { name: "C", cap: "" }, { name: "D", cap: "Large" }, { name: "E" }];
+  assert.deepEqual(stocksOfCap(stocks, "Large").map((stock) => stock.name), ["A", "D"]);
+  assert.deepEqual(stocksOfCap(stocks, "Small"), []);
+  assert.equal(stocksOfCap(stocks, ALL_CAPS), stocks);
+  assert.deepEqual(capCounts(stocks), { Large: 2, Mid: 1, Small: 0, unknown: 2 });
+  assert.deepEqual(capCounts([{ cap: "unknown" }]), { Large: 0, Mid: 0, Small: 0, unknown: 1 });
 });

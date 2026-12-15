@@ -33,6 +33,24 @@ export function axisRange(sectors) {
   return { min: CENTRE - half, max: CENTRE + half };
 }
 
+export const ALL_CAPS = "all";
+
+/**
+ * The stocks of one market-cap group.
+ * @param {Array<{cap?: string}>} stocks each with "Large", "Mid", "Small", or "" when its market cap is not known
+ * @param {string} cap one of those groups, or ALL_CAPS for every stock, those of unknown cap too
+ */
+export const stocksOfCap = (stocks, cap) => (cap === ALL_CAPS ? stocks : stocks.filter((stock) => stock.cap === cap));
+
+/** How many stocks each group has, e.g. { Large: 3, Mid: 5, Small: 0, unknown: 2 }. */
+export function capCounts(stocks) {
+  const counts = { Large: 0, Mid: 0, Small: 0, unknown: 0 };
+  return stocks.reduce((sum, stock) => {
+    const key = stock.cap in sum && stock.cap !== "unknown" ? stock.cap : "unknown";
+    return { ...sum, [key]: sum[key] + 1 };
+  }, counts);
+}
+
 const FIT_PADDING = 0.06;   // of the span, added on each side
 const FIT_MIN_SPAN = 4;
 

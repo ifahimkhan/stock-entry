@@ -1,7 +1,7 @@
 /** Sector rotation graph of the dashboard: NSE sector indices against the Nifty 50, week by week or day by day.
  *  The server works out the numbers (stock_entry/rrg.py); rrgmath.js holds the arithmetic of the drawing. */
 import { el, formatDate } from "./format.js";
-import { CENTRE, QUADRANTS, axisRange, fitRange, placeLabels, pointAt, quadrantOf, tableRows, ticksIn, ticksOf, trailAt, turnsOf } from "./rrgmath.js";
+import { ALL_CAPS, CENTRE, QUADRANTS, axisRange, capCounts, fitRange, stocksOfCap, placeLabels, pointAt, quadrantOf, tableRows, ticksIn, ticksOf, trailAt, turnsOf } from "./rrgmath.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 // Drawing sizes in the graph's own units. On a narrow card a smaller drawing is used, so its text is not scaled down to nothing.
@@ -102,6 +102,7 @@ function frame(ticks, toX, toY, PLOT, benchmark) {
  *           breadth has arrived); setFocus picks a row from outside */
 function drawGraph(card, data, pickers, view) {
   const getBreadth = view.getBreadth || null;
+  const capOf = Object.fromEntries(data.sectors.map((sector) => [sector.symbol, sector.cap]));
   const unit = unitOf(data.timeframe);
   const formula = formulaOf(data.formula);
   const sectors = data.sectors;
@@ -202,6 +203,7 @@ function drawGraph(card, data, pickers, view) {
           if (view.onPick) view.onPick(focus ? { symbol: row.symbol, name: row.name } : null);
         },
       }, [el("span", { text: row.name })])]),
+      ...(view.capColumn ? [el("td", { text: capOf[row.symbol] || "—" })] : []),
       el("td", {}, [el("span", { class: `rrg-swatch ${klass(row.to)}`, "aria-hidden": "true" }), el("span", { text: row.to })]),
       el("td", { class: "num", text: fixed2(row.ratio) }),
       el("td", { class: "num", text: fixed2(row.momentum) }),
@@ -271,7 +273,7 @@ function drawGraph(card, data, pickers, view) {
   const missing = data.missing.length ? ` No data for: ${data.missing.join(", ")}.` : "";
   card.replaceChildren(
     titleRow(view.title(data), view.onClose),
-    el("p", { class: "dash-card-note", text: `${view.note(data, unit)} Each trail is the last ${TAIL_WEEKS} ${unit.many}; the dot is the ${unit.one} shown.${missing}` }),
+    el("p", { class: "dash-card-note", text: `${view.note(data, unit, view.chosen || {})} Each trail is the last ${TAIL_WEEKS} ${unit.many}; the dot is the ${unit.one} shown.${missing}` }),
     el("div", { class: "rrg-controls" }, [...pickers, playButton, slider, weekText]),
     el("div", { class: "rrg-body" }, [
       plot,
@@ -286,7 +288,7 @@ function drawGraph(card, data, pickers, view) {
       ]),
     ]),
     el("div", { class: "table-wrap rrg-table-wrap" }, [el("table", { class: "rrg-table" }, [
-      el("thead", {}, [el("tr", {}, [view.head, "Quadrant", "RS-Ratio", "RS-Momentum", `Over ${TAIL_WEEKS} ${unit.many}`,
+      el("thead", {}, [el("tr", {}, [view.head, ...(view.capColumn ? ["Cap"] : []), "Quadrant", "RS-Ratio", "RS-Momentum", `Over ${TAIL_WEEKS} ${unit.many}`,
         ...(getBreadth ? BREADTH_DAYS.map((days) => `Above ${days}-day`) : [])].map((text, index) => (
         el("th", { scope: "col", class: index === 2 || index === 3 || index > 4 ? "num" : "", text }))))]),
       tableBody,
@@ -304,6 +306,24 @@ function drawGraph(card, data, pickers, view) {
   };
 }
 
+const CAP_OPTIONS = [
+  { value: ALL_CAPS, option: "All caps" }, { value: "Large", option: "Large cap" },
+  { value: "Mid", option: "Mid cap" }, { value: "Small", option: "Small cap" },
+];
+/** "Large 3, Mid 5, Small 2." with the stocks of unknown market cap named last. */
+const capSummary = (stocks) => {
+  const counts = capCounts(stocks);
+  return `Large ${counts.Large}, Mid ${counts.Mid}, Small ${counts.Small}${counts.unknown ? `, market cap not known ${counts.unknown}` : ""}.`;
+};
+/** First words of the note under the stock graph's title: which stocks show. `data.all` holds every stock. */
+const capNote = (data, cap) => {
+  const all = data.all || data.sectors;
+  const index = `the Nifty ${data.sector.name} index`;
+  return cap && cap !== ALL_CAPS
+    ? `${data.sectors.length} ${cap} cap of the ${all.length} member stocks of ${index} (${capSummary(all).slice(0, -1)})`
+    : `Member stocks of ${index} (${capSummary(all).slice(0, -1)})`;
+};
+
 /** What the two graphs differ in. `title`, `note` and `spoken` take the data; the rest are fixed texts. */
 const SECTOR_VIEW = {
   title: (data) => `Sector rotation against the ${data.benchmark}`,
@@ -313,7 +333,10 @@ const SECTOR_VIEW = {
 };
 const STOCK_VIEW = {
   title: (data) => `${data.sector.name} stocks against the ${data.benchmark}`,
-  note: (data, unit) => `Member stocks of the Nifty ${data.sector.name} index, ${unit.value}.`,
+  note: (data, unit, chosen) => `${capNote(data, chosen.cap)}, ${unit.value}.`,
+  shownData: (data, chosen) => ({ ...data, sectors: stocksOfCap(data.sectors, chosen.cap) }),
+  emptyText: (data, chosen) => `No ${chosen.cap} cap stock in the Nifty ${data.sector.name} index. ${capSummary(data.all || data.sectors)}`,
+  capColumn: true,
   spoken: (data) => `${data.sector.name} stocks against the ${data.benchmark}`,
   head: "Stock", plural: "Stocks", pickTitle: "Show this stock alone in the graph", fit: true,
 };
@@ -330,9 +353,14 @@ function rotationCard({ ariaLabel, plainTitle, loadingText, choices, load, view,
   const chosen = Object.fromEntries(choices.map((choice) => [choice.name, initial[choice.name] || choice.options[0].value]));
   let request = 0;    // of the latest load: an answer to an earlier one is dropped
   let graph = null;   // of the graph on the card, null while a message shows
+  let answer = null;  // the server's latest answer: a `local` dropdown (a filter) draws it again without asking
   /** The dropdowns. Built again with each drawing; `refocus` names the one that gets the keyboard focus back. */
   const pickers = (refocus) => choices.map((choice) => {
-    const select = el("select", { onchange: () => { chosen[choice.name] = select.value; fetchData(choice.name); } },
+    const select = el("select", { onchange: () => {
+      chosen[choice.name] = select.value;
+      if (choice.local && answer) draw(choice.name);
+      else fetchData(choice.name);
+    } },
       choice.options.map((option) => el("option", { value: option.value, text: option.option })));
     select.value = chosen[choice.name];
     if (refocus === choice.name) queueMicrotask(() => select.focus({ preventScroll: true }));
@@ -346,13 +374,30 @@ function rotationCard({ ariaLabel, plainTitle, loadingText, choices, load, view,
       retry ? el("div", { class: "rrg-controls" }, [...pickers(refocus), el("button", { type: "button", onclick: () => retry(null), text: "Try again" })]) : null,
     );
   };
+  /** Draws the kept answer, filtered by the view when it has a filter. Nothing left to show: a text with the dropdowns. */
+  const draw = (refocus) => {
+    const shown = view.shownData ? { ...view.shownData(answer, chosen), all: answer.sectors } : answer;
+    if (shown.sectors.length) {
+      graph = drawGraph(node, shown, pickers(refocus), { ...view, chosen });
+      return;
+    }
+    graph = null;
+    node.replaceChildren(
+      titleRow(view.title(shown), view.onClose),
+      el("p", { class: "dash-empty", text: view.emptyText(shown, chosen) }),
+      el("div", { class: "rrg-controls" }, pickers(refocus)),
+    );
+  };
   const fetchData = async (refocus = null) => {
     request += 1;
     const mine = request;
+    answer = null;
     message(loadingText);
     try {
       const data = await load(chosen);
-      if (mine === request) graph = drawGraph(node, data, pickers(refocus), view);
+      if (mine !== request) return;
+      answer = data;
+      draw(refocus);
     } catch (error) {
       if (mine === request) message(error instanceof Error ? error.message : "The graph could not be loaded.", fetchData, refocus);
     }
@@ -393,7 +438,8 @@ export function createRrgCard(load, loadBreadth, loadStocks) {
       choices: [
         { name: "timeframe", label: "Time unit", options: TIME_UNITS },
         { name: "formula", label: "Formula", options: FORMULAS },
-        { name: "against", label: "Against", options: [{ value: "nifty", option: "Nifty 50" }, { value: "sector", option: `${sector.name} index` }] },
+        { name: "against", label: "Against", options: [{ value: "sector", option: `${sector.name} index` }, { value: "nifty", option: "Nifty 50" }] },
+        { name: "cap", label: "Cap", options: CAP_OPTIONS, local: true },
       ],
       load: (chosen) => loadStocks(sector.symbol, chosen.timeframe, chosen.formula, chosen.against),
       view: { ...STOCK_VIEW, onClose: () => { closeStocks(); sectors.setFocus(null); } },
