@@ -32,7 +32,7 @@ export const getMriZoneResults = () => request("/api/mri-zone-results");
 export const getHhHlStatus = () => request("/api/hh-hl-status");
 export const getHhHlResults = () => request("/api/hh-hl-results");
 export const getMlPredictions = () => request("/api/ml-predictions");
-export const getRrg = () => request("/api/rrg");
+export const getRrg = (timeframe = "weekly") => request(`/api/rrg?timeframe=${encodeURIComponent(timeframe)}`);
 
 // TradingView login (local app only): the password goes in the POST body, never in the URL.
 export const TV_LOGIN_AVAILABLE = true;

@@ -150,6 +150,62 @@ def test_build_uses_weekly_closes_of_daily_bars() -> None:
     assert gaps.iloc[-1] <= 7             # the running week ends on its last traded day
 
 
+def test_bank_psu_bank_and_financial_services_are_not_in_the_graph() -> None:
+    names = {index.name for index in SECTOR_INDICES}
+    assert names.isdisjoint({"Bank", "PSU Bank", "Financial Services"})
+    assert {"IT", "Auto", "Pharma"} <= names
+
+
+def test_daily_timeframe_gives_one_point_a_trading_day() -> None:
+    days = pd.bdate_range("2025-01-01", periods=WEEKS * 5)
+    data = {BENCHMARK.symbol: daily(0.0, days), SECTOR_INDICES[0].symbol: daily(0.002, days)}
+    result = build_rrg(data, trail=10, timeframe="daily")
+    assert result["timeframe"] == "daily"
+    assert result["dates"] == [day.strftime("%Y-%m-%d") for day in days[-10:]]
+    assert [point["date"] for point in result["sectors"][0]["points"]] == result["dates"]
+    assert result["sectors"][0]["points"][-1]["ratio"] > 100
+
+
+def test_daily_and_weekly_differ_on_the_same_bars() -> None:
+    days = pd.bdate_range("2025-01-01", periods=WEEKS * 5)
+    data = {BENCHMARK.symbol: daily(0.0, days), SECTOR_INDICES[0].symbol: daily(0.002, days)}
+    by_day = build_rrg(data, trail=6, timeframe="daily")["sectors"][0]["points"][-1]
+    by_week = build_rrg(data, trail=6, timeframe="weekly")["sectors"][0]["points"][-1]
+    assert by_week["ratio"] > by_day["ratio"] > 100   # the same growth over 14 weeks is more than over 14 days
+
+
+def test_daily_sector_a_day_behind_carries_its_close_for_one_day_only() -> None:
+    days = pd.bdate_range("2025-01-01", periods=WEEKS * 5)
+    data = {BENCHMARK.symbol: daily(0.0, days), SECTOR_INDICES[0].symbol: daily(0.002, days[:-1]),
+            SECTOR_INDICES[1].symbol: daily(0.002, days[:-3])}
+    result = build_rrg(data, trail=6, timeframe="daily")
+    assert [sector["name"] for sector in result["sectors"]] == [SECTOR_INDICES[0].name]
+    assert SECTOR_INDICES[1].name in result["missing"]
+    assert result["as_of"] == days[-1].strftime("%Y-%m-%d")
+
+
+def test_an_unknown_timeframe_is_refused() -> None:
+    with pytest.raises(ValueError, match="timeframe"):
+        build_rrg(frames(up=growth(0.01)), timeframe="monthly")
+    with pytest.raises(ValueError, match="timeframe"):
+        RrgService(lambda symbols: frames(up=growth(0.01)), cache_seconds=60).get("monthly")
+
+
+def test_service_keeps_one_answer_for_each_timeframe() -> None:
+    calls: list[list[str]] = []
+    days = pd.bdate_range("2025-01-01", periods=WEEKS * 5)
+
+    def fetch(symbols: list[str]) -> dict[str, pd.DataFrame]:
+        calls.append(symbols)
+        return {BENCHMARK.symbol: daily(0.0, days), **{index.symbol: daily(0.002, days) for index in SECTOR_INDICES}}
+
+    service = RrgService(fetch, cache_seconds=3600, clock=lambda: 0.0)
+    weekly, by_day = service.get(), service.get("daily")
+    assert weekly["timeframe"] == "weekly" and by_day["timeframe"] == "daily"
+    assert service.get("weekly") is weekly and service.get("daily") is by_day
+    assert len(calls) == 2
+
+
 def test_build_needs_the_benchmark_and_at_least_one_sector() -> None:
     with pytest.raises(RrgError, match="Nifty 50"):
         build_rrg({SECTOR_INDICES[0].symbol: closes(growth(0.01))})

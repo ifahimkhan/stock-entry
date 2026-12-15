@@ -19,7 +19,7 @@ from typing import Any, Callable
 from stock_entry.clock import now_ist
 from stock_entry.history import StockNotFoundError
 from stock_entry.market_data import MarketDataError
-from stock_entry.rrg import RrgError
+from stock_entry.rrg import TIMEFRAMES, RrgError
 from stock_entry.services import Services
 from stock_entry.tickers import InvalidSymbolError, normalize_symbol
 from stock_entry.hh_hl import results as hh_hl_results
@@ -147,9 +147,12 @@ def _ml_predictions(services: Services, request: dict[str, Any]) -> Any:
 
 
 def _rrg(services: Services, request: dict[str, Any]) -> Any:
-    """Sector indices against the Nifty 50 for the dashboard's rotation graph."""
+    """Sector indices against the Nifty 50 for the dashboard's rotation graph ("timeframe": weekly or daily)."""
+    timeframe = request.get("timeframe") or TIMEFRAMES[0]
+    if timeframe not in TIMEFRAMES:
+        raise BridgeError(f"timeframe must be one of: {', '.join(TIMEFRAMES)}.")
     try:
-        return services.rrg.get()
+        return services.rrg.get(timeframe)
     except MarketDataError as exc:
         logger.error("Index price download failed: %s", exc)
         raise BridgeError("Could not reach Yahoo Finance. Try again in a minute.") from exc
