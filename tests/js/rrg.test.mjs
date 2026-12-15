@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
-  CENTRE, QUADRANTS, axisRange, moveOf, placeLabels, pointAt, quadrantOf, tableRows, ticksOf, trailAt, turnsOf,
+  CENTRE, QUADRANTS, axisRange, fitRange, moveOf, placeLabels, pointAt, quadrantOf, tableRows, ticksIn, ticksOf, trailAt, turnsOf,
 } from "../../web/rrgmath.js";
 
 const point = (ratio, momentum) => ({ date: "2026-01-02", ratio, momentum });
@@ -89,4 +89,22 @@ test("labels are kept off each other and inside the plot", () => {
   const overlap = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
   assert.ok(!overlap(rects[0], rects[1]));
   assert.ok(rects.every((rect) => rect.left >= box.left && rect.right <= box.right));
+});
+
+test("fitRange hugs the values, holds 100 and is not centred on it", () => {
+  assert.deepEqual(fitRange([62, 81, 95, 106]), { min: 59, max: 109 });
+  const weak = fitRange([80.2, 91, 97.5]);
+  assert.ok(weak.min < 80.2 && weak.max >= 100 && weak.max <= 102, JSON.stringify(weak));
+  assert.deepEqual(fitRange([100.2, 99.9]), { min: 98, max: 103 });   // never a sliver
+  assert.deepEqual(fitRange([]), { min: 98, max: 102 });
+});
+
+test("ticksIn gives round values with 100 among them, in an off-centre range too", () => {
+  assert.deepEqual(ticksIn({ min: 59, max: 109 }), [60, 70, 80, 90, 100]);
+  assert.deepEqual(ticksIn({ min: 96, max: 104 }), [96, 98, 100, 102, 104]);
+  assert.deepEqual(ticksIn({ min: 77, max: 102 }), [80, 85, 90, 95, 100]);
+  for (const range of [{ min: 59, max: 109 }, { min: 98, max: 141 }, { min: 97, max: 103 }]) {
+    const ticks = ticksIn(range);
+    assert.ok(ticks.includes(CENTRE) && ticks.length <= 7 && ticks[0] >= range.min && ticks.at(-1) <= range.max, JSON.stringify(ticks));
+  }
 });

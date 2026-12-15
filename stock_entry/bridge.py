@@ -21,6 +21,7 @@ from stock_entry.history import StockNotFoundError
 from stock_entry.market_data import MarketDataError
 from stock_entry.rrg import FORMULAS, TIMEFRAMES, RrgError
 from stock_entry.sector_breadth import BreadthError
+from stock_entry.sector_stocks import AGAINST
 from stock_entry.services import Services
 from stock_entry.tickers import InvalidSymbolError, normalize_symbol
 from stock_entry.hh_hl import results as hh_hl_results
@@ -166,6 +167,22 @@ def _rrg(services: Services, request: dict[str, Any]) -> Any:
         raise BridgeError(str(exc)) from exc
 
 
+def _rrg_stocks(services: Services, request: dict[str, Any]) -> Any:
+    """Member stocks of one sector index for its rotation graph ("sector", "timeframe", "formula", "against")."""
+    try:
+        return services.sector_stocks.get(
+            str(request.get("sector") or ""), request.get("timeframe") or TIMEFRAMES[0],
+            request.get("formula") or FORMULAS[0], request.get("against") or AGAINST[0])
+    except ValueError as exc:
+        raise BridgeError(f"{exc}.") from exc
+    except MarketDataError as exc:
+        logger.error("Sector stock price download failed: %s", exc)
+        raise BridgeError("Could not reach Yahoo Finance. Try again in a minute.") from exc
+    except (RrgError, BreadthError) as exc:
+        logger.error("Sector stocks graph: %s", exc)
+        raise BridgeError(str(exc)) from exc
+
+
 def _sector_breadth(services: Services, request: dict[str, Any]) -> Any:
     """Share of each sector index's member stocks above their 50- and 200-day average."""
     try:
@@ -195,6 +212,7 @@ HANDLERS: dict[str, Handler] = {
     "ml_predictions": _ml_predictions,
     "rrg": _rrg,
     "sector_breadth": _sector_breadth,
+    "rrg_stocks": _rrg_stocks,
 }
 
 
