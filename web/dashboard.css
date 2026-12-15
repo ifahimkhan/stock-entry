@@ -112,6 +112,10 @@
 .q-lagging { --q: var(--q-lagging); } .q-improving { --q: var(--q-improving); }
 
 .rrg-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-bottom: 8px; }
+.rrg-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
+.rrg-title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.rrg-title-row + :not(.dash-card-note) { margin-top: 12px; }
+.rrg-close { flex: none; }
 .rrg-play { min-width: 76px; }
 .rrg-timeframe { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-2); }
 .rrg-slider { flex: 1 1 160px; max-width: 320px; min-height: 28px; accent-color: var(--action); }

@@ -31,7 +31,7 @@ from __future__ import annotations
 import threading
 import time
 from dataclasses import dataclass
-from typing import Any, Callable
+from typing import Any, Callable, Sequence
 
 import numpy as np
 import pandas as pd
@@ -156,7 +156,18 @@ def _points(rotation: pd.DataFrame, shown: pd.Series) -> list[dict[str, Any]]:
 
 def build_rrg(frames: dict[str, pd.DataFrame], trail: int = TRAIL_WEEKS, window: int = WINDOW_WEEKS,
               timeframe: str = WEEKLY, formula: str = RATIO) -> dict[str, Any]:
-    """The graph's data from daily (or weekly) bars per symbol, as download_history returns them.
+    """The sector graph: the NSE sector indices against the Nifty 50 (see build_rotation)."""
+    return build_rotation(frames, BENCHMARK, SECTOR_INDICES, trail=trail, window=window, timeframe=timeframe,
+                          formula=formula, what="sector index")
+
+
+def build_rotation(frames: dict[str, pd.DataFrame], benchmark_index: Index, items: Sequence[Index],
+                   trail: int = TRAIL_WEEKS, window: int = WINDOW_WEEKS, timeframe: str = WEEKLY,
+                   formula: str = RATIO, what: str = "sector index") -> dict[str, Any]:
+    """A rotation graph's data from daily (or weekly) bars per symbol, as download_history returns them:
+    each of `items` (sector indices, or the stocks of one sector) against `benchmark_index`. The items are
+    returned under "sectors" whatever they are, so one drawing serves every graph. `what` names one item in
+    the error text.
 
     `timeframe` is the time unit of one point: "weekly" (the last close of each week) or "daily" (every
     trading day, which needs daily bars). `trail` and `window` count that unit. `formula` is "ratio" or
@@ -171,16 +182,16 @@ def build_rrg(frames: dict[str, pd.DataFrame], trail: int = TRAIL_WEEKS, window:
         raise ValueError(f"timeframe must be one of {', '.join(TIMEFRAMES)}, not {timeframe!r}")
     if formula not in FORMULAS:
         raise ValueError(f"formula must be one of {', '.join(FORMULAS)}, not {formula!r}")
-    if BENCHMARK.symbol not in frames:
-        raise RrgError(f"No prices came back for the {BENCHMARK.name}, the benchmark of the graph.")
-    benchmark = _closes(frames[BENCHMARK.symbol], timeframe)
+    if benchmark_index.symbol not in frames:
+        raise RrgError(f"No prices came back for the {benchmark_index.name}, the benchmark of the graph.")
+    benchmark = _closes(frames[benchmark_index.symbol], timeframe)
     weeks = benchmark.index[-trail:]
     if len(weeks) < trail:
-        raise RrgError(f"Not enough price history came back for the {BENCHMARK.name}.")
-    shown = _shown_days(frames[BENCHMARK.symbol], timeframe)
+        raise RrgError(f"Not enough price history came back for the {benchmark_index.name}.")
+    shown = _shown_days(frames[benchmark_index.symbol], timeframe)
     sectors: list[dict[str, Any]] = []
     missing: list[str] = []
-    for index in SECTOR_INDICES:
+    for index in items:
         if index.symbol not in frames:
             missing.append(index.name)
             continue
@@ -193,9 +204,9 @@ def build_rrg(frames: dict[str, pd.DataFrame], trail: int = TRAIL_WEEKS, window:
         sectors.append({"symbol": index.symbol, "name": index.name, "points": points,
                         "quadrant": quadrant(points[-1]["ratio"], points[-1]["momentum"])})
     if not sectors:
-        raise RrgError("Not enough price history came back for any sector index.")
+        raise RrgError(f"Not enough price history came back for any {what}.")
     dates = [shown[week].strftime("%Y-%m-%d") for week in weeks]
-    return {"benchmark": BENCHMARK.name, "timeframe": timeframe, "formula": formula, "window": window, "as_of": dates[-1],
+    return {"benchmark": benchmark_index.name, "timeframe": timeframe, "formula": formula, "window": window, "as_of": dates[-1],
             "dates": dates, "sectors": sectors, "missing": missing}
 
 

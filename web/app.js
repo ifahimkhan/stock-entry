@@ -1,7 +1,7 @@
 // Page controller: loads the scan, renders tiles / tabs / table, opens the single-stock panel.
 
 import {
-  POLL_MS, getMriZoneResults, getRrg, getScan, getSectorBreadth, getScanStatus, getStock, getTickers, getZoneResults,
+  POLL_MS, getMriZoneResults, getRrg, getRrgStocks, getScan, getSectorBreadth, getScanStatus, getStock, getTickers, getZoneResults,
   getHhHlResults, getHhHlStatus, getMlPredictions, startScan,
 } from "./api.js";
 import { renderCards } from "./cards.js";
@@ -67,7 +67,7 @@ let state = {
 let pollTimer = null;
 let detailCleanup = null;
 let detailRequest = 0;
-const rrgCard = createRrgCard(getRrg, getSectorBreadth);   // sector rotation graph of the dashboard: loaded the first time it shows
+const rrgCard = createRrgCard(getRrg, getSectorBreadth, getRrgStocks);   // sector rotation graph of the dashboard: loaded the first time it shows
 let dashboardOpener = null;   // the dashboard button a stock was opened from: the focus returns to it
 
 const setState = (changes) => {

@@ -33,6 +33,30 @@ export function axisRange(sectors) {
   return { min: CENTRE - half, max: CENTRE + half };
 }
 
+const FIT_PADDING = 0.06;   // of the span, added on each side
+const FIT_MIN_SPAN = 4;
+
+/**
+ * A scale for one axis that fits `values` closely: it always holds 100 but is not centred on it, so a graph
+ * whose points all lie on one side (many stocks of a weak sector) does not leave half the plot empty.
+ * @param {number[]} values every value drawn on this axis, at any week
+ * @returns {{ min: number, max: number }} whole numbers
+ */
+export function fitRange(values) {
+  const low = Math.min(CENTRE, ...values);
+  const high = Math.max(CENTRE, ...values);
+  const pad = Math.max((high - low) * FIT_PADDING, (FIT_MIN_SPAN - (high - low)) / 2, 0.5);
+  return { min: Math.floor(low - pad), max: Math.ceil(high + pad) };
+}
+
+/** Round tick values inside any range that holds 100 (centred on it or not), 100 always among them. */
+export function ticksIn(range) {
+  const span = range.max - range.min;
+  const step = TICK_STEPS.find((candidate) => span / candidate + 1 <= MAX_TICKS) || TICK_STEPS[TICK_STEPS.length - 1];
+  const first = CENTRE - Math.floor((CENTRE - range.min) / step) * step;
+  return Array.from({ length: Math.floor((range.max - first) / step) + 1 }, (_, index) => first + index * step);
+}
+
 /** Round tick values inside the range, 100 always among them. */
 export function ticksOf(range) {
   const half = range.max - CENTRE;

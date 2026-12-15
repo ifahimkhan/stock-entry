@@ -16,6 +16,7 @@ from stock_entry.history import StockNotFoundError
 from stock_entry.market_data import MarketDataError
 from stock_entry.rrg import FORMULAS, TIMEFRAMES, RrgError
 from stock_entry.sector_breadth import BreadthError
+from stock_entry.sector_stocks import AGAINST
 from stock_entry.services import Fetch, build_services
 from stock_entry.tickers import InvalidSymbolError, normalize_symbol
 from stock_entry.tv_login import TradingViewLogin, TradingViewLoginError
@@ -190,6 +191,23 @@ def create_app(settings: Settings, fetch: Fetch | None = None,
             return _fail("Could not reach Yahoo Finance. Check the internet connection and try again.", 502)
         except RrgError as exc:
             logger.error("Sector rotation graph: %s", exc)
+            return _fail(str(exc), 502)
+
+    @app.get("/api/rrg/stocks")
+    def get_rrg_stocks() -> tuple[Response, int]:
+        """Member stocks of one sector index for its rotation graph
+        (?sector=^CNXIT&timeframe=weekly|daily&formula=ratio|zscore&against=nifty|sector)."""
+        try:
+            return _ok(services.sector_stocks.get(
+                request.args.get("sector", ""), request.args.get("timeframe", TIMEFRAMES[0]),
+                request.args.get("formula", FORMULAS[0]), request.args.get("against", AGAINST[0])))
+        except ValueError as exc:
+            return _fail(f"{exc}.", 400)
+        except MarketDataError as exc:
+            logger.error("Sector stock price download failed: %s", exc)
+            return _fail("Could not reach Yahoo Finance. Check the internet connection and try again.", 502)
+        except (RrgError, BreadthError) as exc:
+            logger.error("Sector stocks graph: %s", exc)
             return _fail(str(exc), 502)
 
     @app.get("/api/sector-breadth")

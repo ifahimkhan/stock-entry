@@ -257,6 +257,27 @@ def test_sector_breadth_endpoint(settings: Settings, tmp_path: Path) -> None:
     assert none.status_code == 502 and "sector_breadth" in none.get_json()["error"]
 
 
+def test_rrg_stocks_endpoint(settings: Settings, tmp_path: Path) -> None:
+    from stock_entry.rrg import BENCHMARK, SECTOR_INDICES
+
+    index = SECTOR_INDICES[0]
+    members = tmp_path / "sector_members.csv"
+    members.write_text(f"index,sector,symbol\n{index.symbol},{index.name},UP.NS\n{index.symbol},{index.name},DOWN.NS\n", encoding="utf-8")
+    days = pd.bdate_range("2025-01-01", periods=400)
+    rates = {BENCHMARK.symbol: 0.0, index.symbol: 0.001, "UP.NS": 0.002, "DOWN.NS": -0.002}
+    bars = {symbol: pd.DataFrame({"Date": days, "Close": [100 * (1 + rate) ** n for n in range(400)]}) for symbol, rate in rates.items()}
+    client = create_app(replace(settings, sector_members_path=members), fetch=lambda symbols: {s: bars[s] for s in symbols if s in bars},
+                        fetch_fundamentals=fake_fundamentals).test_client()
+    data = client.get("/api/rrg/stocks", query_string={"sector": index.symbol}).get_json()["data"]
+    assert data["sector"]["name"] == index.name and data["benchmark"] == "Nifty 50"
+    assert [(stock["name"], stock["points"][-1]["ratio"] > 100) for stock in data["sectors"]] == [("UP", True), ("DOWN", False)]
+    choice = {"sector": index.symbol, "timeframe": "daily", "formula": "zscore", "against": "sector"}
+    other = client.get("/api/rrg/stocks", query_string=choice).get_json()["data"]
+    assert (other["timeframe"], other["formula"], other["against"]) == ("daily", "zscore", "sector")
+    for bad in ({"sector": "^NSEBANK"}, {}, {"sector": index.symbol, "against": "world"}, {"sector": index.symbol, "timeframe": "monthly"}):
+        assert client.get("/api/rrg/stocks", query_string=bad).status_code == 400
+
+
 def test_rrg_endpoint_says_so_when_prices_cannot_be_had(client: FlaskClient, settings: Settings) -> None:
     body = client.get("/api/rrg")   # the usual test fetch knows no index
     assert body.status_code == 502 and "Nifty 50" in body.get_json()["error"]
