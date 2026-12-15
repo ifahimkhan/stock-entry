@@ -12,7 +12,8 @@
 //   Zones    SPV = an order block candle that starts a fair value gap after an internal structure break;
 //            PV = the first fair-value-gap candle after the order block (stock_entry/smc.py). The box is that
 //            candle's range. A bullish zone is active until a later bar trades below its low (bearish: above
-//            its high).
+//            its high). The candle that made a drawn zone also carries an "SPV" / "PV" label, like Entry1:
+//            under the bar for a bullish zone, above it for a bearish one.
 //   Channel  two parallel lines through swing points (stock_entry/channel.py): Ascending / Horizontal /
 //            Descending. A channel is kept once it is found: later swing points do not redraw it. It ends on
 //            a "Breakout up" (a close above the upper line) or a "Breakdown" (a close more than 2% below the
@@ -59,6 +60,7 @@ bool showBullZones = input.bool(true, "Show bullish zones", group = G_ZONE)
 bool showBearZones = input.bool(false, "Show bearish zones", group = G_ZONE)
 bool showUsedZones = input.bool(false, "Show zones that were traded through", group = G_ZONE)
 int  maxZones      = input.int(12, "Most zones drawn", minval = 1, maxval = 100, group = G_ZONE)
+bool showZoneLabels = input.bool(true, "Label the SPV / PV candle", group = G_ZONE, tooltip = "Puts an SPV / PV label on the candle that made each drawn zone, like the Entry1 label: under the bar for a bullish zone, above the bar for a bearish one.")
 string zoneTextSide = input.string("Center", "Place of the SPV / PV name in its box", options = ["Left", "Center", "Right"], group = G_ZONE, tooltip = "An active zone runs on to the right edge of the chart. Center: the name sits in the middle of the box. Right: at the right edge of the chart. Left: at the candle that made the zone.")
 color spvBullColor = input.color(color.new(#089981, 75), "SPV bullish", inline = "zb", group = G_ZONE)
 color pvBullColor  = input.color(color.new(#2962ff, 80), "PV bullish", inline = "zb", group = G_ZONE)
@@ -1017,6 +1019,18 @@ if barstate.islast
                     box zone = box.new(array.get(X, startBar), zoneHigh, array.get(X, active ? n - 1 : usedBar), zoneLow, border_color = edge, border_width = 1, bgcolor = active ? tint : color.new(tint, 92), extend = active ? extend.right : extend.none, text = name, text_size = size.small, text_color = edge, text_halign = zoneTextAlign, text_valign = text.align_center)
                     array.push(drawnBoxes, zone)
                     zonesDrawn += 1
+                    if showZoneLabels
+                        // a bar that already has a coloured label (Entry1, ...) keeps that colour
+                        string zoneWord = (isSpv ? "SPV" : "PV") + (active ? "" : " (used)")
+                        color zonePill = color.new(tint, active ? 0 : 50)
+                        if bias == 1
+                            addWords(lowWords, startBar, zoneWord)
+                            if na(array.get(lowColor, startBar))
+                                array.set(lowColor, startBar, zonePill)
+                        else
+                            addWords(topWords, startBar, zoneWord)
+                            if na(array.get(topColor, startBar))
+                                array.set(topColor, startBar, zonePill)
 
     // ---- fair value gaps: three candles whose first and third do not overlap, the middle one closing through
     //      the first one's edge (the same rule the SPV / PV zones use). The box is the gap itself.
