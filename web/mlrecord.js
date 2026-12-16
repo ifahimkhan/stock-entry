@@ -1,6 +1,7 @@
 // ML Prediction accuracy: how the lists that were really published did (stock_entry/ml/live_record.py).
 // One row per prediction day: how many of its stocks closed higher on the next session and after the
-// model's horizon, next to the same numbers for every stock; then the stocks of one chosen day.
+// model's horizon; then the stocks of one chosen day. Only the listed stocks are shown: the all-stock
+// numbers of data/ml_live.json are not.
 
 import { el, formatDate, formatPercent, isNumber } from "./format.js";
 import { renderTable } from "./table.js";
@@ -15,10 +16,8 @@ const dayColumns = (horizon) => [
   { key: "picks", label: "Stocks", type: "int", title: "Stocks the list showed that day" },
   { key: "next_hit", label: "Up next session", type: "pctplain", title: "Share of the list that closed higher on the next session" },
   { key: "next_avg", label: "Avg next session", type: "pct", title: "Average return of the list on the next session" },
-  { key: "next_market", label: "All stocks", type: "pct", title: "Average return of every stock on that next session: the list is only good when it beats this" },
   { key: "hor_hit", label: `Up after ${horizon}`, type: "pctplain", title: `Share of the list that closed higher ${horizon} sessions later: the question the model answers` },
   { key: "hor_avg", label: `Avg after ${horizon}`, type: "pct", title: `Average return of the list ${horizon} sessions later` },
-  { key: "hor_market", label: "All stocks", type: "pct", title: `Average return of every stock over the same ${horizon} sessions` },
 ];
 
 const stockColumns = (horizon) => [
@@ -33,7 +32,6 @@ const stockColumns = (horizon) => [
 
 const checkFields = (prefix, check) => ({
   [`${prefix}_hit`]: check ? check.hit_pct : null, [`${prefix}_avg`]: check ? check.avg_ret_pct : null,
-  [`${prefix}_market`]: check ? check.market_ret_pct : null,
 });
 
 /** Table rows: one per prediction day (newest first), then every day together. */
@@ -52,11 +50,8 @@ export function recordHeadline(live) {
   const day = live.days.find((item) => item.next_day && item.next_day.known);
   if (!day) return "No list has a next session to check yet. The first result shows after the next daily scan.";
   const next = day.next_day;
-  const edge = isNumber(next.avg_ret_pct) && isNumber(next.market_ret_pct) ? next.avg_ret_pct - next.market_ret_pct : null;
-  const verdict = edge === null ? "" : edge > 0 ? " The list did better than the average stock." : " The list did no better than the average stock.";
   return `List of ${formatDate(day.data_date)}: ${next.up} of ${next.known} stocks closed higher on ${formatDate(next.date)} `
-    + `(${isNumber(next.hit_pct) ? next.hit_pct.toFixed(1) : "?"}%), average ${formatPercent(next.avg_ret_pct)}. `
-    + `Every stock that day: ${isNumber(next.market_up_pct) ? next.market_up_pct.toFixed(1) : "?"}% higher, average ${formatPercent(next.market_ret_pct)}.${verdict}`;
+    + `(${isNumber(next.hit_pct) ? next.hit_pct.toFixed(1) : "?"}%), average ${formatPercent(next.avg_ret_pct)}.`;
 }
 
 /** Fill `container` with the record of the published ML lists. `onOpen(ticker)` opens a stock. */
@@ -95,7 +90,6 @@ export function renderMlRecord(container, mlData, mlError, onOpen) {
   });
   const rules = `Each day the ${live.list_top} stocks of this list are kept as they were shown. "Up next session" is the share that closed above that day's close one session later; `
     + `"Up after ${horizon}" is the share that closed above it ${horizon} sessions later, which is what the score predicts, so a list is fully checked only ${horizon} sessions after it was made (blank until then). `
-    + `"All stocks" is the average return of every stock in the daily bars over the same sessions: on a day the whole market rises most lists look right, so compare with it. `
     + "A few days say little: wait for many before trusting or dismissing the scores. Past results do not predict future performance. Not investment advice.";
   container.replaceChildren(
     el("p", { class: "win-rate-head", text: recordHeadline(live) }),
