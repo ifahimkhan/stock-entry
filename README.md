@@ -3,6 +3,57 @@
 Scans a list of NSE stocks with daily prices from Yahoo Finance and shows entry signals
 (breakout, pullback, first up day), CCI / RSI screens and MRI SPV / PV zones, with a chart per stock.
 
+## Screenshots
+
+Taken on 16 Dec 2026 from the local app (`python run.py`, http://127.0.0.1:8765), prices up to 15 Dec 2026.
+
+**Dashboard**: the scan in numbers, then the sector rotation graph.
+
+![Dashboard](docs/screenshots/dashboard.png)
+
+**Sector rotation**: nine NSE sector indices against the Nifty 50, each in one quadrant (Leading, Weakening,
+Lagging, Improving). Time unit (weekly, daily) and formula (ratio to average, z-score) dropdowns, a replay
+slider, and a table with the share of each sector's stocks above their 50-day and 200-day average.
+
+![Sector rotation](docs/screenshots/sector-rotation.png)
+
+**Sector stocks**: click a sector in the table and its member stocks get the same graph, against the sector's
+own index or the Nifty 50, with a Large / Mid / Small cap filter.
+
+![Stocks of one sector](docs/screenshots/sector-stocks.png)
+
+**A list**: TBC Zone Entry, with its filters and CSV export.
+
+![TBC Zone Entry list](docs/screenshots/zone-entry-list.png)
+
+**Win rate** of that list, replayed without hindsight.
+
+![Zone Entry win rate](docs/screenshots/zone-entry-win-rate.png)
+
+**Near PV / SPV Zone** list.
+
+![Near PV / SPV Zone](docs/screenshots/near-pv-spv-zone.png)
+
+**ML Prediction** list.
+
+![ML Prediction](docs/screenshots/ml-prediction.png)
+
+**Stock detail**: click a stock in any list. Overview, chart and swings tabs.
+
+![Stock detail, overview](docs/screenshots/stock-detail.png)
+
+![Stock detail, chart with swing and SPV / PV labels](docs/screenshots/stock-chart.png)
+
+![Stock detail, daily swings](docs/screenshots/stock-swings.png)
+
+**Dark mode** and the **phone layout**.
+
+![Sector rotation in dark mode](docs/screenshots/sector-rotation-dark.png)
+
+<img src="docs/screenshots/mobile.png" alt="A list on a phone" width="320">
+
+## How it works
+
 It also runs the swing rules of `TradingView.ipynb` on 2-hour candles: TradingView 2-hour bars (latest 500, via
 `tvDatafeed`, `stock_entry/tradingview.py`); set `TV_USERNAME` / `TV_PASSWORD` (environment, GitHub Actions secrets,
 Streamlit secrets), or in the local app click **TradingView** in the header and sign in there (kept in memory
@@ -117,6 +168,19 @@ Tests: `.venv\Scripts\python -m pytest --cov=stock_entry`
 - `tests/` - pytest suite
 
 Not investment advice.
+
+## Sector rotation
+
+`stock_entry/rrg.py` builds a relative rotation graph from Yahoo prices of nine NSE sector indices (IT, Auto,
+FMCG, Pharma, Metal, Realty, Energy, Infrastructure, PSE) against the Nifty 50: RS-Ratio (strength against
+the benchmark) and RS-Momentum (whether that strength is rising), on weekly or daily bars, as a ratio to the
+14-bar average or as a z-score. `stock_entry/sector_breadth.py` adds the share of each index's member stocks
+above their 50-day and 200-day average; the members are in `data/sector_members.csv` (refresh with
+`python -m stock_entry.sector_breadth`). `stock_entry/sector_stocks.py` draws the same graph for the stocks of
+one sector, against the sector index or the Nifty 50; their market caps (`stock_entry/sector_caps.py`, kept
+for a week in `data/sector_caps.json`, not in git) give the Large / Mid / Small filter. The published JdK
+formulas are not public, so the values are close to a licensed RRG chart, not identical. A reading aid, not a
+recommendation.
 
 ## MFinal (moon phase)
 
