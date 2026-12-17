@@ -302,12 +302,21 @@ const DAILY_P_FINAL_COLUMN = { ...P_FINAL_COLUMN,
 // Written on the first day of a phase only; the days after it keep that colour until the next one.
 const MFINAL_COLUMN = { key: "mfinal_first", label: "MFinal", type: "moon",
   title: "Moon phase, written on its first day: Red on the first day that closes after a new moon, Blue on the first day that closes after a full moon. The days after it stay in that phase until the next one." };
+const CLOSE_CHANGE = "close_change";
+/** `bars` (oldest first) with each bar's close minus the close of the bar before it; null on the first bar. */
+export const withCloseChange = (bars) => bars.map((bar, index) => {
+  const previous = index > 0 ? bars[index - 1].close : null;
+  return { ...bar, [CLOSE_CHANGE]: isNumber(bar.close) && isNumber(previous) ? bar.close - previous : null };
+});
 const barColumns = (frame, pFinal = false) => [
   { key: "time", label: frame.prefix ? "Day" : "2h bar", type: frame.timeType },
   { key: "open", label: "Open", type: "price" },
   { key: "high", label: "High", type: "price" },
   { key: "low", label: "Low", type: "price" },
-  { key: "close", label: "Close", type: "price" },
+  // Daily table: the close is green on a day that closed above the day before, red on one that closed below
+  frame.prefix
+    ? { key: "close", label: "Close", type: "pricetrend", trendKey: CLOSE_CHANGE, title: "Green: closed above the day before. Red: closed below it." }
+    : { key: "close", label: "Close", type: "price" },
   // Daily table only: on an HH, % from the close of the latest LH before it to the HH's close.
   ...(frame.prefix ? [{ key: "hh_change_pct", label: "Change %", type: "pct", title: "On an HH: (HH close - last LH close) / last LH close" }] : []),
   { key: "raw_label", label: "Status", type: "text", title: "status: the raw HH / HL / LH / LL label" },
@@ -478,7 +487,7 @@ function swingSection(summary, swings, frame, everyBar = null) {
   const dailyChannel = Boolean(frame.prefix) && hasDailyChannel(summary) && summary.channel_type !== ASCENDING_TYPE;
   const entries = dailyChannel ? dailyEntries(summary) : new Map();
   const rows = allBars
-    ? [...everyBar].reverse().map(barRow)   // newest first, every bar as in the CSV
+    ? withCloseChange(everyBar).reverse().map(barRow)   // newest first, every bar as in the CSV
       .map((bar) => (dailyChannel ? { ...bar, p_final: entries.get(String(bar.time).slice(0, 10)) || null } : bar))
     : [...(swings || [])].reverse().map((point) => ({ ...point, signal: swingSignal(point) }));
   const pFinal = allBars && (dailyChannel || (!frame.prefix && (summary.ch2_channel === true || everyBar.some((bar) => bar.p_final))));
