@@ -3,7 +3,7 @@
 import { infoButton } from "./infotip.js";
 import { DASH, el, formatAngle, formatBarTime, formatDate, formatDateTime, formatPercent, formatPrice, isNumber, signClass, statusBadge } from "./format.js";
 
-const NUMERIC_TYPES = new Set(["price", "pct", "int", "num2", "crore", "angle", "pctplain"]);
+const NUMERIC_TYPES = new Set(["price", "pricetrend", "pct", "int", "num2", "crore", "angle", "pctplain"]);
 const OUTCOME_LABEL = { win: "Win", loss: "Loss", timeout: "Timeout", open: "Open" };
 const OUTCOME_CLASS = { win: "up", loss: "down", timeout: "", open: "dim" };
 const CRORE = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 });
@@ -27,6 +27,8 @@ function cell(column, row) {
         row.name ? el("span", { class: "sub", text: row.name, title: row.name }) : null,
       ]);
     case "price": return el("td", { class: "num", text: formatPrice(value) });
+    // a price coloured by the sign of another field of the row (column.trendKey): green up, red down
+    case "pricetrend": return el("td", { class: `num ${signClass(row[column.trendKey])}`, text: formatPrice(value) });
     case "pct": return el("td", { class: `num ${signClass(value)}`, text: formatPercent(value) });
     case "int": return el("td", { class: "num", text: isNumber(value) ? String(value) : DASH });
     case "crore": return el("td", { class: "num", text: isNumber(value) ? CRORE.format(value) : DASH });
