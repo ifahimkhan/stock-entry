@@ -317,10 +317,9 @@ const barColumns = (frame, pFinal = false) => [
   { key: "open", label: "Open", type: "price" },
   { key: "high", label: "High", type: "price" },
   { key: "low", label: "Low", type: "price" },
-  // Daily table: the close is green on a day that closed above the day before, red on one that closed below
-  frame.prefix
-    ? { key: "close", label: "Close", type: "pricetrend", trendKey: CLOSE_CHANGE, title: "Green: closed above the day before. Red: closed below it." }
-    : { key: "close", label: "Close", type: "price" },
+  // The close is green on a bar that closed above the bar before it, red on one that closed below
+  { key: "close", label: "Close", type: "pricetrend", trendKey: CLOSE_CHANGE,
+    title: `Green: closed above the ${frame.prefix ? "day" : "2-hour bar"} before. Red: closed below it.` },
   // Daily table only: on an HH, % from the close of the latest LH before it to the HH's close.
   ...(frame.prefix ? [{ key: "hh_change_pct", label: "Change %", type: "pct", title: "On an HH: (HH close - last LH close) / last LH close" }] : []),
   { key: "raw_label", label: "Status", type: "text", title: "status: the raw HH / HL / LH / LL label" },
