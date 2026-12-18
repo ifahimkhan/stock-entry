@@ -4,7 +4,7 @@
 export const OTHER_SECTION = "Other";
 
 export const SECTIONS = Object.freeze([
-  { name: "Swing entries", chips: ["TBC Zone Entry (3LL & 4LL)", "TBC Zone Entry Sequence", "TBC Zone Entry 5+LL (1D)", "LH breakout"] },
+  { name: "Swing entries", chips: ["TBC Zone Entry (3LL & 4LL)", "TBC Zone Entry Sequence", "TBC Zone Entry 5+LL (1D)", "LH breakout", "Liquidity Sweep (2h)"] },
   { name: "Ranges and channels", chips: ["TBC Strict (1D)", "Parallel Channel (1D)", "High Liquidity (1D)"] },
   { name: "Momentum and zones", chips: ["Pullback in Uptrend (1D)", "Positive Gap-Up", "Near PV / SPV Zone"] },
   { name: "Model and all stocks", chips: ["ML Prediction", "All"] },

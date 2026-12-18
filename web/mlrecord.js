@@ -7,7 +7,7 @@ import { el, formatDate, formatPercent, isNumber } from "./format.js";
 import { renderTable } from "./table.js";
 
 const ALL_DAYS = "All days";
-const DAY_BUTTONS = 10;            // the stocks of this many latest days can be opened
+const STRIP_STEP = 0.8;            // an arrow moves the date strip by this share of its width
 const panelState = { day: null };   // the prediction day whose stocks are listed (null = the latest checked one)
 
 const dayColumns = (horizon) => [
@@ -54,6 +54,31 @@ export function recordHeadline(live) {
     + `(${isNumber(next.hit_pct) ? next.hit_pct.toFixed(1) : "?"}%), average ${formatPercent(next.avg_ret_pct)}.`;
 }
 
+/** Every prediction day, newest first, for the date strip and the "All dates" menu. */
+export const dayOptions = (live) => live.days.map((day) => ({ value: day.data_date, label: formatDate(day.data_date, true) }));
+
+/** The date strip: every kept day in a row that scrolls, arrows to move it, and a menu of all dates. */
+function dayStrip(live, chosen, choose) {
+  const options = dayOptions(live);
+  const buttons = options.map((option) => el("button", {
+    type: "button", class: "day-chip", "aria-pressed": String(option.value === chosen.data_date),
+    text: formatDate(option.value), title: option.label, onclick: () => choose(option.value),
+  }));
+  const scroller = el("div", { class: "day-strip-days" }, buttons);
+  const arrow = (text, label, direction) => el("button", { type: "button", class: "day-strip-arrow", text, "aria-label": label,
+    onclick: () => scroller.scrollBy({ left: direction * scroller.clientWidth * STRIP_STEP, behavior: "smooth" }) });
+  const menu = el("select", { class: "day-strip-menu", "aria-label": `All dates (${options.length})`,
+    onchange: (event) => choose(event.target.value) },
+  options.map((option) => el("option", { value: option.value, selected: option.value === chosen.data_date, text: option.label })));
+  const pressed = buttons.find((button) => button.getAttribute("aria-pressed") === "true");
+  // once the strip is on the page: bring the chosen day into view (an older one sits off to the right)
+  if (pressed) requestAnimationFrame(() => { scroller.scrollLeft = pressed.offsetLeft - scroller.offsetLeft - scroller.clientWidth / 2 + pressed.offsetWidth / 2; });
+  return el("div", { class: "day-strip" }, [
+    arrow("‹", "Newer dates", -1), scroller, arrow("›", "Older dates", 1),
+    el("label", { class: "day-strip-all" }, [el("span", { text: `All dates (${options.length})` }), menu]),
+  ]);
+}
+
 /** Fill `container` with the record of the published ML lists. `onOpen(ticker)` opens a stock. */
 export function renderMlRecord(container, mlData, mlError, onOpen) {
   if (mlError) {
@@ -76,13 +101,10 @@ export function renderMlRecord(container, mlData, mlError, onOpen) {
 
   const chosen = live.days.find((day) => day.data_date === panelState.day)
     || live.days.find((day) => day.next_day && day.next_day.known) || live.days[0];
-  const dayButtons = el("div", { class: "segmented list-tabs" }, live.days.slice(0, DAY_BUTTONS).map((day) => el("button", {
-    type: "button", "aria-pressed": String(day === chosen), text: formatDate(day.data_date),
-    onclick: () => {
-      panelState.day = day.data_date;
-      renderMlRecord(container, mlData, mlError, onOpen);
-    },
-  })));
+  const dayButtons = dayStrip(live, chosen, (day) => {
+    panelState.day = day;
+    renderMlRecord(container, mlData, mlError, onOpen);
+  });
   const stocks = el("table", { class: "compact" }, [el("thead"), el("tbody")]);
   renderTable(stocks, {
     rows: chosen.stocks.map((stock) => ({ ...stock, score_pct: isNumber(stock.score) ? stock.score * 100 : null })),
@@ -93,7 +115,7 @@ export function renderMlRecord(container, mlData, mlError, onOpen) {
     + "A few days say little: wait for many before trusting or dismissing the scores. Past results do not predict future performance. Not investment advice.";
   container.replaceChildren(
     el("p", { class: "win-rate-head", text: recordHeadline(live) }),
-    el("div", { class: "table-wrap" }, [table]),
+    el("div", { class: "table-wrap ml-days" }, [table]),
     el("p", { class: "dim win-rate-rules", text: rules }),
     el("p", { class: "win-rate-head", text: `Stocks of the list of ${formatDate(chosen.data_date, true)}` }),
     dayButtons,

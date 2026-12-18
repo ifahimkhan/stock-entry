@@ -126,3 +126,20 @@ body.sheet-open .to-top { display: none; }
   #stock-table tr[aria-selected="true"] td:first-child.ticker-cell { box-shadow: inset 3px 0 0 var(--action), 1px 0 0 var(--grid); }
   #stock-table th.ticker-cell { z-index: 2; background: var(--surface); }
 }
+
+/* Date strip of the ML accuracy tab: every kept day, scrolled sideways, plus a menu of all dates. */
+.day-strip { display: flex; align-items: center; gap: 6px; margin: 0 0 10px; max-width: 100%; }
+.day-strip-days { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; flex: 0 1 auto; min-width: 0; }
+.day-strip-days::-webkit-scrollbar { display: none; }
+.day-chip, .day-strip-arrow { flex: 0 0 auto; border: 1px solid var(--border); border-radius: var(--radius-s); background: var(--surface); color: var(--ink-2); padding: 6px 12px; font-size: 12px; white-space: nowrap; cursor: pointer; }
+.day-chip:hover, .day-strip-arrow:hover { background: var(--wash); }
+.day-chip[aria-pressed="true"] { background: var(--action); border-color: var(--action); color: #fff; font-weight: 500; }
+.day-strip-arrow { padding: 6px 10px; }
+.day-strip-all { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; margin-left: 6px; font-size: 12px; color: var(--ink-2); }
+.day-strip-menu { border: 1px solid var(--border); border-radius: var(--radius-s); background: var(--surface); color: var(--ink); padding: 6px 8px; font-size: 12px; }
+@media (max-width: 640px) { .day-strip { flex-wrap: wrap; } .day-strip-all { margin-left: 0; } .day-chip, .day-strip-arrow { min-height: 40px; } }
+
+/* The day table of the ML accuracy tab scrolls inside its card, so the stocks of a day stay in reach.
+   The header and the "All days" total stay in view. */
+.list-pane .win-rate .table-wrap.ml-days { max-height: 300px; overflow: auto; }
+.ml-days tbody tr:last-child td { position: sticky; bottom: 0; background: var(--surface); box-shadow: 0 -1px 0 var(--border); font-weight: 500; }

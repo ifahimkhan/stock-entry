@@ -18,6 +18,7 @@ import pandas as pd
 from stock_entry.config import Settings
 from stock_entry.intraday import analyze_swings
 from stock_entry.store import ScanStore
+from stock_entry.sweep import job as sweep_job
 from stock_entry.channel_2h import channel_fields, empty_channel
 from stock_entry.swings import empty_swing_summary, swing_summary
 from stock_entry.two_hour_csv import read_bars
@@ -72,6 +73,7 @@ def run(settings: Settings) -> int:
     frames = read_bars(settings.two_hour_csv_path)
     updated, counts = apply_bars(scan, frames)
     store.save(updated)
+    sweep_job.safe_run(settings)   # the Liquidity Sweep list reads the same bars
     logger.info("2-hour fields from %s: %s (csv has %d stocks)", settings.two_hour_csv_path.name, dict(counts), len(frames))
     return 0 if counts["updated"] else 1
 

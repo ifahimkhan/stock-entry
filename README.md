@@ -182,6 +182,65 @@ for a week in `data/sector_caps.json`, not in git) give the Large / Mid / Small 
 formulas are not public, so the values are close to a licensed RRG chart, not identical. A reading aid, not a
 recommendation.
 
+## Liquidity Sweep (2h)
+
+`stock_entry/sweep/` finds liquidity sweeps on the 2-hour bars and reads them with the daily trend. It uses
+only the bars the app already has (`data/daily_bars.csv`, `TBC_all_stocks_bars.csv`): no other timeframe.
+
+The steps, in order (`machine.py`):
+
+1. **Sweep**: a 2-hour candle trades below a confirmed swing low and closes back above it, with a long lower wick.
+2. **Structure shift (MSS)**: a later candle *closes* above the latest confirmed minor swing high. A wick does not count.
+3. **Fair value gap**: a three-candle gap left by that move, large enough and not filled.
+4. **Entry ready**: entry inside the gap, stop under the sweep low, Target 1 at 1R, Target 2 at 2R. Needs a
+   bullish (or reversing-up) daily trend, room to the daily resistance, and a quantity of one share or more.
+5. **Trade active**, then **Target reached**, **Stop-loss hit** or **Time exit** (5 sessions).
+
+A sweep, a structure shift and a gap are *events*: the page calls them "Setup detected". Only "Entry ready"
+is a signal. Bearish setups run through the same code on mirrored prices and stop at the gap: shares cannot
+be held short overnight, so they are shown as information, without entry or quantity.
+
+No repainting: a swing counts only once the bars on its right exist, only finished 2-hour bars are read, a
+decision at a bar reads nothing after it (a test cuts the history at several bars and requires the same
+events), the daily context of a bar uses the days before it, and a swept level signals once. The scan and
+the trade history come from the same function (`evaluate`), so there is one set of rules.
+
+`python -m stock_entry.sweep.job` (half a minute, no downloads) writes the `sw_` fields of every stock into
+`data/scan_latest.json` and every past trade into `data/sweep_trades.csv`. The daily scan and the 2-hour
+update run it.
+
+Parameters, all in `stock_entry/sweep/config.py` (`SweepConfig`):
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `swing_left`, `swing_right` | 3, 3 | 2-hour bars on each side of a swing; it is known `swing_right` bars later |
+| `daily_swing_left`, `daily_swing_right` | 5, 5 | the same for daily support / resistance |
+| `level_max_age` | 120 | a swing level older than this many bars is dropped |
+| `min_wick_pct` | 40 | rejection wick, % of the sweep candle's range |
+| `volume_window`, `volume_min_samples` | 20, 5 | earlier bars of the same time of day the volume is compared with |
+| `volume_ratio_min`, `require_volume` | 1.2, off | volume counts as confirmed from this ratio; required only when switched on |
+| `mss_max_bars` | 12 | bars after the sweep to close beyond the minor swing |
+| `fvg_min_atr`, `fvg_max_bars` | 0.1, 6 | smallest gap (share of ATR) and bars after the shift it may form in |
+| `ema_fast`, `ema_slow`, `ema_slope_bars` | 20, 50, 5 | daily trend |
+| `long_trends` | Bullish, Reversing up | daily trends a long entry is allowed in |
+| `atr_length` | 14 | 2-hour ATR |
+| `entry_retrace_pct`, `entry_valid_bars` | 50, 12 | entry inside the gap (0 top, 100 bottom) and how long it waits |
+| `stop_buffer_atr`, `stop_buffer_pct` | 0.25, 0.2 | stop under the sweep low: share of ATR, or % of price without an ATR |
+| `target_1_r`, `target_2_r` | 1, 2 | targets in R |
+| `min_reward_risk` | 1.5 | room to the nearest daily resistance, in R |
+| `trail_after_target_1` | on | a second stop at the entry after Target 1; the first stop is never moved |
+| `max_hold_sessions` | 5 | trading days, then exit at the next open |
+| `capital`, `risk_pct` | 50,000, 1 | Rs 500 of risk a trade |
+| `charges_pct_side`, `slippage_pct_side` | 0.1, 0.05 | costs of each side, % |
+| `gap_risk_pct` | 0.25 | % of the entry added to a share's risk: a stop can be jumped overnight |
+| `max_bar_jump_pct`, `max_daily_mismatch_pct` | 40, 5 | prices that look unadjusted for a split or bonus: stock skipped |
+| `show_closed_bars` | 8 | bars a finished setup stays on the page |
+| `session_close` | 15:30 | the latest bar counts as finished from this time of its day |
+
+Limits: about 500 two-hour bars a stock (five months), so the trade history is short; the 15:15 bar is 15
+minutes long and its volume is compared with earlier 15:15 bars; 2-hour bars are not corrected for splits;
+a stop can be jumped by an overnight gap. A list to research, not a buy signal. Not investment advice.
+
 ## MFinal (moon phase)
 
 `stock_entry/moon.py` ports TradingView's "Moon phases" indicator to the daily bars. **MFinal** is `Red` from a new moon to the full moon and `Blue` from the full moon to the next new moon; it changes on the first day that closes after the moon. It is shown as a column of every 1-day swing list and of the Swings 1D table, and as a red / blue background with a circle on the change day in the daily chart. The phase depends on the date only, so every stock has the same MFinal on the same day. `python -m stock_entry.moon` fills the saved scan without downloads.

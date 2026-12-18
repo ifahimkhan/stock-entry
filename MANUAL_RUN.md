@@ -29,6 +29,8 @@ Exit code 1 = scan failed, the previous scan is kept: run it again.
 
 - `--bars 4` = today's bars only. Missed a day or more? Drop the flag (default 12 bars, about 3 sessions).
 - Writes `TBC_all_stocks_bars.csv`, `TBC_all_stocks_summary.csv` and updates the saved scan.
+- Also refreshes the Liquidity Sweep list (`sw_` fields of the scan, `data/sweep_trades.csv`). To do only
+  that, without downloads: `.venv\Scripts\python -m stock_entry.sweep.job` (about half a minute).
 - Needs the TradingView session in `.env` (`TV_SESSIONID`, `TV_SESSIONID_SIGN`). If the latest bar of
   some stocks is missing, the session expired: copy new cookie values from tradingview.com
   (DevTools -> Application -> Cookies) into `.env` and run again.
@@ -47,7 +49,7 @@ If one fails, carry on: the scan is still good.
 
 ```powershell
 $d = (Get-Content data\scan_latest.json -Raw | ConvertFrom-Json).data_date
-$files = "data/scan_latest.json", "data/fundamentals.json", "data/daily_bars.csv", "data/zone_entry_trades.csv", "data/hh_hl_entries.json", "data/ml_live.json", "TBC_all_stocks_bars.csv", "TBC_all_stocks_summary.csv"
+$files = "data/scan_latest.json", "data/fundamentals.json", "data/daily_bars.csv", "data/zone_entry_trades.csv", "data/sweep_trades.csv", "data/hh_hl_entries.json", "data/ml_live.json", "TBC_all_stocks_bars.csv", "TBC_all_stocks_summary.csv"
 git commit -m "chore: daily scan and 2-hour bars for $d" -- $files
 git pull --rebase --autostash
 git push

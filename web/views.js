@@ -31,6 +31,7 @@ import {
 import { DASH, formatDate, formatPercent, formatPrice, isNumber } from "./format.js";
 import { gapUpViews } from "./gapup.js";
 import { mriZoneViews } from "./mrizones.js";
+import { sweepViews } from "./sweepviews.js";
 import { descChannelViews } from "./descchannel.js";
 import { DAILY, TIMEFRAMES, PULLBACK_VIEW, ENTRY_FIRED_VIEW, zoneEntry2View, allTimeframesView, SWING_VIEWS } from "./swingviews.js";
 
@@ -192,6 +193,7 @@ const ALL_VIEWS = [
   PULLBACK_VIEW,
   ...gapUpViews({ TICKER, CLOSE, RSI, CAP }),
   ...mriZoneViews({ TICKER, CLOSE, RSI, CAP, PB }),
+  ...sweepViews({ TICKER, CLOSE }),
   ...descChannelViews({ TICKER, CLOSE, RSI, CAP, PB }),
   {
     id: "ml", label: `ML Prediction: top ${ML_TOP}`, mark: null,
