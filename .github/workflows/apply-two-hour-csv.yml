@@ -60,7 +60,7 @@ jobs:
 
       - name: Commit
         run: |
-          files="TBC_all_stocks_bars.csv TBC_all_stocks_summary.csv data/scan_latest.json data/zone_entry_trades.csv"
+          files="TBC_all_stocks_bars.csv TBC_all_stocks_summary.csv data/scan_latest.json data/zone_entry_trades.csv data/sweep_trades.csv"
           if git diff --quiet -- $files; then
             echo "Nothing changed. Nothing to commit."
             exit 0

@@ -20,6 +20,7 @@ from stock_entry.sector_breadth import SectorBreadthService
 from stock_entry.sector_caps import MarketCapStore, fetch_market_cap_cr
 from stock_entry.sector_stocks import SectorStocksService
 from stock_entry.store import ScanStore
+from stock_entry.sweep import job as sweep_job
 from stock_entry.tickers import Ticker
 from stock_entry.tickers import load_universe as read_universe
 from stock_entry.tv_login import TradingViewLogin
@@ -38,6 +39,8 @@ def after_scan_steps(daily_store: DailyBarStore, settings: Settings) -> Callable
             gap_up.run(settings)
         except Exception:   # the scan itself is saved; only the market state of the gap-up list is missing
             logger.exception("Gap-up market state failed")
+        if settings.two_hour_csv_path.is_file():   # the Liquidity Sweep list needs the 2-hour bars
+            sweep_job.safe_run(settings)
     return steps
 
 

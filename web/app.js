@@ -26,6 +26,7 @@ import { LEGACY_LINKS, LIST_VIEWS } from "./views.js";
 import { renderWinRate } from "./winrate.js";
 import { renderMriZoneWinRate } from "./mrizonewinrate.js";
 import { pbOk as mriZonePbOk } from "./mrizones.js";
+import { sweepFields } from "./sweepviews.js";
 
 // The ML list writes its hint from the latest predictions, which only this file loads.
 const VIEWS = LIST_VIEWS.map((view) => (view.id === "ml" ? { ...view, hintOf: mlHint } : view));
@@ -590,7 +591,9 @@ async function openStock(symbol, opener = null) {
     const detail = await getStock(symbol);
     if (request !== detailRequest) return;  // a newer click won
     // opened from the 2-hour Ascending list: the daily swings are left out
-    detailCleanup = renderDetail(dom.detail, detail, { hiddenTabs: HIDDEN_DETAIL_TABS[state.viewId] || [], twoHourChannel: state.viewId === ASCENDING_VIEW_ID, descChannel: DESC_CHANNEL_VIEW_IDS.includes(state.viewId) });
+    // the liquidity sweep fields live in the scan row, not in the detail the server builds from the bars
+    const scanRow = rows().find((row) => row.ticker === detail.summary.ticker);
+    detailCleanup = renderDetail(dom.detail, { ...detail, summary: { ...sweepFields(scanRow), ...detail.summary } }, { hiddenTabs: HIDDEN_DETAIL_TABS[state.viewId] || [], twoHourChannel: state.viewId === ASCENDING_VIEW_ID, descChannel: DESC_CHANNEL_VIEW_IDS.includes(state.viewId) });
     setState({ selected: detail.summary.ticker });
     history.replaceState(null, "", `#${encodeURIComponent(detail.summary.ticker)}`);  // bookmarkable
   } catch (error) {

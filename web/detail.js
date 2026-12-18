@@ -5,6 +5,7 @@ import { TILE_INFO } from "./overviewinfo.js";
 import { PLOT_MARGIN, renderChart, SHOW_CYCLE_MARKS } from "./chart.js";
 import { attachZoom, fitWindow, sliceWindow, zoomWindow, ZOOM_STEP } from "./chartzoom.js";
 import { DASH, el, formatAngle, formatBarTime, formatDate, formatPercent, formatPrice, isNumber, signClass } from "./format.js";
+import { sweepItems } from "./sweepviews.js";
 import { renderTable } from "./table.js";
 import { descChannelEntries, descChartChannel } from "./descchannel.js";
 
@@ -260,10 +261,13 @@ function indicators(summary) {
     ]),
   ]);
   const mri = smcItems(summary);
+  const sweep = sweepItems(summary);
   return el("div", {}, [
     el("dl", { class: "indicators" }, items.map(tile)),
     mri.length ? el("h3", { class: "section-title", text: "MRI Scan" }) : null,
     mri.length ? el("dl", { class: "indicators" }, mri.map(([label, value]) => tile([label, value, "", ""]))) : null,
+    sweep.length ? el("h3", { class: "section-title", text: "Liquidity sweep (2-hour bars)" }) : null,
+    sweep.length ? el("dl", { class: "indicators" }, sweep.map(tile)) : null,
   ]);
 }
 
