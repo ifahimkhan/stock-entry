@@ -52,3 +52,12 @@ test("a small cap is listed in the section only with a P/B of 4 or more", () => 
     assert.equal(view(id).filter({ ...base, cap_category: "Mid", pb_ratio: 2.5 }), true);
   }
 });
+
+test("Entry now lists a stock in the entry zone whatever it trades in a day", () => {
+  const entryNow = descChannelViews({ TICKER: {}, CLOSE: {}, RSI: {}, CAP: {}, PB: {} }).find((item) => item.id === "dchentry");
+  const inZone = { ticker: "A.NS", dch: true, dch_status: "In entry zone", dch_entry: "L.E1", dch_entry_date: "2026-12-18", dch_entry_age: 1 };
+  assert.equal(entryNow.filter({ ...inZone, liq_high: false, liq_value_cr: 18.15 }), true);
+  assert.equal(entryNow.filter({ ...inZone, liq_high: true }), true);
+  assert.equal(entryNow.filter({ ...inZone, liq_high: false, dch_status: "In channel", dch_entry_age: 9 }), false);   // old L.E, out of the zone
+  assert.equal(entryNow.filter({ ...inZone, cap_category: "Small", pb_ratio: 2 }), false);                            // the small cap rule stays
+});
