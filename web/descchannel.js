@@ -51,7 +51,7 @@ const columns = ({ TICKER, CLOSE, RSI, CAP, PB }) => [TICKER,
 
 /**
  * @param {{TICKER: object, CLOSE: object, RSI: object, CAP: object, PB: object}} shared  columns every list of the page uses
- * @returns {object[]} the high-liquidity list and its "Entry now" / "Any liquidity" tabs
+ * @returns {object[]} the high-liquidity list and its "Entry now" (any liquidity) / "Any liquidity" tabs
  */
 export const DESC_CHANNEL_VIEW_IDS = ["dch", "dchentry", "dchall"];   // the lists of this section
 const hasChartChannel = (summary) => summary.dch === true && [summary.dch_upper, summary.dch_lower, summary.dch_a_price].every(isNumber)
@@ -88,8 +88,8 @@ export function descChannelViews(shared) {
       hint: `Only stocks that trade ₹${HIGH_LIQUIDITY_CR} crore or more a day, with a L.E in their channel (channels still waiting for L.E1 are in the Any liquidity tab). ${HINT} Sorted by the day of the L.E, newest first.${SMALL_CAP_RULE}`,
       filter: (row) => inSection(row) && liquid(row) && Boolean(row.dch_entry_date), sort: { key: "dch_entry_date", dir: "desc" } },
     { ...base, id: "dchentry", label: "High Liquidity (1D): entry now", tabLabel: "Entry now", tabOf: "dch",
-      hint: `High-liquidity stocks whose latest Low is in the entry zone (also without a new L.E that day), or whose latest L.E is ${RECENT_ENTRY_BARS} sessions old or less. ${HINT} Sorted by the day of the L.E, newest first.${SMALL_CAP_RULE}`,
-      filter: (row) => inSection(row) && liquid(row) && recentEntry(row), sort: { key: "dch_entry_date", dir: "desc" } },
+      hint: `Stocks whose latest Low is in the entry zone (also without a new L.E that day), or whose latest L.E is ${RECENT_ENTRY_BARS} sessions old or less, whatever they trade in a day (see the Traded / day column). ${HINT} Sorted by the day of the L.E, newest first.${SMALL_CAP_RULE}`,
+      filter: (row) => inSection(row) && recentEntry(row), sort: { key: "dch_entry_date", dir: "desc" } },
     { ...base, id: "dchall", label: "High Liquidity (1D): any liquidity", tabLabel: "Any liquidity", tabOf: "dch",
       hint: `Every stock with a live channel, whatever it trades. ${HINT} Sorted by the day of the L.E, newest first; stocks without a L.E come last.${SMALL_CAP_RULE}`,
       filter: inSection, sort: { key: "dch_entry_date", dir: "desc" } },
