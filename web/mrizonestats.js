@@ -26,5 +26,22 @@ export function summaryRows(trades, unfiltered) {
   ];
 }
 
-/** Win rate at which the wins pay for the losses, in %: stop / (target + stop). 37.5 for +5% / -3%. */
-export const breakEven = (target, stop) => Math.round((stop / (target + stop)) * PERCENT * 10) / 10;
+const mean = (values) => values.reduce((sum, value) => sum + value, 0) / values.length;
+
+/**
+ * Win rate at which the wins pay for the losses, in %: average loss / (average win + average loss), from the
+ * returns of the trades themselves, because the stop sits under the zone and so every loss has its own size.
+ * @param {{outcome: string, return_pct: number}[]} trades
+ * @returns {number|null} null without a win or without a loss, or when the wins lost money
+ */
+export function breakEven(trades) {
+  const returnsOf = (outcome) => trades.filter((trade) => trade.outcome === outcome && Number.isFinite(trade.return_pct))
+    .map((trade) => trade.return_pct);
+  const wins = returnsOf("win");
+  const losses = returnsOf("loss");
+  if (!wins.length || !losses.length) return null;
+  const gain = mean(wins);
+  const loss = -mean(losses);
+  if (gain <= 0 || loss <= 0) return null;
+  return Math.round((loss / (gain + loss)) * PERCENT * 10) / 10;
+}

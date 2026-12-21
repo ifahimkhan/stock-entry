@@ -47,7 +47,10 @@ test("a group without finished trades has no win rate", () => {
   assert.equal(row(rows, ALL_LISTED).avg_return, null);
 });
 
-test("break-even win rate is stop / (target + stop)", () => {
-  assert.equal(breakEven(0.05, 0.03), 37.5);
-  assert.equal(breakEven(0.05, 0.05), 50);
+test("break-even win rate is the average loss / (average win + average loss) of the trades", () => {
+  const trade = (outcome, return_pct) => ({ outcome, return_pct });
+  assert.equal(breakEven([trade("win", 3), trade("loss", -5)]), 62.5);
+  assert.equal(breakEven([trade("win", 3), trade("win", 3), trade("loss", -2), trade("loss", -4), trade("timeout", 9), trade("open", null)]), 50);
+  assert.equal(breakEven([trade("win", 3)]), null);                 // no loss yet: nothing to weigh the wins against
+  assert.equal(breakEven([]), null);
 });

@@ -8,10 +8,12 @@ The zone marks do not repaint (a mark is written on the bar that confirms it and
 bars), so one analysis of all bars gives what each past day saw. A zone is active on a day while no day
 after its confirmation, up to that day, has traded below its low.
 
-Trade rules, the same as the TBC Zone Entry win rate (stock_entry/zone_backtest.py):
-- Entry: open of the first session after the signal day (the list is read after the close).
-- Win: a daily high reaches entry x (1 + TARGET); loss: a daily low reaches entry x (1 - STOP); a session
-  that opens beyond a level fills at that open. Both levels inside one candle count as a loss.
+Trade rules:
+- Entry: the close of the signal day. The sessions after it are watched.
+- Win: a daily high reaches close x (1 + TARGET), the target. Loss: a daily low reaches
+  zone low x (1 - STOP), the stop: STOP below the low of the zone, so the loss of a trade depends on how
+  far its close was above that low. A session that opens beyond a level fills at that open. Both levels
+  inside one candle count as a loss.
 - Timeout: neither level within MAX_SESSIONS sessions; return at that close. Open: still running.
 - One trade at a time per stock and list: a stock that comes into the list while its trade is still
   running starts no second one; if it is still listed on the day that trade ends, the next trade starts
@@ -29,16 +31,17 @@ import numpy as np
 import pandas as pd
 
 from stock_entry.mri_zones import ABOVE, EMA_DAYS, INSIDE, LABEL_OF, NEAR_PCT, PERCENT, PV, SPV
-from stock_entry.zone_backtest import FINISHED, MAX_SESSIONS, STOP, TARGET, WARMUP_BARS, Signal, score
+from stock_entry.zone_backtest import FINISHED, MAX_SESSIONS, WARMUP_BARS
 
 logger = logging.getLogger(__name__)
 
 ANY = "Any"                       # the "All" tab: near an SPV or a PV zone
 KINDS = (ANY, SPV, PV)
 KINDS_OF = {ANY: (SPV, PV), SPV: (SPV,), PV: (PV,)}
-TIMEFRAME = "1d"
+TARGET = 0.03                     # win: a daily high this far above the close of the signal day
+STOP = 0.02                       # loss: a daily low this far below the low of the zone
 PRICE_DECIMALS = 2
-OUTCOME_KEYS = ("entry_at", "entry", "outcome", "exit_at", "exit", "return_pct", "sessions")
+OUTCOME_KEYS = ("entry_at", "entry", "target", "stop", "outcome", "exit_at", "exit", "return_pct", "sessions")
 TRADE_COLUMNS = ["kind", "ticker", "signal_at", "zone_kind", "zone_at", "zone_high", "zone_low", "position",
                  "distance_pct", "zone_above_ema", *OUTCOME_KEYS]
 TIME_COLUMNS = ("signal_at", "zone_at", "entry_at", "exit_at")
@@ -79,6 +82,38 @@ def _nearest_by_day(frame: pd.DataFrame, kinds: tuple[str, ...]) -> list[dict[st
     return best
 
 
+def score(bars: pd.DataFrame, day: int, zone_low: float, target: float = TARGET, stop: float = STOP,
+          max_sessions: int = MAX_SESSIONS) -> dict[str, Any]:
+    """The trade of the signal on bar `day` of `bars` (Date, Open, High, Low, Close; oldest first, no gaps):
+    bought at that close, sold at close x (1 + target) or at `zone_low` x (1 - stop)."""
+    entry = float(bars["Close"].iloc[day])
+    up, down = entry * (1 + target), zone_low * (1 - stop)
+    after = bars.iloc[day + 1:day + 1 + max_sessions]
+    levels = {"entry_at": bars["Date"].iloc[day], "entry": round(entry, PRICE_DECIMALS),
+              "target": round(up, PRICE_DECIMALS), "stop": round(down, PRICE_DECIMALS)}
+    if after.empty:
+        return {**levels, "outcome": "open", "exit_at": None, "exit": None, "return_pct": None, "sessions": 0}
+    outcome, exit_at, exit_price, sessions = None, None, None, len(after)
+    for held, bar in enumerate(after.itertuples(index=False), 1):
+        opening = float(bar.Open)
+        if opening <= down:
+            outcome, exit_price = "loss", opening
+        elif opening >= up:
+            outcome, exit_price = "win", opening
+        elif float(bar.Low) <= down:          # both inside one candle: counted as a loss
+            outcome, exit_price = "loss", down
+        elif float(bar.High) >= up:
+            outcome, exit_price = "win", up
+        if outcome:
+            exit_at, sessions = bar.Date, held
+            break
+    else:
+        exit_at, exit_price = after["Date"].iloc[-1], float(after["Close"].iloc[-1])
+        outcome = "timeout" if sessions >= max_sessions else "open"
+    return {**levels, "outcome": outcome, "exit_at": exit_at, "exit": round(exit_price, PRICE_DECIMALS),
+            "return_pct": round((exit_price / entry - 1) * PERCENT, PRICE_DECIMALS), "sessions": sessions}
+
+
 def _priced(frame: pd.DataFrame) -> pd.DataFrame:
     return frame.dropna(subset=["Open", "High", "Low", "Close"]).reset_index(drop=True)
 
@@ -116,8 +151,7 @@ def stock_trades(ticker: str, frame: pd.DataFrame, warmup: int = WARMUP_BARS) ->
             if not (entered or waiting):
                 continue
             waiting = False
-            signal = Signal(TIMEFRAME, ticker, dates[zone["candle"]], dates[day], kind, float(close.iloc[day]), None)
-            outcome = score(signal, clean)
+            outcome = score(clean, day, zone["low"])
             trades.append({
                 "kind": kind, "ticker": ticker, "signal_at": dates[day], "zone_kind": zone["kind"],
                 "zone_at": dates[zone["candle"]], "zone_high": round(zone["high"], PRICE_DECIMALS),
@@ -205,9 +239,10 @@ def summarize(trades: pd.DataFrame) -> list[dict[str, Any]]:
 
 
 RULES = (f"A trade starts the day a stock enters the list (close inside an active bullish zone, or {NEAR_PCT:g}% or less "
-         f"above its high, and not listed the day before). Entry at the open of the next session. Win = +{TARGET:.0%} "
-         f"before -{STOP:.0%} (daily highs / lows; a gap through a level fills at the open; both in one candle counts as "
-         f"a loss). Timeout = neither within {MAX_SESSIONS} sessions. Win rate = wins / (wins + losses). One trade at a "
+         f"above its high, and not listed the day before). Entry at the close of that day. Win = a later daily high "
+         f"reaches the target, {TARGET:.0%} above that close. Loss = a later daily low reaches the stop, {STOP:.0%} below "
+         f"the low of the zone, so the size of a loss depends on how far the close was above that low. A gap through a "
+         f"level fills at the open; both in one candle counts as a loss. Timeout = neither within {MAX_SESSIONS} sessions. Win rate = wins / (wins + losses). One trade at a "
          "time per stock and list; a stock that came into the list during its trade and is still listed when the "
          "trade ends starts the next one that day. Replayed without hindsight on the current stock list, so stocks that were dropped "
          "are missing. No costs or slippage. Past results, not a forecast; not investment advice.")
@@ -232,11 +267,17 @@ def results(path: Path) -> dict[str, Any]:
             "rules": RULES, "target": TARGET, "stop": STOP, "max_sessions": MAX_SESSIONS}
 
 
-def main() -> int:
-    """python -m stock_entry.mri_zone_backtest"""
+def main(arguments: list[str] | None = None) -> int:
+    """python -m stock_entry.mri_zone_backtest [--rebuild]"""
+    import argparse
+
     from stock_entry.config import Settings
     from stock_entry.daily_store import read_store
 
+    parser = argparse.ArgumentParser(description="Replay the Near PV / SPV Zone lists and save their trades.")
+    parser.add_argument("--rebuild", action="store_true",
+                        help="drop the saved trades and keep only what the stored bars give: after a change of the rules")
+    options = parser.parse_args(arguments)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     settings = Settings()
     frames = read_store(settings.daily_bars_path)
@@ -244,7 +285,8 @@ def main() -> int:
         logger.error("No daily bars in %s: run the scan first", settings.daily_bars_path)
         return 1
     fresh, starts = replay(frames)
-    trades = merge_trades(read_trades(settings.mri_zone_trades_path), fresh, starts)
+    saved = pd.DataFrame(columns=TRADE_COLUMNS) if options.rebuild else read_trades(settings.mri_zone_trades_path)
+    trades = merge_trades(saved, fresh, starts)
     write_trades(trades, settings.mri_zone_trades_path)
     for row in summarize(trades):
         logger.info("%s: %d trades, %d wins, %d losses, %d timeouts, %d open, win rate %s%%, avg return %s%%",
