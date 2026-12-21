@@ -184,17 +184,17 @@ const lhBreakoutView = (tf) => {
   };
 };
 
+// The stages TBC Zone Entry Sequence lists: an entry candle has appeared. Stocks still waiting (HH1, HL1, HH2) are left out.
+const FIRED_STAGES = new Set(["Entry 1 fired", "Entry 2 fired"]);
+
 // The "i" next to the Stage column of TBC Zone Entry Sequence: what each stage means.
 const STAGE_INFO = {
   label: "What the stages mean",
-  title: "Stage: how far the stock is in the sequence LH → HH → HL → HH",
+  title: "Stage: which entry of the sequence LH → HH → HL → HH has fired",
   columns: ["Stage", "Latest Clean labels", "Meaning"],
   rows: [
-    ["HH1", "LH, HH", "A higher high has formed right after a lower high. This is the start of the sequence; nothing to act on yet."],
-    ["HL1", "LH, HH, HL", "A higher low followed. The stock is now waiting for an Entry 1 candle."],
-    ["Entry 1 fired", "LH, HH, HL", "Same labels as HL1, and a 3-rule candle has already appeared since the HL was confirmed."],
-    ["HH2", "LH, HH, HL, HH", "A second higher high followed. The stock is now waiting for an Entry 2 candle."],
-    ["Entry 2 fired", "LH, HH, HL, HH", "Same labels as HH2, and the Entry 2 candle has already appeared."],
+    ["Entry 1 fired", "LH, HH, HL", "A higher high, then a higher low, and a 3-rule candle has appeared since the HL was confirmed."],
+    ["Entry 2 fired", "LH, HH, HL, HH", "A second higher high followed, and the Entry 2 candle has appeared."],
   ],
 };
 
@@ -204,10 +204,10 @@ export const zoneEntry2View = (tf) => {
   return {
     ...swingBase("hhhl", "TBC Zone Entry Sequence", tf), label: `TBC Zone Entry Sequence (${tf.short})`,
     note: (row) => `Stage: ${row[key("hhhl_status")] || DASH}${row[key("hhhl_noticed")] ? ` · noticed ${tf.format(row[key("hhhl_noticed")])}` : ""}`,
-    hint: `Stocks in an LH → HH → HL → HH sequence right now (Clean labels in a row, ${tf.barWord} bars), by stage: HH1 (LH, HH), HL1, HH2, or an entry already fired. `
+    hint: `Stocks in an LH → HH → HL → HH sequence right now (Clean labels in a row, ${tf.barWord} bars) whose Entry 1 or Entry 2 has fired. `
       + "Entry 1 (assumed rule) = first 3-rule candle after HL1 is confirmed; Entry 2 = first 3-rule candle after HH2 is confirmed that closes below HH2's close. "
-      + "The Results tab shows how these entries did in the past.",
-    filter: (row) => Boolean(row[key("hhhl_status")]),
+      + "Stocks still waiting for an entry candle are not listed. The Results tab shows how these entries did in the past.",
+    filter: (row) => FIRED_STAGES.has(row[key("hhhl_status")]),
     columns: [TICKER, { key: key("hhhl_status"), label: "Stage", type: "text", info: STAGE_INFO },
       { key: key("hhhl_noticed"), label: "Noticed", type: tf.timeType,
         title: `The ${tf.candle} on which the stock first showed its current stage` },
