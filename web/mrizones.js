@@ -3,7 +3,9 @@
 
 import { formatDate, formatPrice, isNumber } from "./format.js";
 
-const NEAR_PCT = 3;
+const NEAR_PCT = 1.8;   // same number as NEAR_PCT in stock_entry/mri_zones.py
+// Within NEAR_PCT of the zone: asked here as well, so a stock further above its zone is never listed.
+const nearEnough = (row, prefix) => isNumber(row[`${prefix}distance_pct`]) && row[`${prefix}distance_pct`] <= NEAR_PCT;
 const EMA_DAYS = 200;   // same number as EMA_DAYS in stock_entry/mri_zones.py
 // The checkbox of these lists: ticked, only the stocks whose listed zone lies above the 200-day EMA stay
 // (the zone's low is above the latest value of the average). `prefix`: the zone the list shows.
@@ -38,7 +40,7 @@ const text = (row, prefix, kind) => {
 const columns = ({ TICKER, CLOSE, RSI, CAP, PB }, prefix, withKind) => [TICKER,
   { key: "d1_final", label: "Final", type: "text", title: "Latest Final status of the daily bars (Swings 1D): Before Entry, Entry1, Entry2 or LH breakout" },
   { key: "d1_mfinal", label: "MFinal", type: "moon", title: "Moon phase of the latest day: Red from a new moon to the full moon, Blue from the full moon to the next new moon" },
-  { key: `${prefix}noticed`, label: "Noticed on", type: "dateyear", title: "The day the stock got near this zone: first day of the latest unbroken run of days within 3% of it" },
+  { key: `${prefix}noticed`, label: "Noticed on", type: "dateyear", title: `The day the stock got near this zone: first day of the latest unbroken run of days within ${NEAR_PCT}% of it` },
   ...(withKind ? [{ key: "zone_kind", label: "Zone", type: "text", title: "SPV or PV: the nearer of the two active zones" }] : []),
   { key: `${prefix}date`, label: "Zone candle", type: "dateyear", title: "Day of the SPV / PV candle" },
   CLOSE,
@@ -61,7 +63,7 @@ export function mriZoneViews(shared) {
     ...base, id, label: `Near ${kind} Zone`, tabLabel: `${kind} zone`, tabOf: "mrizone", toggle: aboveEma(prefix), winRate: kind,
     note: (row) => `Price ${text(row, prefix, kind)}`,
     hint: `Stocks whose latest close is near an active bullish ${kind} zone of the MRI marks (daily bars). ${BASE_HINT}`,
-    filter: (row) => row[prefix.slice(0, -1)] === true && pbOk(row),
+    filter: (row) => row[prefix.slice(0, -1)] === true && nearEnough(row, prefix) && pbOk(row),
     columns: columns(shared, prefix, false), sort: { key: `${prefix}noticed`, dir: "desc" },
   });
   return [
@@ -69,7 +71,7 @@ export function mriZoneViews(shared) {
     { ...base, id: "mrizone", label: "Near PV / SPV Zone", tabLabel: "All", toggle: aboveEma("zone_"), winRate: "Any",
       note: (row) => `Price ${text(row, "zone_", row.zone_kind)}${row.zone_both ? " · near both zones" : ""}`,
       hint: `Stocks whose latest close is near an active bullish SPV or PV zone of the MRI marks (daily bars); a stock near both is listed with the nearer one. ${BASE_HINT}`,
-      filter: (row) => row.zone_near === true && pbOk(row),
+      filter: (row) => row.zone_near === true && nearEnough(row, "zone_") && pbOk(row),
       columns: columns(shared, "zone_", true), sort: { key: "zone_noticed", dir: "desc" } },
     kindView("SPV", "mrizonespv", "spv_near_"),
     kindView("PV", "mrizonepv", "pv_near_"),

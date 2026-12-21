@@ -24,25 +24,26 @@ const TRADE_COLUMNS = [
   { key: "zone_at", label: "Zone candle", type: "dateyear" },
   { key: "position", label: "Close was", type: "text", title: "The close of that day against the zone: Inside it, or Above its high" },
   { key: "distance_pct", label: "Distance %", type: "num2", title: "Close above the zone's high, as % of the price (0 inside the zone)" },
-  { key: "entry_at", label: "Entry day", type: "dateyear", title: "Open of the next session" },
-  { key: "entry", label: "Entry", type: "price" },
+  { key: "entry", label: "Entry", type: "price", title: "Close of the day the stock came into the list" },
+  { key: "target", label: "Target", type: "price", title: "Entry + 3%: a win when a later daily high reaches it" },
+  { key: "stop", label: "Stop", type: "price", title: "2% below the zone's low: a loss when a later daily low reaches it" },
   { key: "outcome", label: "Result", type: "outcome" },
   { key: "exit", label: "Exit", type: "price" },
   { key: "return_pct", label: "Return", type: "pct" },
-  { key: "sessions", label: "Sessions", type: "int", title: "Sessions held, entry day included" },
+  { key: "sessions", label: "Sessions", type: "int", title: "Sessions held after the entry day" },
 ];
 const LIST_NAME = { Any: "Near PV / SPV Zone", SPV: "Near SPV Zone", PV: "Near PV Zone" };
 const panelState = { open: false, sort: { key: "signal_at", dir: "desc" } };
 
-function headline(all, kind, results) {
+function headline(all, kind, results, trades) {
   if (!all || !isNumber(all.win_rate)) return `No finished ${LIST_NAME[kind]} trades yet.`;
-  const target = `+${Math.round(results.target * 100)}%`;
-  const stop = `-${Math.round(results.stop * 100)}%`;
-  const needed = breakEven(results.target, results.stop);
-  const verdict = all.win_rate >= needed ? "above" : "below";
+  const target = `+${Math.round(results.target * 100)}% from the close`;
+  const stop = `${Math.round(results.stop * 100)}% below the zone's low`;
+  const needed = breakEven(trades);
+  const verdict = needed === null ? "" : ` ${needed.toFixed(1)}% is needed to break even at the average win and loss of these trades: `
+    + `this is ${all.win_rate >= needed ? "above" : "below"} it.`;
   return `${LIST_NAME[kind]}: win rate ${all.win_rate.toFixed(1)}% (${target} before ${stop}): ${all.wins} wins, ${all.losses} losses, `
-    + `${all.timeouts} timeouts, ${all.open} open · avg return ${formatPercent(all.avg_return)} per trade. `
-    + `${needed.toFixed(1)}% is needed to break even at these levels: this is ${verdict} it.`;
+    + `${all.timeouts} timeouts, ${all.open} open · avg return ${formatPercent(all.avg_return)} per trade.${verdict}`;
 }
 
 /** Fill `container` with the win rate of the list `kind` ("Any" = the All tab, "SPV", "PV").
@@ -86,7 +87,7 @@ export function renderMriZoneWinRate(container, results, kind, onOpen, capOf, sh
     + ` "${BEFORE_PB}" counts every trade. The cap is today's. The "Zone above 200 EMA" rows need 200 days of prices before the day,`
     + " so they cover fewer trades.";
   container.replaceChildren(...[
-    el("p", { class: "win-rate-head", text: headline(summary[0], kind, results) }),
+    el("p", { class: "win-rate-head", text: headline(summary[0], kind, results, trades) }),
     el("div", { class: "table-wrap" }, [table]),
     el("p", { class: "dim win-rate-rules", text: results.rules + note }),
     toggle,

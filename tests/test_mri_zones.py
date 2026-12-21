@@ -30,26 +30,29 @@ FALL = [120.0, 118.0, 116.0, 114.0, 112.0, 110.0, 108.0, 106.0, 104.0, 102.0]
 
 
 def test_a_price_just_above_an_active_zone_is_near_it() -> None:
-    found = zone_fields(frame(FALL, {2: (SPV_BULL, 100.0, 96.0)}))
+    found = zone_fields(frame(FALL, {2: (SPV_BULL, 100.5, 96.0)}))
     assert (found["zone_near"], found["zone_kind"], found["zone_position"]) == (True, SPV, "Above")
-    assert (found["zone_high"], found["zone_low"], found["zone_date"], found["zone_sessions"]) == (100.0, 96.0, "2026-01-02", 7)
-    assert found["zone_distance_pct"] == round((102.0 - 100.0) / 102.0 * 100, 2) and found["zone_move"] == APPROACHING
+    assert (found["zone_high"], found["zone_low"], found["zone_date"], found["zone_sessions"]) == (100.5, 96.0, "2026-01-02", 7)
+    assert found["zone_distance_pct"] == round((102.0 - 100.5) / 102.0 * 100, 2) and found["zone_move"] == APPROACHING
     assert found["spv_near"] is True and found["pv_near"] is False and set(found) == set(empty_zones())
-    # noticed: the first day of the latest run of days near this zone (104 was 3.85% above it, 102 is 1.96%)
+    # noticed: the first day of the latest run of days near this zone (104 was 3.37% above it, 102 is 1.47%)
     assert found["zone_noticed"] == found["spv_near_noticed"] == "2026-01-14"
-    longer = zone_fields(frame(FALL + [101.5, 103.0, 102.5], {2: (SPV_BULL, 100.0, 96.0)}))
+    longer = zone_fields(frame(FALL + [101.5, 102.2, 102.0], {2: (SPV_BULL, 100.5, 96.0)}))
     assert longer["zone_noticed"] == "2026-01-14"                     # still the same run: every day since was near
-    again = zone_fields(frame(FALL + [104.0, 102.5], {2: (SPV_BULL, 100.0, 96.0)}))
+    again = zone_fields(frame(FALL + [104.0, 102.0], {2: (SPV_BULL, 100.5, 96.0)}))
     assert again["zone_noticed"] == "2026-01-16"                      # it left (104) and came back: noticed again
     far = zone_fields(frame([value + 10 for value in FALL], {2: (SPV_BULL, 100.0, 96.0)}))
     assert far["zone_near"] is False and far["spv_near_distance_pct"] > NEAR_PCT        # the distance is still told
+    assert NEAR_PCT == 1.8
+    above = zone_fields(frame(FALL, {2: (SPV_BULL, 100.0, 96.0)}))                      # 1.96% above: already too far up
+    assert above["zone_near"] is False and above["spv_near"] is False and above["spv_near_distance_pct"] == 1.96
 
 
 def test_inside_a_zone_and_moving_away_from_it() -> None:
     inside = zone_fields(frame(FALL[:-1] + [99.0], {2: (PV_BULL, 100.0, 97.5)}))
     assert (inside["zone_kind"], inside["zone_position"], inside["zone_distance_pct"], inside["zone_move"]) == (PV, "Inside", 0.0, INSIDE_ZONE)
     rising = [100.5, 100.6, 100.8, 101.0, 101.2, 101.4, 101.6, 101.8, 102.0, 102.2]
-    left = zone_fields(frame(rising, {1: (SPV_BULL, 100.0, 96.0)}))
+    left = zone_fields(frame(rising, {1: (SPV_BULL, 100.4, 96.0)}))
     assert (left["zone_move"], left["zone_noticed"]) == (LEAVING, "2026-01-02")   # near since the zone was confirmed
 
 
@@ -62,11 +65,11 @@ def test_a_zone_that_was_traded_through_or_is_bearish_does_not_count() -> None:
 
 
 def test_the_nearest_zone_of_each_kind_is_used() -> None:
-    marks = {1: (SPV_BULL, 80.0, 76.0), 2: (SPV_BULL, 100.5, 97.0), 3: (PV_BULL, 99.0, 95.0)}
+    marks = {1: (SPV_BULL, 80.0, 76.0), 2: (SPV_BULL, 100.5, 97.0), 3: (PV_BULL, 100.2, 95.0)}
     found = zone_fields(frame(FALL, marks))
-    assert (found["spv_near_high"], found["pv_near_high"], found["zone_kind"], found["zone_high"]) == (100.5, 99.0, SPV, 100.5)
+    assert (found["spv_near_high"], found["pv_near_high"], found["zone_kind"], found["zone_high"]) == (100.5, 100.2, SPV, 100.5)
     assert found["spv_near"] is True and found["pv_near"] is True and found["zone_both"] is True
-    assert found["pv_near_distance_pct"] == round((102.0 - 99.0) / 102.0 * 100, 2)
+    assert found["pv_near_distance_pct"] == round((102.0 - 100.2) / 102.0 * 100, 2)
 
 
 def test_a_failure_never_drops_the_stock_and_the_scan_gets_the_fields(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:

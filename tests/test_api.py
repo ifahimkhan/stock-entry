@@ -327,9 +327,9 @@ def test_stock_detail_carries_book_value_and_pb_ratio(client: FlaskClient) -> No
 
 
 MRI_ZONE_TRADES = ("kind,ticker,signal_at,zone_kind,zone_at,zone_high,zone_low,position,distance_pct,zone_above_ema,"
-                   "entry_at,entry,outcome,exit_at,exit,return_pct,sessions\n"
-                   "Any,A.NS,2026-11-02,SPV,2026-10-20,105.0,100.0,Inside,0.0,True,2026-11-03,104.0,win,2026-11-06,109.2,5.0,4\n"
-                   "PV,B.NS,2026-11-10,PV,2026-10-28,52.0,50.0,Above,1.2,,2026-11-11,53.0,open,,,,3\n")
+                   "entry_at,entry,target,stop,outcome,exit_at,exit,return_pct,sessions\n"
+                   "Any,A.NS,2026-11-02,SPV,2026-10-20,105.0,100.0,Inside,0.0,True,2026-11-02,104.0,107.12,98.0,win,2026-11-06,107.12,3.0,4\n"
+                   "PV,B.NS,2026-11-10,PV,2026-10-28,52.0,50.0,Above,1.2,,2026-11-10,53.0,54.59,49.0,open,,,,3\n")
 
 
 def test_mri_zone_results_endpoint_returns_summary_trades_and_rules(client: FlaskClient, settings: Settings) -> None:
