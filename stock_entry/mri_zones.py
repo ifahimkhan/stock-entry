@@ -36,7 +36,7 @@ from stock_entry.smc import PV_BEAR, PV_BULL, SPV_BEAR, SPV_BULL
 from stock_entry.store import ScanStore
 
 logger = logging.getLogger(__name__)
-NEAR_PCT = 3.0              # near: the close is this much above the zone's high, or less, or inside the zone
+NEAR_PCT = 1.8              # near: the close is this much above the zone's high, or less, or inside the zone
 MOVE_DAYS = 5               # the approach is measured against the close this many sessions ago
 EMA_DAYS = 200              # the long average of the "above 200 EMA" checkbox; it needs this many days of prices
 PRICE_DECIMALS = 2
