@@ -252,3 +252,41 @@ a stop can be jumped by an overnight gap. A list to research, not a buy signal. 
 ## Near PV / SPV Zone
 
 `stock_entry/mri_zones.py` lists stocks whose latest close is inside, or 1.8% or less above, an active bullish SPV or PV zone of the MRI marks (`stock_entry/smc.py`): the range of the SPV / PV candle, active while no later day has traded below its low. Of all active zones of a kind the one nearest to the price is used, and **Move** tells whether the price is Approaching it, Leaving it or Inside it against the close 5 sessions ago. **Noticed on** is the day the stock got near that zone (the list is sorted by it, newest first). Small caps with a P/B under 4 and Mid / Large caps with a P/B under 2 are left out. A **Zone above 200 EMA only** checkbox keeps the stocks whose listed zone lies above the 200-day EMA of the close (zone low above `zone_ema200`). The page shows the list with All / SPV zone / PV zone tabs (`web/mrizones.js`). The **Win rate** tab scores the past days of the list (`stock_entry/mri_zone_backtest.py`): entry at the close of the day a stock comes into the list, win when a later daily high reaches 3% above that close, loss when a later daily low reaches 2% below the low of the zone, timeout after 20 sessions. `python -m stock_entry.mri_zone_backtest --rebuild` scores every trade again after a change of these rules. `python -m stock_entry.mri_zones` fills the saved scan without downloads.
+
+## EMA Ribbon Crossover
+
+A list to research, not a buy signal. Not investment advice. Code: `stock_entry/ema_ribbon.py` (signal, scan fields), `stock_entry/ema_ribbon_backtest.py` (trades, win rate), `stock_entry/ema_ribbon_ideas.py` (market reading, ideas measured next to the rule). Page: sidebar "Momentum and zones", two tabs, **Entry** and **Win rate**.
+
+### Rule
+
+- EMAs of the daily close: 10 (white), 20 (green), 50 (yellow), 200 (red). A stock needs more than 200 daily bars.
+- **Signal day**: the first day all four are in order, 10 > 20 > 50 > 200.
+- **Buy**: the open of the first later session that opens on or above the 10 EMA of the close before and at most 2% above it, while the market is up at the close before. Otherwise wait. The four EMAs must stay in order on every close from the signal day to the buy; once the order breaks the wait ends without a trade.
+- **Market up**: the equal-weight average of all stored stocks is above its own 50 EMA. No index is stored.
+- **Sell**: the open of the session after the first close where the 10 EMA is under the 20 EMA.
+- **Return** = sell / buy - 1, minus 0.64 percentage points for costs. Win = above 0 after costs. Open trades stay out of the win rate. One trade at a time per stock.
+- Listed and counted: non-financial stocks (the scan's own rule) with a price-to-book above 2.
+
+**Entry** lists the stocks that are ready on the latest close: signal formed, order never broken since, not bought yet, close in the buy zone, market up. It is empty while the market is down; a line above the list says how many stocks wait and why.
+
+### Result
+
+Prices up to 24 Dec 2026, about 500 daily bars a stock, after costs:
+
+| | Closed | Wins | Open | Win rate | Average | Median | Avg win | Avg loss |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| P/B above 2 | 755 | 231 | 83 | 30.6% | +1.87% | -3.27% | +18.49% | -5.45% |
+| Before the P/B filter | 952 | 271 | 88 | 28.5% | +1.04% | -3.71% | +17.88% | -5.67% |
+
+20 sessions after a buy, before costs, P/B above 2: +2.38% against +1.27% for all stocks on the same dates.
+
+How the rule got here, same data, P/B above 2: buy at the next open after the signal 26.5% won (+0.36% a trade); waiting for an open near the 10 EMA 25.0% (+0.32%); adding the market rule 30.6% (+1.87%).
+
+### Reading
+
+- About 7 of 10 trades lose; a few large winners carry the average. The median trade loses.
+- The market rule was chosen after it looked best in a test on these same 500 days, so part of its gain is hindsight. Much of the rest is "the market was rising": the edge over the average stock is about 1 point over 20 sessions.
+- Only today's P/B is known, not the P/B on each past signal day; this flatters the P/B above 2 row. Stocks dropped from the stock list are missing. 500 days are few for a 200 EMA.
+- The Win rate tab also measures a weekly-trend, a slope and a volume condition and two other sell rules next to the rule. None is part of it.
+
+Refresh after a scan: `python -m stock_entry.ema_ribbon_backtest` (replays the stored bars, saves `data/ema_ribbon_trades.csv`, writes the Entry fields into the saved scan; no downloads). The three-line signal (10 > 20 > 50) is still replayed and saved with `rule` = `three`, but not shown.

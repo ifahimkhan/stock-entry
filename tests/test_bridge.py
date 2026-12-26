@@ -42,6 +42,7 @@ def settings(tmp_path: Path) -> Settings:
                    fundamentals_path=tmp_path / "data" / "fundamentals.json",
                    zone_trades_path=tmp_path / "data" / "zone_entry_trades.csv",
                    mri_zone_trades_path=tmp_path / "data" / "mri_zone_trades.csv",
+                   ema_ribbon_trades_path=tmp_path / "data" / "ema_ribbon_trades.csv",
                    hh_hl_path=tmp_path / "data" / "hh_hl_entries.json",
                    ml_predictions_path=tmp_path / "data" / "ml_predictions.json",
                    ml_history_path=tmp_path / "data" / "ml_history.csv", ml_live_path=tmp_path / "data" / "ml_live.json",
@@ -286,3 +287,25 @@ def test_hh_hl_ops_read_the_saved_analysis(services: Services) -> None:
 def test_mri_zone_results_op_reads_the_saved_trades(services: Services) -> None:
     body = call(services, "mri_zone_results")
     assert body["success"] is True and body["data"]["trades"] == [] and body["data"]["rules"]
+
+
+def test_ema_ribbon_results_op_gives_the_same_data_as_the_api(services: Services, settings: Settings) -> None:
+    from stock_entry.app import create_app
+
+    client = create_app(settings, fetch=fake_fetch, fetch_fundamentals=fake_fundamentals).test_client()
+    missing = call(services, "ema_ribbon_results")
+    assert missing["success"] is True and missing["data"]["trades"] == [] and missing["data"]["rules"]   # no trades file
+    assert missing["data"] == client.get("/api/ema-ribbon-results").get_json()["data"]
+    assert call(services, "start_scan")["success"] is True
+    wait_for_scan(services)
+    settings.ema_ribbon_trades_path.parent.mkdir(parents=True, exist_ok=True)
+    settings.ema_ribbon_trades_path.write_text(
+        "ticker,signal_at,signal_close,entry_at,entry,outcome,cross_at,exit_at,exit,return_pct,sessions,"
+        "fwd20_at,fwd20_pct,market20_pct,market20_all_pct\n"
+        "ENTRY.NS,2026-10-01,100.0,2026-10-02,101.0,win,2026-10-20,2026-10-21,111.0,9.26,13,2026-10-30,6.0,1.0,0.5\n"
+        "WAIT.NS,2026-11-10,50.0,2026-11-11,50.5,open,,,,,,,,,\n", encoding="utf-8")
+    body = call(services, "ema_ribbon_results")
+    assert [trade["ticker"] for trade in body["data"]["trades"]] == ["WAIT.NS", "ENTRY.NS"]
+    assert body["data"] == client.get("/api/ema-ribbon-results").get_json()["data"]
+    settings.ema_ribbon_trades_path.write_text("ticker,price\nA.NS,1\n", encoding="utf-8")
+    assert call(services, "ema_ribbon_results")["error"] == "The EMA ribbon results could not be read."

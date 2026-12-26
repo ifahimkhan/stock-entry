@@ -37,6 +37,7 @@ def settings(tmp_path: Path) -> Settings:
                    fundamentals_path=tmp_path / "data" / "fundamentals.json",
                    zone_trades_path=tmp_path / "data" / "zone_entry_trades.csv",
                    mri_zone_trades_path=tmp_path / "data" / "mri_zone_trades.csv",
+                   ema_ribbon_trades_path=tmp_path / "data" / "ema_ribbon_trades.csv",
                    hh_hl_path=tmp_path / "data" / "hh_hl_entries.json",
                    ml_predictions_path=tmp_path / "data" / "ml_predictions.json",
                    ml_history_path=tmp_path / "data" / "ml_history.csv", ml_live_path=tmp_path / "data" / "ml_live.json",
@@ -349,4 +350,35 @@ def test_mri_zone_results_endpoint_reports_a_file_that_is_not_a_trades_file(clie
     settings.mri_zone_trades_path.parent.mkdir(parents=True, exist_ok=True)
     settings.mri_zone_trades_path.write_text("ticker,price\nA.NS,1\n", encoding="utf-8")
     response = client.get("/api/mri-zone-results")
+    assert response.status_code == 500 and response.get_json()["success"] is False
+
+
+EMA_RIBBON_TRADES = ("ticker,signal_at,signal_close,entry_at,entry,outcome,cross_at,exit_at,exit,return_pct,sessions,"
+                     "fwd20_at,fwd20_pct,market20_pct,market20_all_pct\n"
+                     "ENTRY.NS,2026-10-01,100.0,2026-10-02,101.0,win,2026-10-20,2026-10-21,111.0,9.26,13,2026-10-30,6.0,1.0,0.5\n"
+                     "WAIT.NS,2026-11-10,50.0,2026-11-11,50.5,open,,,,,,,,,\n"
+                     "GONE.NS,2026-11-12,20.0,2026-11-13,20.5,loss,2026-11-17,2026-11-18,20.0,-3.08,3,,,,\n")
+
+
+def test_ema_ribbon_results_endpoint_works_without_a_trades_file_and_filters_by_the_scan(client: FlaskClient, settings: Settings) -> None:
+    empty = client.get("/api/ema-ribbon-results").get_json()
+    assert empty["success"] is True and empty["data"]["trades"] == [] and empty["data"]["rules"]   # no file, no scan
+    client.post("/api/scan", headers=HEADERS)
+    wait_for_scan(client)
+    settings.ema_ribbon_trades_path.parent.mkdir(parents=True, exist_ok=True)
+    settings.ema_ribbon_trades_path.write_text(EMA_RIBBON_TRADES, encoding="utf-8")
+    data = client.get("/api/ema-ribbon-results").get_json()["data"]
+    assert [trade["ticker"] for trade in data["trades"]] == ["WAIT.NS", "ENTRY.NS"]    # newest first; GONE.NS is not in the scan
+    assert data["trades"][0]["exit"] is None and data["trades"][1]["signal_at"] == "2026-10-01"
+    assert {trade["ticker"]: trade["pb_ok"] for trade in data["trades"]} == {"ENTRY.NS": True, "WAIT.NS": False}
+    listed, before = data["summary"][:2]
+    assert (listed["trades"], listed["wins"], listed["win_rate"], listed["open"], before["open"]) == (1, 1, 100.0, 0, 1)
+    assert {trade["rule"] for trade in data["trades"]} == {"three"} and len(data["summary"]) == 5   # a file from before the four-line signal
+    assert data["stocks"][0]["label"] == "1 of 1 won · too few trades" and data["stocks"][0]["win_rate"] is None
+
+
+def test_ema_ribbon_results_endpoint_reports_a_file_that_is_not_a_trades_file(client: FlaskClient, settings: Settings) -> None:
+    settings.ema_ribbon_trades_path.parent.mkdir(parents=True, exist_ok=True)
+    settings.ema_ribbon_trades_path.write_text("ticker,price\nA.NS,1\n", encoding="utf-8")
+    response = client.get("/api/ema-ribbon-results")
     assert response.status_code == 500 and response.get_json()["success"] is False

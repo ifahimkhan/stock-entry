@@ -24,6 +24,7 @@ from stock_entry.sector_breadth import BreadthError
 from stock_entry.sector_stocks import AGAINST
 from stock_entry.services import Services
 from stock_entry.tickers import InvalidSymbolError, normalize_symbol
+from stock_entry.ema_ribbon_backtest import results as ema_ribbon_results
 from stock_entry.hh_hl import results as hh_hl_results
 from stock_entry.ml.store import read_predictions
 from stock_entry.mri_zone_backtest import results as mri_zone_results
@@ -34,6 +35,7 @@ logger = logging.getLogger(__name__)
 BRIDGE_CLIENT = "api.streamlit.js"
 MAX_ID_LENGTH = 64
 PAGE_FILES = ("index.html", "app.js", "cards.js", "chart.js", "detail.js", "format.js", "market.js", "table.js", "theme.js", "winrate.js", "mrizonewinrate.js", "sweepviews.js", "mrizonestats.js", "descchannel.js", "tradestats.js", "mlrecord.js", "export.js", "chartzoom.js", "hhhl.js", "infotip.js", "overviewinfo.js", "gapup.js", "mrizones.js", "shell.js",
+              "emaribbon.js", "emaribbonstats.js", "emaribbonwinrate.js", "mystocks.js",
               "columns.js", "channelviews.js", "swingviews.js", "views.js", "sections.js", "filters.js", "tvlogin.js", "dashboard.js", "dashboardstats.js", "rrg.js", "rrgmath.js",
               "styles.css", "layout.css", "list.css", "detail.css", "dashboard.css")
 
@@ -130,6 +132,16 @@ def _mri_zone_results(services: Services, request: dict[str, Any]) -> Any:
         raise BridgeError("The PV / SPV zone results could not be read.") from exc
 
 
+def _ema_ribbon_results(services: Services, request: dict[str, Any]) -> Any:
+    """EMA Ribbon Crossover win rate: summary, comparison, per-stock table, every trade and the rules."""
+    try:
+        settings = services.settings
+        return ema_ribbon_results(settings.ema_ribbon_trades_path, services.store.load(), settings)
+    except (OSError, ValueError, KeyError) as exc:
+        logger.error("Could not read the EMA ribbon results: %s", exc)
+        raise BridgeError("The EMA ribbon results could not be read.") from exc
+
+
 def _hh_hl(status_only: bool) -> Handler:
     def handler(services: Services, request: dict[str, Any]) -> Any:
         try:
@@ -207,6 +219,7 @@ HANDLERS: dict[str, Handler] = {
     "tradingview": _tradingview, "tradingview_login": _tradingview, "tradingview_logout": _tradingview,
     "zone_results": _zone_results,
     "mri_zone_results": _mri_zone_results,
+    "ema_ribbon_results": _ema_ribbon_results,
     "hh_hl_status": _hh_hl(status_only=True),
     "hh_hl_results": _hh_hl(status_only=False),
     "ml_predictions": _ml_predictions,

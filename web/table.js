@@ -36,6 +36,7 @@ function cell(column, row) {
     case "screens": return el("td", { text: row.screens || DASH, class: row.screens ? "" : "dim" });
     case "badge": return el("td", {}, value ? [el("span", { class: `badge badge-${column.kinds[value] || "breakout"}`, text: value })] : [el("span", { class: "dim", text: DASH })]);
     case "moon": return el("td", { text: value || DASH, class: value ? `moon-${String(value).toLowerCase()}` : "dim" });
+    case "yesno": return el("td", { text: value === true ? "Yes" : value === false ? "No" : DASH, class: typeof value === "boolean" ? "" : "dim" });
     case "flag": return el("td", { text: value === true ? "Yes" : DASH, class: value === true ? "" : "dim" });
     case "date": return el("td", { text: formatDate(value) });
     case "dateyear": return el("td", { text: formatDate(value, true), class: value ? "" : "dim" });

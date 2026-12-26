@@ -20,6 +20,7 @@ from stock_entry.sector_stocks import AGAINST
 from stock_entry.services import Fetch, build_services
 from stock_entry.tickers import InvalidSymbolError, normalize_symbol
 from stock_entry.tv_login import TradingViewLogin, TradingViewLoginError
+from stock_entry.ema_ribbon_backtest import results as ema_ribbon_results
 from stock_entry.hh_hl import results as hh_hl_results
 from stock_entry.ml.store import read_predictions
 from stock_entry.mri_zone_backtest import results as mri_zone_results
@@ -147,6 +148,15 @@ def create_app(settings: Settings, fetch: Fetch | None = None,
         except (OSError, ValueError, KeyError) as exc:
             logger.error("Could not read %s: %s", settings.mri_zone_trades_path.name, exc)
             return _fail("The PV / SPV zone results could not be read.", 500)
+
+    @app.get("/api/ema-ribbon-results")
+    def get_ema_ribbon_results() -> tuple[Response, int]:
+        """EMA Ribbon Crossover win rate: summary, comparison, per-stock table, every trade and the rules."""
+        try:
+            return _ok(ema_ribbon_results(settings.ema_ribbon_trades_path, store.load(), settings))
+        except (OSError, ValueError, KeyError) as exc:
+            logger.error("Could not read %s: %s", settings.ema_ribbon_trades_path.name, exc)
+            return _fail("The EMA ribbon results could not be read.", 500)
 
     def _hh_hl(status_only: bool) -> tuple[Response, int]:
         try:

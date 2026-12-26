@@ -1,7 +1,7 @@
 // Page controller: loads the scan, renders tiles / tabs / table, opens the single-stock panel.
 
 import {
-  POLL_MS, getMriZoneResults, getRrg, getRrgStocks, getScan, getSectorBreadth, getScanStatus, getStock, getTickers, getZoneResults,
+  POLL_MS, getEmaRibbonResults, getMriZoneResults, getRrg, getRrgStocks, getScan, getSectorBreadth, getScanStatus, getStock, getTickers, getZoneResults,
   getHhHlResults, getHhHlStatus, getMlPredictions, startScan,
 } from "./api.js";
 import { renderCards } from "./cards.js";
@@ -10,6 +10,7 @@ import { DESC_CHANNEL_VIEW_IDS } from "./descchannel.js";
 import { RSI, ML_TOP, ML_MIN_RSI, ML_T_RELIABLE, pbShown, CAP_FILTERS, fixed, days, NO_FUNDAMENTALS, NO_SWINGS, NO_DAILY_SWINGS, OLD_SCAN } from "./columns.js";
 import { renderDashboard } from "./dashboard.js";
 import { renderDetail, renderDetailMessage } from "./detail.js";
+import { createEmaRibbon } from "./emaribbonwinrate.js";
 import { createRrgCard } from "./rrg.js";
 import { downloadCsv, exportDate, toCsv } from "./export.js";
 import { NO_FILTER, activeFilters, initFilterPanel, renderActiveFilters, renderFilterGroups } from "./filters.js";
@@ -47,7 +48,7 @@ const dom = {
   toTop: $("to-top"), confirm: $("scan-confirm"), confirmText: $("confirm-text"), confirmRun: $("confirm-run"),
   confirmCancel: $("confirm-cancel"), marketWarning: $("market-warning"), marketWarningText: $("market-warning-text"),
   searchForm: $("search-form"), searchInput: $("search-input"), tickerList: $("ticker-list"),
-  listTitle: $("list-title"), listCount: $("list-count"), listHint: $("list-hint"), listWarning: $("list-warning"), listAbout: $("list-about"), aboutButton: $("about-button"), listRules: $("list-rules"), listRulesItems: $("list-rules-items"), winRate: $("win-rate"),
+  listTitle: $("list-title"), listCount: $("list-count"), listHint: $("list-hint"), listWarning: $("list-warning"), listAbout: $("list-about"), aboutButton: $("about-button"), listRules: $("list-rules"), listRulesItems: $("list-rules-items"), winRate: $("win-rate"), myStocks: $("my-stocks"),
   listTabs: $("list-tabs"), listPane: document.querySelector(".list-pane"), dashboard: $("dashboard"), appbar: document.querySelector(".appbar"), bottomNav: document.querySelector(".bottom-nav"),
   pickBar: $("pick-bar"),
   table: $("stock-table"), listEmpty: $("list-empty"), detail: $("detail"), capFilter: $("cap-filter"),
@@ -146,7 +147,7 @@ const capMatches = (row, capId) => capId === NO_FILTER || row.cap_category === c
 const capRows = (view) => viewRows(view).filter((row) => capMatches(row, state.capFilter));
 /** Rows of a list for the selected market-cap group and, on Before Entry, the selected pattern. */
 const rowsFor = (view) => viewRows(view).filter((row) => capMatches(row, state.capFilter)
-  && (!view.patternMatch || view.patternMatch(row, state.patternFilter)) && toggleMatches(view, row));
+  && (!view.patternMatch || view.patternMatch(row, state.patternFilter)) && toggleMatches(view, row) && emaRibbon.matches(view, row));
 /** A list's own checkbox (view.toggle: {id, label, title, match}): ticked, only the rows it matches stay. */
 function toggleMatches(view, row) {
   return !(view.toggle && state.toggles[view.toggle.id]) || view.toggle.match(row);
@@ -262,6 +263,9 @@ function sourceNote(scanRows) {
   return parts.length ? ` 2-hour prices: ${parts.join(", ")}.` : "";
 }
 
+/** EMA Ribbon Crossover: its Win rate tab and its "My stocks" box (the names filter the list and the win rate). */
+const emaRibbon = createEmaRibbon({ getResults: getEmaRibbonResults, onOpen: (ticker) => openStock(ticker), onChange: () => render() });
+
 /** Win rate of the replayed Zone Entry trades above the TBC Zone Entry lists; loaded once, on first view. */
 let zoneResults = null;
 let zoneResultsAsked = false;
@@ -284,16 +288,18 @@ function renderListTabs(view) {
     dom.listTabs.hidden = false;
     dom.listPane.classList.add("zone-list");
     // Lists with a win rate (Near PV / SPV Zone) get one more tab: the win rate of the list last shown.
-    const winRate = Boolean(view.winRate) && state.zoneTab === "winrate";
+    const hasWinRate = Boolean(view.winRate || view.ribbonWinRate);
+    const winRate = hasWinRate && state.zoneTab === "winrate";
     dom.listPane.classList.toggle("show-win-rate", winRate);
     dom.listTabs.replaceChildren(...lists.map((list) => el("button", {
       type: "button", "aria-pressed": String(list.id === view.id && !winRate),
       text: `${list.tabLabel} (${state.scan ? rowsFor(list).length : DASH})`,
       onclick: () => setState({ page: "lists", viewId: list.id, sort: list.sort, zoneTab: "stocks" }),
-    })), ...(view.winRate ? [el("button", {
-      type: "button", "aria-pressed": String(winRate), text: `Win rate (${view.tabLabel})`,
+    })), ...(hasWinRate ? [el("button", {
+      type: "button", "aria-pressed": String(winRate), text: view.ribbonWinRate ? "Win rate" : `Win rate (${view.tabLabel})`,
       onclick: () => {
         if (mriZoneResultsError) { mriZoneResultsAsked = false; mriZoneResultsError = null; }   // a failed load is tried again
+        emaRibbon.retry();
         setState({ zoneTab: "winrate" });
       },
     })] : []));
@@ -350,9 +356,13 @@ function renderMriZoneResults(view) {
 }
 
 function renderZoneWinRate(view) {
-  const show = Boolean(tabsOf(view) || view.winRate) && state.zoneTab === "winrate";
+  const show = Boolean(tabsOf(view) || view.winRate || view.ribbonWinRate) && state.zoneTab === "winrate";
   dom.winRate.hidden = !show;
   if (!show) return;
+  if (view.ribbonWinRate) {
+    emaRibbon.renderWinRate(dom.winRate, rows(), state.scan ? state.scan.scanned_at : null);
+    return;
+  }
   if (view.winRate) {
     renderMriZoneResults(view);
     return;
@@ -471,6 +481,7 @@ function renderList() {
   dom.listRules.hidden = !view.rules;   // the Strategy Rules of a list that has rules
   dom.listRulesItems.replaceChildren(...(view.rules || []).map((rule) => el("li", { text: rule })));
   renderListTabs(view);
+  emaRibbon.renderBar(dom.myStocks, view, rows(), state.scan ? state.scan.data_date : null);
   renderZoneWinRate(view);
   const shown = state.query.trim() ? `${visible.length} of ${inView.length}` : String(inView.length);
   dom.listCount.textContent = state.scan ? `· ${shown} stock${inView.length === 1 ? "" : "s"}` : "";
@@ -487,7 +498,7 @@ function renderList() {
   if (!state.scan) empty = "Nothing to show yet. Run a scan first, or search for a single stock above.";
   else if (!inView.length) {
     const group = state.capFilter === NO_FILTER ? "" : ` (${state.capFilter} cap)`;
-    empty = `No stocks in "${view.label}"${group} for ${formatDate(state.scan.data_date, true)}.`;
+    empty = `No stocks in "${view.label}"${group} for ${formatDate(state.scan.data_date, true)}.${emaRibbon.filtering(view) ? ' "My stocks only" is ticked: none of your stocks is on this list.' : ""}`;
   }
   else if (!visible.length) empty = `No match for "${state.query.trim()}" in this list. Press Enter to open it directly.`;
   dom.listEmpty.textContent = empty;

@@ -35,21 +35,24 @@ Exit code 1 = scan failed, the previous scan is kept: run it again.
   some stocks is missing, the session expired: copy new cookie values from tradingview.com
   (DevTools -> Application -> Cookies) into `.env` and run again.
 
-## 3. Zone Entry win rate and HH/HL entries (about 2-3 minutes)
+## 3. Zone Entry win rate, EMA ribbon win rate and HH/HL entries (about 2-3 minutes)
 
 ```powershell
 .venv\Scripts\python -m stock_entry.zone_backtest --workers 2
+.venv\Scripts\python -m stock_entry.ema_ribbon_backtest
 .venv\Scripts\python analysis\hh_hl_entries.py --app-only
 ```
 
-Writes `data/zone_entry_trades.csv` and `data/hh_hl_entries.json`.
+Writes `data/zone_entry_trades.csv`, `data/ema_ribbon_trades.csv` and `data/hh_hl_entries.json`.
+The scan itself fills the EMA Ribbon Crossover list. To fill it again for the saved scan, without downloads:
+`.venv\Scripts\python -m stock_entry.ema_ribbon`.
 If one fails, carry on: the scan is still good.
 
 ## 4. Commit and push the scan
 
 ```powershell
 $d = (Get-Content data\scan_latest.json -Raw | ConvertFrom-Json).data_date
-$files = "data/scan_latest.json", "data/fundamentals.json", "data/daily_bars.csv", "data/zone_entry_trades.csv", "data/sweep_trades.csv", "data/hh_hl_entries.json", "data/ml_live.json", "TBC_all_stocks_bars.csv", "TBC_all_stocks_summary.csv"
+$files = "data/scan_latest.json", "data/fundamentals.json", "data/daily_bars.csv", "data/zone_entry_trades.csv", "data/ema_ribbon_trades.csv", "data/sweep_trades.csv", "data/hh_hl_entries.json", "data/ml_live.json", "TBC_all_stocks_bars.csv", "TBC_all_stocks_summary.csv"
 git commit -m "chore: daily scan and 2-hour bars for $d" -- $files
 git pull --rebase --autostash
 git push

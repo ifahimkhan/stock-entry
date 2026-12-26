@@ -9,6 +9,7 @@ import pandas as pd
 from stock_entry.channel import parallel_channel
 from stock_entry.channel_2h import channel_fields as two_hour_channel
 from stock_entry.desc_channel import safe_desc_channel_fields
+from stock_entry.ema_ribbon import passes_pb, safe_ema_ribbon_fields
 from stock_entry.liquidity import liquidity_fields
 from stock_entry.fundamentals import price_to_book
 from stock_entry.indicators import indicator_columns
@@ -69,16 +70,18 @@ def build_row(ticker: Ticker, analyzed: pd.DataFrame, swings: pd.DataFrame | Non
     else:
         daily = daily_swings(analyzed) if daily is None else daily
     latest = summarize_latest(ticker.symbol, analyzed, ticker.name, ticker.sector)
+    pb_ratio = price_to_book(latest["close"], ticker.book_value)
     return {
         **latest,
         **evaluate_screens(analyzed, ticker.market_cap_cr, ticker.debt_to_equity),
-        "book_value": ticker.book_value, "pb_ratio": price_to_book(latest["close"], ticker.book_value),
+        "book_value": ticker.book_value, "pb_ratio": pb_ratio,
         **smc_summary(analyzed),
         "at_closing_high": high,
         **tight_fields(analyzed),
         **safe_pullback_fields(analyzed),
         **safe_moon_fields(analyzed),
         **safe_gap_up_fields(analyzed),
+        **safe_ema_ribbon_fields(analyzed), "er_pb_ok": passes_pb(pb_ratio),
         **safe_zone_fields(analyzed),
         **parallel_channel(analyzed),
         **safe_desc_channel_fields(analyzed),
