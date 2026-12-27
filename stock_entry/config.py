@@ -31,6 +31,10 @@ class Settings:
     zone_trades_path: Path = PROJECT_ROOT / "data" / "zone_entry_trades.csv"
     # Near PV / SPV Zone trades replayed and scored for the win rate (python -m stock_entry.mri_zone_backtest)
     mri_zone_trades_path: Path = PROJECT_ROOT / "data" / "mri_zone_trades.csv"
+    # ... and those of the weekly zones (python -m stock_entry.mri_zone_weekly_backtest)
+    mri_zone_weekly_trades_path: Path = PROJECT_ROOT / "data" / "mri_zone_weekly_trades.csv"
+    # High Liquidity (1D) L.E entries replayed and scored (python -m stock_entry.desc_channel_backtest)
+    desc_channel_trades_path: Path = PROJECT_ROOT / "data" / "desc_channel_trades.csv"
     # EMA Ribbon Crossover trades replayed and scored for the win rate (python -m stock_entry.ema_ribbon_backtest)
     ema_ribbon_trades_path: Path = PROJECT_ROOT / "data" / "ema_ribbon_trades.csv"
     hh_hl_path: Path = PROJECT_ROOT / "data" / "hh_hl_entries.json"   # written by analysis/hh_hl_entries.py

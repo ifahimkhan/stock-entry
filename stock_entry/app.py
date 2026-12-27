@@ -23,7 +23,9 @@ from stock_entry.tv_login import TradingViewLogin, TradingViewLoginError
 from stock_entry.ema_ribbon_backtest import results as ema_ribbon_results
 from stock_entry.hh_hl import results as hh_hl_results
 from stock_entry.ml.store import read_predictions
+from stock_entry.desc_channel_backtest import results as desc_channel_results
 from stock_entry.mri_zone_backtest import results as mri_zone_results
+from stock_entry.mri_zone_weekly_backtest import results as mri_zone_weekly_results
 from stock_entry.zone_backtest import results as zone_results
 
 logger = logging.getLogger(__name__)
@@ -148,6 +150,24 @@ def create_app(settings: Settings, fetch: Fetch | None = None,
         except (OSError, ValueError, KeyError) as exc:
             logger.error("Could not read %s: %s", settings.mri_zone_trades_path.name, exc)
             return _fail("The PV / SPV zone results could not be read.", 500)
+
+    @app.get("/api/mri-zone-weekly-results")
+    def get_mri_zone_weekly_results() -> tuple[Response, int]:
+        """Win rate of the weekly PV / SPV zones: the same shape as /api/mri-zone-results."""
+        try:
+            return _ok(mri_zone_weekly_results(settings.mri_zone_weekly_trades_path))
+        except (OSError, ValueError, KeyError) as exc:
+            logger.error("Could not read %s: %s", settings.mri_zone_weekly_trades_path.name, exc)
+            return _fail("The weekly PV / SPV zone results could not be read.", 500)
+
+    @app.get("/api/desc-channel-results")
+    def get_desc_channel_results() -> tuple[Response, int]:
+        """High Liquidity (1D) win rate: every replayed L.E trade and the trade rules."""
+        try:
+            return _ok(desc_channel_results(settings.desc_channel_trades_path))
+        except (OSError, ValueError, KeyError) as exc:
+            logger.error("Could not read %s: %s", settings.desc_channel_trades_path.name, exc)
+            return _fail("The High Liquidity results could not be read.", 500)
 
     @app.get("/api/ema-ribbon-results")
     def get_ema_ribbon_results() -> tuple[Response, int]:

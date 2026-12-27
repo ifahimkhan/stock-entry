@@ -158,3 +158,10 @@ body.sheet-open .to-top { display: none; }
 .ribbon-full[hidden] { display: none; }
 
 .ribbon-market { flex-basis: 100%; margin: 0 0 6px; font-weight: 600; }
+
+/* A list's own checkbox beside its tabs: in the tab row, but not looking like a tab. */
+.segmented.list-tabs .tab-toggle { padding: 0 12px; border-left: 1px solid var(--border); white-space: nowrap; }
+/* The win rate of a list in one line, above its stocks. */
+.win-rate.win-rate-compact { padding: 8px 12px; }
+.win-rate-line { margin: 0; font-size: 13px; }
+.link-button { border: 0; background: none; padding: 0; color: var(--action); cursor: pointer; text-decoration: underline; font: inherit; }

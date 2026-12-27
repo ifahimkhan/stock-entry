@@ -7,9 +7,10 @@ export const BEFORE_PB = "Before the P/B filter";
 const CAPS = ["Large", "Mid", "Small"];
 const PERCENT = 100;
 
-/** The trades of one list ("Any" = the All tab, "SPV", "PV"), each with its stock's cap. */
-export const tradesOf = (results, kind, capOf) => results.trades
-  .filter((trade) => trade.kind === kind)
+/** The trades of one list ("Any" = the All tab, "SPV", "PV"), each with its stock's cap. `inWeekly`: only
+ *  those whose daily zone lay inside an active weekly zone on the day of the signal (the Daily in Weekly tab). */
+export const tradesOf = (results, kind, capOf, inWeekly = false) => results.trades
+  .filter((trade) => trade.kind === kind && (!inWeekly || trade.in_weekly === true))
   .map((trade) => ({ ...trade, cap: capOf(trade.ticker) }));
 
 /** Summary rows. `trades`: the ones the list would have shown; `unfiltered`: every trade of the list. */
@@ -44,4 +45,32 @@ export function breakEven(trades) {
   const loss = -mean(losses);
   if (gain <= 0 || loss <= 0) return null;
   return Math.round((loss / (gain + loss)) * PERCENT * 10) / 10;
+}
+
+const firstDay = (trades) => trades.reduce((first, trade) => (!first || trade.signal_at < first ? trade.signal_at : first), null);
+const lastDay = (trades) => trades.reduce((last, trade) => (!last || trade.signal_at > last ? trade.signal_at : last), null);
+
+/**
+ * The three tabs side by side, for every saved trade: Daily, Weekly and Daily in Weekly, each for all zones,
+ * SPV and PV. Per row the trades the list would have shown (today's P/B filter) and every trade (all_*).
+ * @param {{trades: object[]}|null} daily   results of the daily zones; null while not loaded
+ * @param {{trades: object[]}|null} weekly  results of the weekly zones; null while not loaded
+ * @param {(ticker: string) => boolean} shownOf  false for a stock the list hides
+ */
+export function comparisonRows(daily, weekly, shownOf) {
+  const lists = [
+    { name: "Daily", results: daily, inWeekly: false },
+    { name: "Weekly", results: weekly, inWeekly: false },
+    { name: "Daily in Weekly", results: daily, inWeekly: true },
+  ];
+  const kinds = [["Any", "All zones"], ["SPV", "SPV zone"], ["PV", "PV zone"]];
+  return lists.filter((list) => list.results).flatMap((list) => kinds.map(([kind, zone]) => {
+    const every = tradesOf(list.results, kind, () => "", list.inWeekly);
+    const listed = every.filter((trade) => shownOf(trade.ticker));
+    const all = tradeStats("", every);
+    return {
+      ...tradeStats(list.name, listed), zone, break_even: breakEven(listed), from: firstDay(every), to: lastDay(every),
+      all_trades: all.trades, all_win_rate: all.win_rate, all_avg_return: all.avg_return,
+    };
+  }));
 }

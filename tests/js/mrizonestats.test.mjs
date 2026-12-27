@@ -54,3 +54,29 @@ test("break-even win rate is the average loss / (average win + average loss) of 
   assert.equal(breakEven([trade("win", 3)]), null);                 // no loss yet: nothing to weigh the wins against
   assert.equal(breakEven([]), null);
 });
+
+test("Daily in Weekly counts only the trades whose daily zone lay inside a weekly zone", () => {
+  const results = { trades: [
+    { kind: "Any", ticker: "A.NS", in_weekly: true }, { kind: "Any", ticker: "B.NS", in_weekly: false },
+    { kind: "Any", ticker: "C.NS", in_weekly: null }, { kind: "PV", ticker: "A.NS", in_weekly: true },
+  ] };
+  assert.deepEqual(tradesOf(results, "Any", () => "Mid", true).map((trade) => trade.ticker), ["A.NS"]);   // not known: left out
+  assert.equal(tradesOf(results, "Any", () => "Mid").length, 3);
+});
+
+test("the three tabs side by side: listed trades and every trade, per zone kind", async () => {
+  const { comparisonRows } = await import("../../web/mrizonestats.js");
+  const trade = (kind, ticker, outcome, ret, day, inWeekly = false) => ({ kind, ticker, outcome, return_pct: ret, signal_at: day, in_weekly: inWeekly });
+  const daily = { trades: [trade("Any", "A.NS", "win", 3, "2026-01-05", true), trade("Any", "B.NS", "loss", -5, "2026-02-02"),
+    trade("Any", "HID.NS", "win", 3, "2025-12-01", true), trade("SPV", "A.NS", "win", 3, "2026-01-05", true)] };
+  const weekly = { trades: [trade("Any", "A.NS", "loss", -7, "2026-03-06"), trade("PV", "A.NS", "loss", -7, "2026-03-06")] };
+  const rows = comparisonRows(daily, weekly, (ticker) => ticker !== "HID.NS");
+  assert.deepEqual(rows.map((row) => `${row.group}/${row.zone}`), ["Daily/All zones", "Daily/SPV zone", "Daily/PV zone", "Weekly/All zones",
+    "Weekly/SPV zone", "Weekly/PV zone", "Daily in Weekly/All zones", "Daily in Weekly/SPV zone", "Daily in Weekly/PV zone"]);
+  const [day, , , week, , , nested] = rows;
+  assert.deepEqual([day.trades, day.win_rate, day.avg_return, day.all_trades, day.all_win_rate, day.from, day.to], [2, 50, -1, 3, 66.7, "2025-12-01", "2026-02-02"]);
+  assert.deepEqual([week.trades, week.win_rate, week.all_trades], [1, 0, 1]);
+  assert.deepEqual([nested.trades, nested.win_rate, nested.all_trades, nested.all_win_rate], [1, 100, 2, 100]);
+  assert.equal(rows[2].trades, 0);                                          // no daily PV trades: an empty row, not an error
+  assert.deepEqual(comparisonRows(daily, null, () => true).map((row) => row.group).filter((name) => name === "Weekly"), []);   // not loaded yet
+});

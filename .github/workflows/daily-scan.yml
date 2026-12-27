@@ -55,8 +55,16 @@ jobs:
         run: python -m stock_entry.zone_backtest --workers 2 || echo "Zone Entry replay failed; the scan is still committed."
 
       - name: Near PV / SPV Zone win rate (replayed trades)
-        # Replays the daily bars of every stock (under a minute); never fails the scan commit.
+        # Replays the daily bars of every stock (about 5 minutes: the weekly zones of each signal day); never fails the scan commit.
         run: python -m stock_entry.mri_zone_backtest || echo "PV / SPV zone replay failed; the scan is still committed."
+
+      - name: Weekly PV / SPV Zone win rate (replayed trades)
+        # Replays the weekly bars of every stock; never fails the scan commit.
+        run: python -m stock_entry.mri_zone_weekly_backtest || echo "Weekly PV / SPV zone replay failed; the scan is still committed."
+
+      - name: High Liquidity (1D) win rate (replayed trades)
+        # Replays the falling channels of every stock; never fails the scan commit.
+        run: python -m stock_entry.desc_channel_backtest || echo "High Liquidity replay failed; the scan is still committed."
 
       - name: EMA Ribbon Crossover win rate (replayed trades)
         # Replays the daily bars of every stock of the scan (under a minute); never fails the scan commit.
@@ -90,7 +98,7 @@ jobs:
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/scan_latest.json data/fundamentals.json data/daily_bars.csv data/zone_entry_trades.csv data/sweep_trades.csv data/mri_zone_trades.csv data/ema_ribbon_trades.csv data/hh_hl_entries.json data/ml_history.csv data/ml_live.json
+          git add data/scan_latest.json data/fundamentals.json data/daily_bars.csv data/zone_entry_trades.csv data/sweep_trades.csv data/mri_zone_trades.csv data/mri_zone_weekly_trades.csv data/desc_channel_trades.csv data/ema_ribbon_trades.csv data/hh_hl_entries.json data/ml_history.csv data/ml_live.json
           git commit -m "$message"
           for attempt in 1 2 3; do   # someone may push at the same moment: rebase onto it and try again
             if git pull --rebase && git push; then

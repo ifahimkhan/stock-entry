@@ -30,7 +30,8 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from stock_entry.mri_zones import ABOVE, EMA_DAYS, INSIDE, LABEL_OF, NEAR_PCT, PERCENT, PV, SPV
+from stock_entry.mri_zones import (ABOVE, EMA_DAYS, INSIDE, LABEL_OF, NEAR_PCT, PERCENT, PV, SPV, safe_weekly_zone_fields,
+                                   weekly_zone_around)
 from stock_entry.zone_backtest import FINISHED, MAX_SESSIONS, WARMUP_BARS
 
 logger = logging.getLogger(__name__)
@@ -42,8 +43,11 @@ TARGET = 0.03                     # win: a daily high this far above the close o
 STOP = 0.02                       # loss: a daily low this far below the low of the zone
 PRICE_DECIMALS = 2
 OUTCOME_KEYS = ("entry_at", "entry", "target", "stop", "outcome", "exit_at", "exit", "return_pct", "sessions")
+# The "Daily in Weekly" tab: was the daily zone inside an active weekly zone on the signal day, and which one.
+# Columns added later: a trades file without them is read with these values (None = not known).
+WEEKLY_COLUMNS = {"in_weekly": None, "weekly_kind": None, "weekly_high": None, "weekly_low": None}
 TRADE_COLUMNS = ["kind", "ticker", "signal_at", "zone_kind", "zone_at", "zone_high", "zone_low", "position",
-                 "distance_pct", "zone_above_ema", *OUTCOME_KEYS]
+                 "distance_pct", "zone_above_ema", *OUTCOME_KEYS, *WEEKLY_COLUMNS]
 TIME_COLUMNS = ("signal_at", "zone_at", "entry_at", "exit_at")
 KEY = ["kind", "ticker", "signal_at"]
 
@@ -135,6 +139,17 @@ def stock_trades(ticker: str, frame: pd.DataFrame, warmup: int = WARMUP_BARS) ->
     close = clean["Close"].astype(float)
     average = close.ewm(span=EMA_DAYS, adjust=False).mean().to_numpy()
     trades = []
+    weekly_of: dict[int, dict[str, Any]] = {}                # per signal day: the weekly zones that day saw
+
+    def weekly_columns(day: int, zone: dict[str, Any]) -> dict[str, Any]:
+        """Without hindsight: the weekly bars are built from the days up to the signal day only, the
+        running week as far as it had got, as the live list does."""
+        if day not in weekly_of:
+            weekly_of[day] = safe_weekly_zone_fields(clean.iloc[:day + 1])
+        around = weekly_zone_around(zone["low"], zone["high"], weekly_of[day])
+        return {"in_weekly": around is not None, "weekly_kind": around["kind"] if around else None,
+                "weekly_high": around["high"] if around else None, "weekly_low": around["low"] if around else None}
+
     for kind in KINDS:
         listed = _nearest_by_day(clean, KINDS_OF[kind])
         busy_until = -1                                      # position of the running trade's exit bar
@@ -160,7 +175,7 @@ def stock_trades(ticker: str, frame: pd.DataFrame, warmup: int = WARMUP_BARS) ->
                 "distance_pct": round(zone["distance"], PRICE_DECIMALS),
                 # as the page's checkbox: the zone's low is above the 200-day EMA of the signal day
                 "zone_above_ema": bool(zone["low"] > average[day]) if day + 1 >= EMA_DAYS else None,
-                **{key: outcome[key] for key in OUTCOME_KEYS}})
+                **{key: outcome[key] for key in OUTCOME_KEYS}, **weekly_columns(day, zone)})
             # a trade still open blocks the rest of the bars; a finished one frees the stock after its exit
             busy_until = len(clean) if outcome["outcome"] not in FINISHED else day + outcome["sessions"]
     return trades
@@ -208,6 +223,7 @@ def read_trades(path: Path) -> pd.DataFrame:
     if not path.is_file():
         return pd.DataFrame(columns=TRADE_COLUMNS)
     trades = pd.read_csv(path)
+    trades = trades.assign(**{column: value for column, value in WEEKLY_COLUMNS.items() if column not in trades.columns})
     missing = [column for column in TRADE_COLUMNS if column not in trades.columns]
     if missing:
         raise ValueError(f"{path.name} lacks the columns {', '.join(missing)}")
@@ -245,7 +261,8 @@ RULES = (f"A trade starts the day a stock enters the list (close inside an activ
          f"level fills at the open; both in one candle counts as a loss. Timeout = neither within {MAX_SESSIONS} sessions. Win rate = wins / (wins + losses). One trade at a "
          "time per stock and list; a stock that came into the list during its trade and is still listed when the "
          "trade ends starts the next one that day. Replayed without hindsight on the current stock list, so stocks that were dropped "
-         "are missing. No costs or slippage. Past results, not a forecast; not investment advice.")
+         "are missing. Daily in Weekly: only the trades whose daily zone lay inside an active weekly SPV or PV zone on the "
+         "day of the signal, with the weekly bars built from the days up to that day only. No costs or slippage. Past results, not a forecast; not investment advice.")
 
 
 def results(path: Path) -> dict[str, Any]:

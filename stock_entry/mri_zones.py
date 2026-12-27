@@ -125,6 +125,63 @@ def zone_fields(bars: pd.DataFrame) -> dict[str, Any]:
             **{f"zone_{key}": found[kind][key] for key in ZONE_KEYS}}
 
 
+WEEK = "W-FRI"              # a weekly bar: Monday to Friday
+WEEKLY_PREFIX = "wk_"       # the weekly fields: the daily names with this in front (wk_zone_near, wk_spv_near_low ...)
+PRICE_COLUMNS = {"Open": "first", "High": "max", "Low": "min", "Close": "last", "Volume": "sum"}
+
+
+def weekly_bars(bars: pd.DataFrame) -> pd.DataFrame:
+    """The daily bars as weekly ones, oldest first: open of the first day, highest high, lowest low, close of
+    the last day, volume added up. `Date` is the week's last trading day. The running week is the last bar,
+    as far as it has got."""
+    days = bars.dropna(subset=["Close"]).sort_values("Date")
+    columns = {name: how for name, how in PRICE_COLUMNS.items() if name in days.columns}
+    weeks = pd.to_datetime(days["Date"]).dt.to_period(WEEK)
+    return days.groupby(weeks.to_numpy()).agg({"Date": "last", **columns}).reset_index(drop=True)
+
+
+def weekly_zone_fields(bars: pd.DataFrame) -> dict[str, Any]:
+    """The zone fields of the weekly bars of `bars` (daily: Date, Open, High, Low, Close), each name with
+    WEEKLY_PREFIX in front. The same rules as the daily ones, counted in weeks: "sessions" and the move are
+    weeks. The stored days are too few for a 200-week average, so there is none here: the checkbox of the
+    weekly list uses the daily one (zone_ema200)."""
+    from stock_entry.analysis import analyze   # here, not at the top: analysis imports this module
+
+    fields = zone_fields(analyze(weekly_bars(bars)))
+    return {f"{WEEKLY_PREFIX}{key}": value for key, value in fields.items() if "ema200" not in key}
+
+
+def weekly_zone_around(low: float | None, high: float | None, weekly: dict[str, Any]) -> dict[str, Any] | None:
+    """The active weekly zone that the daily zone [low, high] lies inside (its low is not under the weekly
+    low, its high not above the weekly high), or None. `weekly`: the wk_ fields of the day, which carry one
+    weekly zone of each kind, the active one nearest to the price; when both hold the daily zone, the
+    narrower one is given. The same rule as weeklyZoneAround of web/mrizones.js."""
+    if low is None or high is None or pd.isna(low) or pd.isna(high):
+        return None
+    around = []
+    for kind in (SPV, PV):
+        prefix = f"{WEEKLY_PREFIX}{PREFIX_OF[kind]}_"
+        floor, top = weekly.get(f"{prefix}low"), weekly.get(f"{prefix}high")
+        if floor is not None and top is not None and round(low, PRICE_DECIMALS) >= floor and round(high, PRICE_DECIMALS) <= top:
+            around.append({"kind": kind, "low": floor, "high": top, "date": weekly.get(f"{prefix}date")})
+    return min(around, key=lambda zone: zone["high"] - zone["low"]) if around else None
+
+
+def empty_weekly_zones() -> dict[str, Any]:
+    return {f"{WEEKLY_PREFIX}{key}": value for key, value in empty_zones().items() if "ema200" not in key}
+
+
+def safe_weekly_zone_fields(bars: pd.DataFrame | None) -> dict[str, Any]:
+    """weekly_zone_fields, or empty fields on any failure: a problem here never drops the stock from the scan."""
+    if bars is None or bars.empty:
+        return empty_weekly_zones()
+    try:
+        return weekly_zone_fields(bars)
+    except Exception:
+        logger.exception("Weekly PV / SPV zone fields failed")
+        return empty_weekly_zones()
+
+
 def safe_zone_fields(bars: pd.DataFrame | None) -> dict[str, Any]:
     """zone_fields, or empty fields on any failure: a zone problem never drops the stock from the scan."""
     if bars is None or bars.empty:
@@ -176,7 +233,8 @@ def safe_chart_zones(bars: pd.DataFrame | None) -> list[dict[str, Any]]:
 
 
 def apply_to_scan(scan: dict[str, Any], frames: dict[str, pd.DataFrame]) -> tuple[dict[str, Any], int]:
-    """A new scan whose rows carry the zone fields of their daily bars; stocks without bars get empty fields."""
+    """A new scan whose rows carry the zone fields of their daily bars and of their weekly bars (wk_);
+    stocks without bars get empty fields."""
     from stock_entry.analysis import analyze   # here, not at the top: analysis imports this module
 
     rows = []
@@ -187,7 +245,7 @@ def apply_to_scan(scan: dict[str, Any], frames: dict[str, pd.DataFrame]) -> tupl
         except (ValueError, KeyError, TypeError):
             logger.exception("Analysis failed for %s", row["ticker"])
             analyzed = None
-        rows.append({**row, **safe_zone_fields(analyzed)})
+        rows.append({**row, **safe_zone_fields(analyzed), **safe_weekly_zone_fields(frame)})
     return {**scan, "rows": rows}, sum(1 for row in rows if row["zone_near"])
 
 
