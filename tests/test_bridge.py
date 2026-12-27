@@ -42,6 +42,8 @@ def settings(tmp_path: Path) -> Settings:
                    fundamentals_path=tmp_path / "data" / "fundamentals.json",
                    zone_trades_path=tmp_path / "data" / "zone_entry_trades.csv",
                    mri_zone_trades_path=tmp_path / "data" / "mri_zone_trades.csv",
+                   mri_zone_weekly_trades_path=tmp_path / "data" / "mri_zone_weekly_trades.csv",
+                   desc_channel_trades_path=tmp_path / "data" / "desc_channel_trades.csv",
                    ema_ribbon_trades_path=tmp_path / "data" / "ema_ribbon_trades.csv",
                    hh_hl_path=tmp_path / "data" / "hh_hl_entries.json",
                    ml_predictions_path=tmp_path / "data" / "ml_predictions.json",
@@ -282,6 +284,16 @@ def test_hh_hl_ops_read_the_saved_analysis(services: Services) -> None:
     path.write_text('{"data_date": "2026-11-20", "status": {"A.NS": "HL1"}, "signals": [], "summary": []}', encoding="utf-8")
     assert call(services, "hh_hl_status")["data"]["status"] == {"A.NS": "HL1"}
     assert call(services, "hh_hl_results")["data"]["signals"] == []
+
+
+def test_desc_channel_results_op_reads_the_saved_trades(services: Services) -> None:
+    body = call(services, "desc_channel_results")
+    assert body["success"] is True and body["data"]["trades"] == [] and body["data"]["rules"]
+
+
+def test_mri_zone_weekly_results_op_reads_the_saved_trades(services: Services) -> None:
+    body = call(services, "mri_zone_weekly_results")
+    assert body["success"] is True and body["data"]["trades"] == [] and body["data"]["rules"].startswith("Weekly zones.")
 
 
 def test_mri_zone_results_op_reads_the_saved_trades(services: Services) -> None:

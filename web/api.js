@@ -29,6 +29,8 @@ export const getTickers = () => request("/api/tickers");
 export const getStock = (symbol) => request(`/api/stocks/${encodeURIComponent(symbol)}`);
 export const getZoneResults = () => request("/api/zone-results");
 export const getMriZoneResults = () => request("/api/mri-zone-results");
+export const getMriZoneWeeklyResults = () => request("/api/mri-zone-weekly-results");
+export const getDescChannelResults = () => request("/api/desc-channel-results");
 export const getEmaRibbonResults = () => request("/api/ema-ribbon-results");
 export const getHhHlStatus = () => request("/api/hh-hl-status");
 export const getHhHlResults = () => request("/api/hh-hl-results");

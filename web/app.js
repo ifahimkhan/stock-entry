@@ -1,12 +1,14 @@
 // Page controller: loads the scan, renders tiles / tabs / table, opens the single-stock panel.
 
 import {
-  POLL_MS, getEmaRibbonResults, getMriZoneResults, getRrg, getRrgStocks, getScan, getSectorBreadth, getScanStatus, getStock, getTickers, getZoneResults,
+  POLL_MS, getDescChannelResults, getEmaRibbonResults, getMriZoneResults, getMriZoneWeeklyResults, getRrg, getRrgStocks, getScan, getSectorBreadth, getScanStatus, getStock, getTickers, getZoneResults,
   getHhHlResults, getHhHlStatus, getMlPredictions, startScan,
 } from "./api.js";
 import { renderCards } from "./cards.js";
 import { ASCENDING_VIEW_ID, HIDDEN_DETAIL_TABS } from "./channelviews.js";
 import { DESC_CHANNEL_VIEW_IDS } from "./descchannel.js";
+import { createDescChannelWinRate } from "./descchannelwinrate.js";
+import { smallCapPbOk } from "./channelviews.js";
 import { RSI, ML_TOP, ML_MIN_RSI, ML_T_RELIABLE, pbShown, CAP_FILTERS, fixed, days, NO_FUNDAMENTALS, NO_SWINGS, NO_DAILY_SWINGS, OLD_SCAN } from "./columns.js";
 import { renderDashboard } from "./dashboard.js";
 import { renderDetail, renderDetailMessage } from "./detail.js";
@@ -25,7 +27,7 @@ import { setUpTradingView } from "./tvlogin.js";
 import { initThemeToggle } from "./theme.js";
 import { LEGACY_LINKS, LIST_VIEWS } from "./views.js";
 import { renderWinRate } from "./winrate.js";
-import { renderMriZoneWinRate } from "./mrizonewinrate.js";
+import { renderMriZoneHeadline, renderMriZoneWinRate } from "./mrizonewinrate.js";
 import { pbOk as mriZonePbOk } from "./mrizones.js";
 import { sweepFields } from "./sweepviews.js";
 
@@ -52,7 +54,7 @@ const dom = {
   listTabs: $("list-tabs"), listPane: document.querySelector(".list-pane"), dashboard: $("dashboard"), appbar: document.querySelector(".appbar"), bottomNav: document.querySelector(".bottom-nav"),
   pickBar: $("pick-bar"),
   table: $("stock-table"), listEmpty: $("list-empty"), detail: $("detail"), capFilter: $("cap-filter"),
-  patternFilter: $("pattern-filter"), listToggle: $("list-toggle"), listToggleBox: $("list-toggle-box"), listToggleText: $("list-toggle-text"), timeframeFilter: $("timeframe-filter"),
+  patternFilter: $("pattern-filter"), listToggle: $("list-toggle"), listToggleBox: $("list-toggle-box"), listToggleText: $("list-toggle-text"), timeframeFilter: $("timeframe-filter"), kindFilter: $("kind-filter"),
   filterButton: $("filter-button"), filterCount: $("filter-count"), filterPanel: $("filter-panel"), filterReset: $("filter-reset"),
   filterDone: $("filter-done"), activeFilters: $("active-filters"), navFilter: $("nav-filter"),
 };
@@ -83,7 +85,10 @@ const onDashboard = () => state.page === DASHBOARD;
 /** Chips: every list, but swing lists only for the selected timeframe (one chip per signal). */
 const chipViews = () => VIEWS.filter((view) => !view.tabOf && (!view.tf || view.tf === state.timeframe));
 /** The lists of one section that are shown as tabs (e.g. Wait / Entry), or null when the list has none. */
-const tabViews = (view) => (view.tabGroup ? VIEWS.filter((other) => other.tabGroup === view.tabGroup) : null);
+const tabViews = (view) => (view.tabGroup ? VIEWS.filter((other) => other.tabGroup === view.tabGroup && other.tabSet === view.tabSet && !other.hidden) : null);
+/** The same list for another zone kind (Near PV / SPV Zone: all zones, PV, SPV), on the timeframe in use. */
+const kindView = (view, kind) => VIEWS.find((other) => other.tabGroup === view.tabGroup && other.zoneTf === view.zoneTf && other.zoneKind === kind) || view;
+const selectKind = (kind) => { const next = kindView(currentView(), kind); setState({ viewId: next.id, sort: next.sort }); };
 /** The same signal on another timeframe, e.g. TBC Zone Entry 2h -> TBC Zone Entry 1D. */
 const sibling = (view, tf) => VIEWS.find((other) => other.group === view.group && other.tf === tf) || view;
 /** Current stage per ticker, { daily: {...}, twoHour: {...} } (data/hh_hl_entries.json); loaded once with the page. */
@@ -227,7 +232,8 @@ function renderFilters(view) {
   renderFilterGroups(dom, {
     view, state, rows: state.scan ? viewRows(view) : [], capMatches,
     timeframeCount: (timeframe) => capRows(sibling(view, timeframe)).length,
-    onChange: setState, onTimeframe: selectTimeframe,
+    kindCount: (kind) => capRows(kindView(view, kind)).filter((row) => toggleMatches(kindView(view, kind), row)).length,
+    onChange: setState, onTimeframe: selectTimeframe, onKind: selectKind,
   });
   renderActiveFilters(dom, activeFilters(view, state), clearFilter);
   dom.filterButton.hidden = !state.scan;
@@ -239,14 +245,16 @@ function clearFilter(key) {
   if (key === "timeframe") selectTimeframe(START_TIMEFRAME);
   else if (key === "cap") setState({ capFilter: NO_FILTER });
   else if (key === "pattern") setState({ patternFilter: NO_FILTER });
+  else if (key === "kind") selectKind(currentView().kinds[0].id);
   else setState({ toggles: { ...state.toggles, [currentView().toggle.id]: false } });
 }
 
 /** Reset: the filters of this list back to what the page opens with (the checkbox of another list is not touched). */
 function resetFilters() {
   const view = currentView();
-  const next = view.tf ? sibling(view, START_TIMEFRAME) : view;
-  const timeframe = view.tf ? { timeframe: START_TIMEFRAME, viewId: next.id, sort: next.id === view.id ? state.sort : next.sort } : {};
+  const next = view.tf ? sibling(view, START_TIMEFRAME) : view.zoneKind ? kindView(view, view.kinds[0].id) : view;
+  const timeframe = view.tf ? { timeframe: START_TIMEFRAME, viewId: next.id, sort: next.id === view.id ? state.sort : next.sort }
+    : next.id !== view.id ? { viewId: next.id, sort: next.sort } : {};
   const toggles = view.toggle ? { ...state.toggles, [view.toggle.id]: false } : state.toggles;
   setState({ capFilter: NO_FILTER, patternFilter: NO_FILTER, toggles, ...timeframe });
 }
@@ -264,6 +272,7 @@ function sourceNote(scanRows) {
 }
 
 /** EMA Ribbon Crossover: its Win rate tab and its "My stocks" box (the names filter the list and the win rate). */
+const channelWinRate = createDescChannelWinRate({ getResults: getDescChannelResults, onOpen: (ticker) => openStock(ticker), onChange: () => render() });
 const emaRibbon = createEmaRibbon({ getResults: getEmaRibbonResults, onOpen: (ticker) => openStock(ticker), onChange: () => render() });
 
 /** Win rate of the replayed Zone Entry trades above the TBC Zone Entry lists; loaded once, on first view. */
@@ -281,6 +290,15 @@ let hhhlResults = null;
 let hhhlResultsAsked = false;
 let hhhlResultsError = null;
 
+/** A list's own checkbox, in sight beside its tabs (view.toggle.outside) and not in the Filters panel. */
+function tabToggle(view) {
+  const { id, label, title } = view.toggle;
+  const box = el("input", { type: "checkbox", id: "tab-toggle-box" });
+  box.checked = Boolean(state.toggles[id]);
+  box.addEventListener("change", () => setState({ toggles: { ...state.toggles, [id]: box.checked } }));
+  return el("label", { class: "list-toggle tab-toggle", title }, [box, el("span", { text: label })]);
+}
+
 /** Stocks / Win rate tabs of the TBC Zone Entry list: the win rate gets its own tab so the list keeps its height. */
 function renderListTabs(view) {
   const lists = tabViews(view);
@@ -288,7 +306,7 @@ function renderListTabs(view) {
     dom.listTabs.hidden = false;
     dom.listPane.classList.add("zone-list");
     // Lists with a win rate (Near PV / SPV Zone) get one more tab: the win rate of the list last shown.
-    const hasWinRate = Boolean(view.winRate || view.ribbonWinRate);
+    const hasWinRate = Boolean(view.winRate || view.ribbonWinRate || view.channelWinRate);
     const winRate = hasWinRate && state.zoneTab === "winrate";
     dom.listPane.classList.toggle("show-win-rate", winRate);
     dom.listTabs.replaceChildren(...lists.map((list) => el("button", {
@@ -296,13 +314,14 @@ function renderListTabs(view) {
       text: `${list.tabLabel} (${state.scan ? rowsFor(list).length : DASH})`,
       onclick: () => setState({ page: "lists", viewId: list.id, sort: list.sort, zoneTab: "stocks" }),
     })), ...(hasWinRate ? [el("button", {
-      type: "button", "aria-pressed": String(winRate), text: view.ribbonWinRate ? "Win rate" : `Win rate (${view.tabLabel})`,
+      type: "button", "aria-pressed": String(winRate), text: view.ribbonWinRate || view.channelWinRate ? "Win rate" : `Win rate (${view.winRateLabel || view.tabLabel})`,
       onclick: () => {
-        if (mriZoneResultsError) { mriZoneResultsAsked = false; mriZoneResultsError = null; }   // a failed load is tried again
+        Object.values(mriZoneLoads).filter((load) => load.error).forEach((load) => { load.asked = false; load.error = null; });   // a failed load is tried again
         emaRibbon.retry();
+        channelWinRate.retry();
         setState({ zoneTab: "winrate" });
       },
-    })] : []));
+    })] : []), ...(view.toggle && view.toggle.outside ? [tabToggle(view)] : []));
     return;
   }
   const tabs = tabsOf(view);
@@ -334,31 +353,50 @@ function renderHhHlResults() {
 }
 
 /** Win rate tab of the Near PV / SPV Zone lists; the trades are loaded once, on first view. */
-let mriZoneResults = null;
-let mriZoneResultsAsked = false;
-let mriZoneResultsError = null;
+const mriZoneLoads = {      // the trades of the daily zones and of the weekly ones: two files
+  daily: { get: getMriZoneResults, results: null, asked: false, error: null },
+  weekly: { get: getMriZoneWeeklyResults, results: null, asked: false, error: null },
+};
 function renderMriZoneResults(view) {
-  if (!mriZoneResultsAsked) {
-    mriZoneResultsAsked = true;
-    getMriZoneResults()
-      .then((data) => { mriZoneResults = data; })
-      .catch((error) => { mriZoneResultsError = error.message; })
+  const load = mriZoneLoads[view.winRateWeekly ? "weekly" : "daily"];
+  // the Win rate tab compares the three tabs, so it needs both files; the one-line win rate only its own
+  const wanted = state.zoneTab === "winrate" ? Object.values(mriZoneLoads) : [load];
+  wanted.filter((item) => !item.asked).forEach((item) => {
+    item.asked = true;
+    item.get()
+      .then((data) => { item.results = data; })
+      .catch((error) => { item.error = error.message; })
       .finally(() => renderZoneWinRate(currentView()));
-  }
-  if (mriZoneResultsError) {
-    dom.winRate.textContent = `Win rate not available: ${mriZoneResultsError}`;
+  });
+  if (load.error) {
+    dom.winRate.textContent = `Win rate not available: ${load.error}`;
     return;
   }
   const caps = new Map(rows().map((row) => [row.ticker, row.cap_category || ""]));
   const hidden = new Set(rows().filter((row) => !mriZonePbOk(row) || !pbShown(row)).map((row) => row.ticker));   // the P/B filters of the list
-  renderMriZoneWinRate(dom.winRate, mriZoneResults, view.winRate, (ticker) => openStock(ticker),
-    (ticker) => caps.get(ticker) || "", (ticker) => !hidden.has(ticker));
+  const capOf = (ticker) => caps.get(ticker) || "";
+  const shownOf = (ticker) => !hidden.has(ticker);
+  if (state.zoneTab !== "winrate") {   // above the stocks of the tab: its win rate in one line
+    renderMriZoneHeadline(dom.winRate, load.results, view.winRate, capOf, shownOf, Boolean(view.winRateInWeekly), Boolean(view.winRateWeekly),
+      () => setState({ zoneTab: "winrate" }));
+    return;
+  }
+  renderMriZoneWinRate(dom.winRate, load.results, view.winRate, (ticker) => openStock(ticker),
+    capOf, shownOf, Boolean(view.winRateInWeekly), Boolean(view.winRateWeekly),
+    { daily: mriZoneLoads.daily.results, weekly: mriZoneLoads.weekly.results });
 }
 
 function renderZoneWinRate(view) {
-  const show = Boolean(tabsOf(view) || view.winRate || view.ribbonWinRate) && state.zoneTab === "winrate";
-  dom.winRate.hidden = !show;
-  if (!show) return;
+  const show = Boolean(tabsOf(view) || view.winRate || view.ribbonWinRate || view.channelWinRate) && state.zoneTab === "winrate";
+  const line = Boolean(view.winRate) && !show && Boolean(state.scan) && !onDashboard();   // Near PV / SPV Zone: one line above the stocks
+  dom.winRate.hidden = !(show || line);
+  dom.winRate.classList.toggle("win-rate-compact", line);
+  if (!show && !line) return;
+  if (view.channelWinRate) {
+    const hidden = new Set(rows().filter((row) => !smallCapPbOk(row)).map((row) => row.ticker));   // the small-cap rule of the section
+    channelWinRate.render(dom.winRate, (ticker) => !hidden.has(ticker));
+    return;
+  }
   if (view.ribbonWinRate) {
     emaRibbon.renderWinRate(dom.winRate, rows(), state.scan ? state.scan.scanned_at : null);
     return;

@@ -65,6 +65,8 @@ export const getTickers = () => request("tickers");
 export const getStock = (symbol) => request("stock", { symbol });
 export const getZoneResults = () => request("zone_results");
 export const getMriZoneResults = () => request("mri_zone_results");
+export const getMriZoneWeeklyResults = () => request("mri_zone_weekly_results");
+export const getDescChannelResults = () => request("desc_channel_results");
 export const getEmaRibbonResults = () => request("ema_ribbon_results");
 export const getHhHlStatus = () => request("hh_hl_status");
 export const getHhHlResults = () => request("hh_hl_results");

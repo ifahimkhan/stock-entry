@@ -11,16 +11,17 @@ const labelOf = (options, id) => options.find((option) => option.id === id)?.lab
 
 /**
  * The filters that narrow `view` right now, in the order the panel shows them.
- * @param {{ tf?: string, patternMatch?: Function, toggle?: { id: string, label: string } }} view
+ * @param {{ tf?: string, patternMatch?: Function, toggle?: { id: string, label: string, outside?: boolean }, zoneKind?: string, kinds?: object[] }} view
  * @param {{ capFilter: string, patternFilter: string, toggles: Record<string, boolean> }} state
- * @returns {Array<{ key: "cap" | "timeframe" | "pattern" | "toggle", label: string }>}
+ * @returns {Array<{ key: "cap" | "timeframe" | "pattern" | "kind" | "toggle", label: string }>}
  */
 export function activeFilters(view, state) {
   return [
     state.capFilter !== NO_FILTER && { key: "cap", label: `${labelOf(CAP_FILTERS, state.capFilter)} cap` },
     view.tf && view.tf !== START_TIMEFRAME && { key: "timeframe", label: labelOf(TIMEFRAME_OPTIONS, view.tf) },
     view.patternMatch && state.patternFilter !== NO_FILTER && { key: "pattern", label: labelOf(PATTERN_FILTERS, state.patternFilter) },
-    view.toggle && state.toggles[view.toggle.id] && { key: "toggle", label: view.toggle.label },
+    view.zoneKind && view.zoneKind !== view.kinds[0].id && { key: "kind", label: labelOf(view.kinds, view.zoneKind) },
+    view.toggle && !view.toggle.outside && state.toggles[view.toggle.id] && { key: "toggle", label: view.toggle.label },   // an outside box is in sight already
   ].filter(Boolean);
 }
 
@@ -32,10 +33,10 @@ const choices = (options, { pressed, text, onPick }) => options.map((option) => 
  * Fills the groups of the panel for `view`, each choice with its stock count; a group the list does not use is hidden.
  * `rows` are the rows of the list before any filter, `timeframeCount(id)` the stock count of the same signal on a timeframe.
  */
-export function renderFilterGroups(dom, { view, state, rows, capMatches, timeframeCount, onChange, onTimeframe }) {
+export function renderFilterGroups(dom, { view, state, rows, capMatches, timeframeCount, kindCount, onChange, onTimeframe, onKind }) {
   const ready = Boolean(state.scan);
   // The group being used, to keep the keyboard there: a pick redraws its buttons.
-  const focused = [dom.capFilter, dom.timeframeFilter, dom.patternFilter].find((group) => group.contains(document.activeElement));
+  const focused = [dom.capFilter, dom.timeframeFilter, dom.patternFilter, dom.kindFilter].find((group) => group.contains(document.activeElement));
   dom.capFilter.hidden = !ready;
   dom.capFilter.replaceChildren(...choices(CAP_FILTERS, {
     pressed: state.capFilter, onPick: (id) => onChange({ capFilter: id }),
@@ -55,7 +56,13 @@ export function renderFilterGroups(dom, { view, state, rows, capMatches, timefra
       text: (option) => `${option.label} (${inCap.filter((row) => view.patternMatch(row, option.id)).length})`,
     }));
   }
-  dom.listToggle.hidden = !(view.toggle && ready);
+  dom.kindFilter.hidden = !(view.zoneKind && ready);   // lists that come in kinds (Near PV / SPV Zone): all zones, PV, SPV
+  if (!dom.kindFilter.hidden) {
+    dom.kindFilter.replaceChildren(...choices(view.kinds, {
+      pressed: view.zoneKind, onPick: onKind, text: (kind) => `${kind.label} (${kindCount(kind.id)})`,
+    }));
+  }
+  dom.listToggle.hidden = !(view.toggle && !view.toggle.outside && ready);
   if (!dom.listToggle.hidden) {
     const { id, label, title } = view.toggle;
     dom.listToggle.title = title;
@@ -63,7 +70,7 @@ export function renderFilterGroups(dom, { view, state, rows, capMatches, timefra
     dom.listToggleBox.checked = Boolean(state.toggles[id]);
     dom.listToggleBox.onchange = () => onChange({ toggles: { ...state.toggles, [id]: dom.listToggleBox.checked } });
   }
-  [dom.capFilter, dom.timeframeFilter, dom.patternFilter].forEach((group) => { group.parentElement.hidden = group.hidden; });
+  [dom.capFilter, dom.timeframeFilter, dom.patternFilter, dom.kindFilter].forEach((group) => { group.parentElement.hidden = group.hidden; });
   if (focused) focused.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
 }
 

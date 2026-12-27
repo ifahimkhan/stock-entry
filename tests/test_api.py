@@ -37,6 +37,8 @@ def settings(tmp_path: Path) -> Settings:
                    fundamentals_path=tmp_path / "data" / "fundamentals.json",
                    zone_trades_path=tmp_path / "data" / "zone_entry_trades.csv",
                    mri_zone_trades_path=tmp_path / "data" / "mri_zone_trades.csv",
+                   mri_zone_weekly_trades_path=tmp_path / "data" / "mri_zone_weekly_trades.csv",
+                   desc_channel_trades_path=tmp_path / "data" / "desc_channel_trades.csv",
                    ema_ribbon_trades_path=tmp_path / "data" / "ema_ribbon_trades.csv",
                    hh_hl_path=tmp_path / "data" / "hh_hl_entries.json",
                    ml_predictions_path=tmp_path / "data" / "ml_predictions.json",
@@ -344,6 +346,33 @@ def test_mri_zone_results_endpoint_returns_summary_trades_and_rules(client: Flas
     assert data["trades"][1]["signal_at"] == "2026-11-02" and data["trades"][1]["zone_above_ema"] is True
     any_list = next(row for row in data["summary"] if row["kind"] == "Any")
     assert (any_list["trades"], any_list["wins"], any_list["win_rate"]) == (1, 1, 100.0)
+
+
+def test_desc_channel_results_endpoint_returns_trades_and_rules(client: FlaskClient, settings: Settings) -> None:
+    from stock_entry.desc_channel_backtest import TRADE_COLUMNS
+
+    empty = client.get("/api/desc-channel-results").get_json()["data"]
+    assert empty["trades"] == [] and empty["summary"] is None and empty["rules"]
+    settings.desc_channel_trades_path.parent.mkdir(parents=True, exist_ok=True)
+    line = {**dict.fromkeys(TRADE_COLUMNS, ""), "ticker": "A.NS", "signal_at": "2026-11-02", "entry_no": 1, "outcome": "win", "return_pct": 3.0}
+    settings.desc_channel_trades_path.write_text(",".join(TRADE_COLUMNS) + "\n" + ",".join(str(line[key]) for key in TRADE_COLUMNS) + "\n", encoding="utf-8")
+    data = client.get("/api/desc-channel-results").get_json()["data"]
+    assert data["trades"][0]["ticker"] == "A.NS" and data["trades"][0]["pv_kind"] is None and data["trades"][0]["signal_at"] == "2026-11-02"
+    assert (data["summary"]["trades"], data["summary"]["win_rate"]) == (1, 100.0)
+    settings.desc_channel_trades_path.write_text("ticker,price\nA.NS,1\n", encoding="utf-8")
+    assert client.get("/api/desc-channel-results").status_code == 500
+
+
+def test_mri_zone_weekly_results_endpoint_reads_its_own_file_and_gives_the_weekly_rules(client: FlaskClient, settings: Settings) -> None:
+    empty = client.get("/api/mri-zone-weekly-results").get_json()["data"]
+    assert empty["trades"] == [] and empty["rules"].startswith("Weekly zones.")
+    settings.mri_zone_weekly_trades_path.parent.mkdir(parents=True, exist_ok=True)
+    settings.mri_zone_weekly_trades_path.write_text(MRI_ZONE_TRADES, encoding="utf-8")
+    data = client.get("/api/mri-zone-weekly-results").get_json()["data"]
+    assert [trade["ticker"] for trade in data["trades"]] == ["B.NS", "A.NS"] and data["target"] == 0.03
+    assert client.get("/api/mri-zone-results").get_json()["data"]["trades"] == []      # the daily file is another one
+    settings.mri_zone_weekly_trades_path.write_text("ticker,price\nA.NS,1\n", encoding="utf-8")
+    assert client.get("/api/mri-zone-weekly-results").status_code == 500
 
 
 def test_mri_zone_results_endpoint_reports_a_file_that_is_not_a_trades_file(client: FlaskClient, settings: Settings) -> None:

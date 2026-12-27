@@ -89,7 +89,7 @@ def test_a_failure_never_drops_the_stock_and_the_scan_gets_the_fields(tmp_path, 
     prices.assign(Ticker="A.NS")[["Ticker", "Date", "Open", "High", "Low", "Close", "Volume"]].to_csv(settings.daily_bars_path, index=False)
     assert mri_zones.run(settings) == 0
     rows = json.loads(settings.scan_path.read_text(encoding="utf-8"))["rows"]
-    assert rows[0]["zone_near"] is False and rows[1] == {"ticker": "B.NS", **empty_zones()}
+    assert rows[0]["zone_near"] is False and rows[1] == {"ticker": "B.NS", **empty_zones(), **mri_zones.empty_weekly_zones()}
     monkeypatch.setattr(mri_zones, "zone_fields", lambda bars: 1 / 0)
     assert safe_zone_fields(prices) == empty_zones()
 

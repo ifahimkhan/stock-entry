@@ -3,7 +3,7 @@
 // split by where the close was, the 200 EMA and the cap; the rules; and, on request, every counted trade.
 
 import { el, formatPercent, isNumber } from "./format.js";
-import { ALL_LISTED, BEFORE_PB, breakEven, summaryRows, tradesOf } from "./mrizonestats.js";
+import { ALL_LISTED, BEFORE_PB, breakEven, comparisonRows, summaryRows, tradesOf } from "./mrizonestats.js";
 import { renderTable, sortRows } from "./table.js";
 
 const SUMMARY_COLUMNS = [
@@ -15,6 +15,22 @@ const SUMMARY_COLUMNS = [
   { key: "open", label: "Open", type: "int", title: "Still running: not in the win rate" },
   { key: "win_rate", label: "Win rate", type: "pctplain", title: "wins / (wins + losses)" },
   { key: "avg_return", label: "Avg return", type: "pct", title: "Average return of the finished trades" },
+];
+const COMPARE_COLUMNS = [
+  { key: "group", label: "Tab", type: "text" },
+  { key: "zone", label: "Zone", type: "text" },
+  { key: "from", label: "From", type: "dateyear", title: "First signal in the saved trades" },
+  { key: "to", label: "To", type: "dateyear", title: "Last signal in the saved trades" },
+  { key: "trades", label: "Trades", type: "int", title: "Finished trades the list would have shown (today's P/B filter)" },
+  { key: "wins", label: "Wins", type: "int" },
+  { key: "losses", label: "Losses", type: "int" },
+  { key: "timeouts", label: "Timeouts", type: "int" },
+  { key: "win_rate", label: "Win rate", type: "pctplain", title: "wins / (wins + losses)" },
+  { key: "avg_return", label: "Avg return", type: "pct" },
+  { key: "break_even", label: "Break-even", type: "pctplain", title: "Win rate at which the average win pays for the average loss of these trades" },
+  { key: "all_trades", label: "All trades", type: "int", title: "Every finished trade, before the P/B filter" },
+  { key: "all_win_rate", label: "All: win rate", type: "pctplain", title: "Win rate of every trade, before the P/B filter" },
+  { key: "all_avg_return", label: "All: avg return", type: "pct", title: "Average return of every trade, before the P/B filter" },
 ];
 const TRADE_COLUMNS = [
   { key: "ticker", label: "Stock", type: "ticker" },
@@ -32,30 +48,50 @@ const TRADE_COLUMNS = [
   { key: "return_pct", label: "Return", type: "pct" },
   { key: "sessions", label: "Sessions", type: "int", title: "Sessions held after the entry day" },
 ];
+const WEEKLY_COLUMNS = [
+  { key: "weekly_kind", label: "Weekly zone", type: "text", title: "Kind of the weekly zone the daily zone lay inside that day" },
+  { key: "weekly_high", label: "Weekly high", type: "price" },
+  { key: "weekly_low", label: "Weekly low", type: "price" },
+];
 const LIST_NAME = { Any: "Near PV / SPV Zone", SPV: "Near SPV Zone", PV: "Near PV Zone" };
+const IN_WEEKLY = " · Daily in Weekly";
+const WEEKLY = " · Weekly";
+const WEEKLY_TITLES = { signal_at: "Last trading day of the week the stock came near the weekly zone", entry: "Close of that week",
+  stop: "2% below the weekly zone's low: a loss when a later daily low reaches it" };
 const panelState = { open: false, sort: { key: "signal_at", dir: "desc" } };
 
-function headline(all, kind, results, trades) {
-  if (!all || !isNumber(all.win_rate)) return `No finished ${LIST_NAME[kind]} trades yet.`;
+function headline(all, kind, results, trades, inWeekly, weekly) {
+  const name = `${LIST_NAME[kind]}${inWeekly ? IN_WEEKLY : weekly ? WEEKLY : ""}`;
+  if (!all || !isNumber(all.win_rate)) return `No finished ${name} trades yet.`;
   const target = `+${Math.round(results.target * 100)}% from the close`;
   const stop = `${Math.round(results.stop * 100)}% below the zone's low`;
   const needed = breakEven(trades);
   const verdict = needed === null ? "" : ` ${needed.toFixed(1)}% is needed to break even at the average win and loss of these trades: `
     + `this is ${all.win_rate >= needed ? "above" : "below"} it.`;
-  return `${LIST_NAME[kind]}: win rate ${all.win_rate.toFixed(1)}% (${target} before ${stop}): ${all.wins} wins, ${all.losses} losses, `
+  return `${name}: win rate ${all.win_rate.toFixed(1)}% (${target} before ${stop}): ${all.wins} wins, ${all.losses} losses, `
     + `${all.timeouts} timeouts, ${all.open} open · avg return ${formatPercent(all.avg_return)} per trade.${verdict}`;
 }
 
 /** Fill `container` with the win rate of the list `kind` ("Any" = the All tab, "SPV", "PV").
  *  `capOf(ticker)` gives "Large" / "Mid" / "Small" / ""; `onOpen(ticker)` opens a stock;
- *  `shownOf(ticker)` is false for a stock the list hides (its P/B filter, by today's P/B). */
-export function renderMriZoneWinRate(container, results, kind, onOpen, capOf, shownOf = () => true) {
+ *  `shownOf(ticker)` is false for a stock the list hides (its P/B filter, by today's P/B).
+ *  `inWeekly`: the Daily in Weekly tab, only the trades whose daily zone lay inside a weekly zone.
+ *  `weekly`: `results` are the trades of the weekly zones (the Weekly tab). */
+export function renderMriZoneWinRate(container, results, kind, onOpen, capOf, shownOf = () => true, inWeekly = false, weekly = false, both = null) {
   if (!results) {
-    container.replaceChildren(el("p", { class: "dim", text: "Loading the PV / SPV zone win rate…" }));
+    container.replaceChildren(el("p", { class: "dim", text: `Loading the ${weekly ? "weekly " : ""}PV / SPV zone win rate…` }));
     return;
   }
-  const redraw = () => renderMriZoneWinRate(container, results, kind, onOpen, capOf, shownOf);
-  const unfiltered = tradesOf(results, kind, capOf);
+  const redraw = () => renderMriZoneWinRate(container, results, kind, onOpen, capOf, shownOf, inWeekly, weekly, both);
+  // `both`: { daily, weekly } results, for the table of the three tabs side by side (a file not loaded yet is left out)
+  let compare = null;
+  if (both) {
+    compare = el("table", { class: "compact" }, [el("thead"), el("tbody")]);
+    renderTable(compare, { rows: comparisonRows(both.daily, both.weekly, shownOf), columns: COMPARE_COLUMNS });
+  }
+  const tradeColumns = weekly ? TRADE_COLUMNS.map((column) => (WEEKLY_TITLES[column.key] ? { ...column, title: WEEKLY_TITLES[column.key] } : column))
+    : inWeekly ? [...TRADE_COLUMNS, ...WEEKLY_COLUMNS] : TRADE_COLUMNS;
+  const unfiltered = tradesOf(results, kind, capOf, inWeekly);
   const trades = unfiltered.filter((trade) => shownOf(trade.ticker));
   const summary = summaryRows(trades, unfiltered);
   const table = el("table", { class: "compact" }, [el("thead"), el("tbody")]);
@@ -74,7 +110,7 @@ export function renderMriZoneWinRate(container, results, kind, onOpen, capOf, sh
   if (panelState.open) {
     tradeTable = el("table", { class: "compact" }, [el("thead"), el("tbody")]);
     const draw = () => renderTable(tradeTable, {
-      rows: sortRows(trades, panelState.sort), columns: TRADE_COLUMNS, sort: panelState.sort,
+      rows: sortRows(trades, panelState.sort), columns: tradeColumns, sort: panelState.sort,
       onSort: (key) => {
         panelState.sort = { key, dir: panelState.sort.key === key && panelState.sort.dir === "desc" ? "asc" : "desc" };
         draw();
@@ -85,12 +121,31 @@ export function renderMriZoneWinRate(container, results, kind, onOpen, capOf, sh
   }
   const note = ` "${ALL_LISTED}" leaves out the stocks the list hides with its P/B filter (by today's P/B and cap, not those of the day);`
     + ` "${BEFORE_PB}" counts every trade. The cap is today's. The "Zone above 200 EMA" rows need 200 days of prices before the day,`
-    + " so they cover fewer trades.";
+    + " so they cover fewer trades."
+    + (inWeekly ? " Daily in Weekly: only the trades whose daily zone lay inside an active weekly SPV or PV zone on the day of the signal." : "");
   container.replaceChildren(...[
-    el("p", { class: "win-rate-head", text: headline(summary[0], kind, results, trades) }),
+    el("p", { class: "win-rate-head", text: headline(summary[0], kind, results, trades, inWeekly, weekly) }),
     el("div", { class: "table-wrap" }, [table]),
     el("p", { class: "dim win-rate-rules", text: results.rules + note }),
+    compare ? el("p", { class: "win-rate-head", text: "Daily, Weekly and Daily in Weekly: every saved trade" }) : null,
+    compare ? el("div", { class: "table-wrap" }, [compare]) : null,
+    compare ? el("p", { class: "dim win-rate-rules", text: "The same trade rules in every row; the weekly rows start at a week's close and their stop sits under the weekly zone, so their losses are larger: compare the win rate with the break-even column. The saved prices go back about 20 months." }) : null,
     toggle,
     tradeTable ? el("div", { class: "table-wrap win-rate-trades" }, [tradeTable]) : null,
   ].filter(Boolean));   // replaceChildren would print a null as the text "null"
+}
+
+/** The one-line win rate of a list, shown above its stocks; `onMore` opens the Win rate tab. Same arguments
+ *  as renderMriZoneWinRate. */
+export function renderMriZoneHeadline(container, results, kind, capOf, shownOf, inWeekly, weekly, onMore) {
+  if (!results) {
+    container.replaceChildren(el("p", { class: "dim win-rate-line", text: "Loading the win rate…" }));
+    return;
+  }
+  const unfiltered = tradesOf(results, kind, capOf, inWeekly);
+  const trades = unfiltered.filter((trade) => shownOf(trade.ticker));
+  container.replaceChildren(el("p", { class: "win-rate-line" }, [
+    el("span", { text: `${headline(summaryRows(trades, unfiltered)[0], kind, results, trades, inWeekly, weekly)} ` }),
+    el("button", { type: "button", class: "link-button", text: "Details", onclick: onMore }),
+  ]));
 }
