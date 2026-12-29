@@ -27,6 +27,31 @@ export function summaryRows(trades, unfiltered) {
   ];
 }
 
+/** The warning flags of stock_entry/zone_flags.py: the field of a trade and the name on the page. */
+export const FLAGS = [["flag_market", "Market not down"], ["flag_slow", "Slow stock"], ["flag_no_dip", "No pullback"], ["flag_fresh", "Fresh zone"]];
+export const WEEKLY_FLAGS = FLAGS.filter(([key]) => key !== "flag_fresh");   // a weekly zone is never that fresh
+const MAX_KEPT_FLAGS = 1;
+
+/** Per flag: the win rate of the trades that had it and of the ones left when they are skipped. A trade whose flag is not known is in neither. */
+export function flagRows(trades, flags = FLAGS) {
+  return flags.map(([key, flag]) => {
+    const flagged = tradeStats(flag, trades.filter((trade) => trade[key] === true));
+    const kept = tradeStats(flag, trades.filter((trade) => trade[key] === false));
+    return { flag, trades: flagged.trades, win_rate: flagged.win_rate, avg_return: flagged.avg_return,
+      kept_trades: kept.trades, kept_win_rate: kept.win_rate, kept_avg_return: kept.avg_return };
+  });
+}
+
+/** The win rate per number of flags, then of the trades with few of them. Empty when no trade has its flags. */
+export function flagCountRows(trades, flags = FLAGS) {
+  const known = trades.filter((trade) => Number.isFinite(trade.flag_count));
+  if (!known.length) return [];
+  return [
+    ...[0, ...flags.map((_, index) => index + 1)].map((count) => tradeStats(`${count} flag${count === 1 ? "" : "s"}`, known.filter((trade) => trade.flag_count === count))),
+    tradeStats(`0 or ${MAX_KEPT_FLAGS} flags (skip the rest)`, known.filter((trade) => trade.flag_count <= MAX_KEPT_FLAGS)),
+  ];
+}
+
 const mean = (values) => values.reduce((sum, value) => sum + value, 0) / values.length;
 
 /**

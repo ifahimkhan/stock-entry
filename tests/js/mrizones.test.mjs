@@ -76,3 +76,19 @@ test("Daily in Weekly keeps a daily zone only when it lies inside an active week
   assert.deepEqual(nested.columns.slice(-4).map((item) => item.key), ["wkin_kind", "wkin_date", "wkin_high", "wkin_low"]);
   assert.equal(nested.toggle.match({ zone_ema200: 90, zone_low: 100 }), true);          // the 200 EMA box reads the daily zone
 });
+
+test("every list shows the flags of its own zone", () => {
+  const keys = (view) => view.columns.map((item) => item.key).filter((key) => key.includes("flag") && key !== "news_flag");
+  assert.deepEqual(keys(all), ["zone_flag_count", "zone_flags"]);
+  assert.deepEqual(keys(spv), ["spv_near_flag_count", "spv_near_flags"]);
+  assert.deepEqual(keys(views[6]), ["zone_flag_count", "zone_flags"]);
+  assert.deepEqual(keys(weekly), ["wk_zone_flag_count", "wk_zone_flags"]);
+  assert.deepEqual(keys(weeklySpv), ["wk_spv_near_flag_count", "wk_spv_near_flags"]);
+});
+
+test("the flag comes before the stock's name: green without warnings, yellow for 1 or 2, red for more", async () => {
+  const { flagTone } = await import("../../web/format.js");
+  for (const view of views) assert.ok(!view.columns.some((item) => item.key.endsWith("position")));   // no "Price is" column
+  for (const view of views) assert.deepEqual(view.columns.slice(0, 3).map((item) => item.type || item.key), ["warnflag", "newsflag", "ticker"]);
+  assert.deepEqual([0, 1, 2, 3, 4].map(flagTone), ["green", "yellow", "yellow", "red", "red"]);
+});

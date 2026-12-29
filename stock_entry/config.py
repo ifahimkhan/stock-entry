@@ -33,6 +33,8 @@ class Settings:
     mri_zone_trades_path: Path = PROJECT_ROOT / "data" / "mri_zone_trades.csv"
     # ... and those of the weekly zones (python -m stock_entry.mri_zone_weekly_backtest)
     mri_zone_weekly_trades_path: Path = PROJECT_ROOT / "data" / "mri_zone_weekly_trades.csv"
+    # News of the stocks near a PV / SPV zone (python -m stock_entry.zone_news)
+    zone_news_path: Path = PROJECT_ROOT / "data" / "zone_news.json"
     # High Liquidity (1D) L.E entries replayed and scored (python -m stock_entry.desc_channel_backtest)
     desc_channel_trades_path: Path = PROJECT_ROOT / "data" / "desc_channel_trades.csv"
     # EMA Ribbon Crossover trades replayed and scored for the win rate (python -m stock_entry.ema_ribbon_backtest)

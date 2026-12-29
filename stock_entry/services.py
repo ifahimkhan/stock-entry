@@ -8,7 +8,7 @@ from typing import Callable
 
 import pandas as pd
 
-from stock_entry import gap_up
+from stock_entry import gap_up, zone_flags, zone_news
 from stock_entry.config import Settings
 from stock_entry.daily_store import DailyBarStore
 from stock_entry.fundamentals import FetchOne, FundamentalsService, fetch_from_yahoo
@@ -19,6 +19,7 @@ from stock_entry.scanner import Scanner
 from stock_entry.sector_breadth import SectorBreadthService
 from stock_entry.sector_caps import MarketCapStore, fetch_market_cap_cr
 from stock_entry.sector_stocks import SectorStocksService
+from stock_entry.stock_news import StockNews, no_feed
 from stock_entry.store import ScanStore
 from stock_entry.sweep import job as sweep_job
 from stock_entry.tickers import Ticker
@@ -32,13 +33,21 @@ logger = logging.getLogger(__name__)
 
 def after_scan_steps(daily_store: DailyBarStore, settings: Settings) -> Callable[[], None]:
     """What runs once a scan is saved: write the daily bars, then the steps that need every stock's bars
-    together (the market state of the Positive Gap-Up Screener)."""
+    together (the market state of the Positive Gap-Up Screener, the warning flags and the news of the Near PV / SPV Zone list)."""
     def steps() -> None:
         daily_store.save()
         try:
             gap_up.run(settings)
         except Exception:   # the scan itself is saved; only the market state of the gap-up list is missing
             logger.exception("Gap-up market state failed")
+        try:
+            zone_flags.run(settings)
+        except Exception:   # likewise: only the flags of the Near PV / SPV Zone list are missing
+            logger.exception("Zone warning flags failed")
+        try:
+            zone_news.refresh(settings)
+        except Exception:   # the news saved before stays
+            logger.exception("Zone news failed")
         if settings.two_hour_csv_path.is_file():   # the Liquidity Sweep list needs the 2-hour bars
             sweep_job.safe_run(settings)
     return steps
@@ -55,6 +64,7 @@ class Services:
     rrg: RrgService
     sector_breadth: SectorBreadthService
     sector_stocks: SectorStocksService
+    stock_news: StockNews
     tv_login: TradingViewLogin | None = None   # None when tests pass their own bars
 
     def known_ticker(self, symbol: str) -> Ticker:
@@ -117,4 +127,5 @@ def build_services(settings: Settings, fetch: Fetch | None = None,
                                  settings.fundamentals_max_age_days, settings.fundamentals_workers)
     sector_stocks = SectorStocksService(rrg_fetch, settings.sector_members_path, settings.rrg_cache_seconds, caps=sector_caps.get)
     return Services(settings=settings, load_universe=load_universe, store=store, fundamentals=fundamentals,
-                    scanner=scanner, history=history, rrg=rrg, sector_breadth=sector_breadth, sector_stocks=sector_stocks, tv_login=tv_login)
+                    scanner=scanner, history=history, rrg=rrg, sector_breadth=sector_breadth, sector_stocks=sector_stocks,
+                    stock_news=StockNews(settings, zone_news.get_feed if daily_store is not None else no_feed), tv_login=tv_login)

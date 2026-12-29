@@ -30,6 +30,9 @@ export const getStock = (symbol) => request(`/api/stocks/${encodeURIComponent(sy
 export const getZoneResults = () => request("/api/zone-results");
 export const getMriZoneResults = () => request("/api/mri-zone-results");
 export const getMriZoneWeeklyResults = () => request("/api/mri-zone-weekly-results");
+export const getStockNews = (symbol) => request(`/api/stocks/${encodeURIComponent(symbol)}/news`);
+export const getZoneNews = () => request("/api/zone-news");
+export const refreshZoneNews = () => request("/api/zone-news", { method: "POST", headers: CLIENT_HEADER });
 export const getDescChannelResults = () => request("/api/desc-channel-results");
 export const getEmaRibbonResults = () => request("/api/ema-ribbon-results");
 export const getHhHlStatus = () => request("/api/hh-hl-status");

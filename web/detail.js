@@ -6,6 +6,7 @@ import { PLOT_MARGIN, renderChart, SHOW_CYCLE_MARKS } from "./chart.js";
 import { attachZoom, fitWindow, sliceWindow, zoomWindow, ZOOM_STEP } from "./chartzoom.js";
 import { DASH, el, formatAngle, formatBarTime, formatDate, formatPercent, formatPrice, isNumber, signClass } from "./format.js";
 import { sweepItems } from "./sweepviews.js";
+import { createStockNews } from "./stocknews.js";
 import { renderTable } from "./table.js";
 import { descChannelEntries, descChartChannel } from "./descchannel.js";
 
@@ -552,7 +553,8 @@ function tabbed(tabs, hidden = []) {
       buttons[next].focus();
     });
   });
-  return { bar: el("div", { class: "detail-tabs", role: "tablist", "aria-label": "Stock detail sections" }, buttons), panels };
+  return { bar: el("div", { class: "detail-tabs", role: "tablist", "aria-label": "Stock detail sections" }, buttons), panels,
+    open: (id) => { const index = shown.findIndex((tab) => tab.id === id); if (index >= 0) { select(index); buttons[index].focus(); } } };
 }
 
 // TradingView chart page for a Yahoo ticker, same rules as stock_entry/tradingview.py tv_symbol:
@@ -583,7 +585,7 @@ export function renderDetailMessage(panel, text) {
  * @param {{summary: object, history: object[], swings?: object[], swings_1d?: object[]}} detail
  * @returns {() => void} cleanup that stops the chart's resize tracking
  */
-export function renderDetail(panel, detail, { hiddenTabs = [], twoHourChannel = false, descChannel = false } = {}) {
+export function renderDetail(panel, detail, { hiddenTabs = [], twoHourChannel = false, descChannel = false, getNews = null } = {}) {
   const { summary } = detail;
   // Opened from the Ascending list with a rising 2-hour channel: the chart shows the 2-hour bars, not the days.
   const twoHourBars = detail[SWING_FRAMES.twoHour.barsKey] || [];
@@ -701,12 +703,15 @@ export function renderDetail(panel, detail, { hiddenTabs = [], twoHourChannel = 
   showFullState();
   zoomButtons.append(fullButton);
 
+  const news = getNews ? createStockNews(() => getNews(summary.ticker), () => tabs.open("news")) : null;
   const tabs = tabbed([
     { id: "overview", label: "Overview", body: el("div", {}, [
       el("div", { class: `facts facts-${final ? final.kind : "none"}` },
         finalFacts(final, summary).map((text) => el("p", { text, title: FINAL_TITLE }))),
       indicators(summary),
+      news && news.overview,
     ]) },
+    { id: "news", label: "News", body: news && news.tab },
     { id: "chart", label: "Chart", onShow: () => drawChart(), body: (() => {
       controls.append(legend, el("div", { class: "pickers" }, [
         picker(MODES, DEFAULT_MODE === "candles" ? "Candles" : "Line", "Chart type", (option) => {

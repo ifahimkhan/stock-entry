@@ -27,6 +27,7 @@ from stock_entry.desc_channel_backtest import results as desc_channel_results
 from stock_entry.mri_zone_backtest import results as mri_zone_results
 from stock_entry.mri_zone_weekly_backtest import results as mri_zone_weekly_results
 from stock_entry.zone_backtest import results as zone_results
+from stock_entry.zone_news import NewsError, read_news, refresh_if_old
 
 logger = logging.getLogger(__name__)
 
@@ -160,6 +161,28 @@ def create_app(settings: Settings, fetch: Fetch | None = None,
             logger.error("Could not read %s: %s", settings.mri_zone_weekly_trades_path.name, exc)
             return _fail("The weekly PV / SPV zone results could not be read.", 500)
 
+    @app.get("/api/zone-news")
+    def get_zone_news() -> tuple[Response, int]:
+        """Saved news of the stocks near a PV / SPV zone (data/zone_news.json)."""
+        try:
+            return _ok(read_news(settings.zone_news_path))
+        except (OSError, ValueError) as exc:
+            logger.error("Could not read %s: %s", settings.zone_news_path.name, exc)
+            return _fail("The news could not be read.", 500)
+
+    @app.post("/api/zone-news")
+    def refresh_zone_news() -> tuple[Response, int]:
+        """Fetch the news now; the saved news when it is only minutes old."""
+        if not _from_page():
+            return _fail("This request must come from the Stock Entry page.", 403)
+        try:
+            return _ok(refresh_if_old(settings))
+        except NewsError as exc:
+            return _fail(str(exc), 502)
+        except OSError as exc:
+            logger.error("Could not save the news: %s", exc)
+            return _fail("The news could not be saved.", 500)
+
     @app.get("/api/desc-channel-results")
     def get_desc_channel_results() -> tuple[Response, int]:
         """High Liquidity (1D) win rate: every replayed L.E trade and the trade rules."""
@@ -264,6 +287,14 @@ def create_app(settings: Settings, fetch: Fetch | None = None,
         except MarketDataError as exc:
             logger.error("Price download failed for %s: %s", symbol, exc)
             return _fail("Could not reach Yahoo Finance. Check the internet connection and try again.", 502)
+
+    @app.get("/api/stocks/<symbol>/news")
+    def get_stock_news(symbol: str) -> tuple[Response, int]:
+        """Latest news of one stock, fetched when it was not in the last minutes."""
+        try:
+            return _ok(services.stock_news.get(known_ticker(normalize_symbol(symbol, settings.default_suffix))))
+        except InvalidSymbolError as exc:
+            return _fail(str(exc), 400)
 
     @app.errorhandler(HTTPException)
     def http_error(exc: HTTPException) -> tuple[Response, int]:

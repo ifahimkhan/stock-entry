@@ -30,13 +30,14 @@ from stock_entry.ml.store import read_predictions
 from stock_entry.desc_channel_backtest import results as desc_channel_results
 from stock_entry.mri_zone_backtest import results as mri_zone_results
 from stock_entry.mri_zone_weekly_backtest import results as mri_zone_weekly_results
+from stock_entry.zone_news import NewsError, read_news, refresh_if_old
 from stock_entry.zone_backtest import results as zone_results
 
 logger = logging.getLogger(__name__)
 
 BRIDGE_CLIENT = "api.streamlit.js"
 MAX_ID_LENGTH = 64
-PAGE_FILES = ("index.html", "app.js", "cards.js", "chart.js", "detail.js", "format.js", "market.js", "table.js", "theme.js", "winrate.js", "mrizonewinrate.js", "sweepviews.js", "mrizonestats.js", "descchannel.js", "tradestats.js", "mlrecord.js", "export.js", "chartzoom.js", "hhhl.js", "infotip.js", "overviewinfo.js", "gapup.js", "mrizones.js", "shell.js",
+PAGE_FILES = ("index.html", "app.js", "cards.js", "chart.js", "detail.js", "format.js", "market.js", "table.js", "theme.js", "winrate.js", "mrizonewinrate.js", "sweepviews.js", "mrizonestats.js", "descchannel.js", "tradestats.js", "mlrecord.js", "export.js", "chartzoom.js", "hhhl.js", "infotip.js", "overviewinfo.js", "gapup.js", "mrizones.js", "zonenews.js", "newsstory.js", "stocknews.js", "columnfilter.js", "columnfiltermenu.js", "shell.js",
               "descchannelwinrate.js", "descchannelstats.js", "emaribbon.js", "emaribbonstats.js", "emaribbonwinrate.js", "mystocks.js",
               "columns.js", "channelviews.js", "swingviews.js", "views.js", "sections.js", "filters.js", "tvlogin.js", "dashboard.js", "dashboardstats.js", "rrg.js", "rrgmath.js",
               "styles.css", "layout.css", "list.css", "detail.css", "dashboard.css")
@@ -116,6 +117,15 @@ def _stock(services: Services, request: dict[str, Any]) -> Any:
         raise BridgeError("Could not reach Yahoo Finance. Try again in a minute.") from exc
 
 
+def _stock_news(services: Services, request: dict[str, Any]) -> Any:
+    """Latest news of one stock."""
+    try:
+        symbol = normalize_symbol(str(request.get("symbol") or ""), services.settings.default_suffix)
+    except InvalidSymbolError as exc:
+        raise BridgeError(str(exc)) from exc
+    return services.stock_news.get(services.known_ticker(symbol))
+
+
 def _zone_results(services: Services, request: dict[str, Any]) -> Any:
     """TBC Zone Entry win rate: summary, every replayed trade and the trade rules."""
     try:
@@ -150,6 +160,26 @@ def _mri_zone_results(services: Services, request: dict[str, Any]) -> Any:
     except (OSError, ValueError, KeyError) as exc:
         logger.error("Could not read the PV / SPV zone results: %s", exc)
         raise BridgeError("The PV / SPV zone results could not be read.") from exc
+
+
+def _zone_news(services: Services, request: dict[str, Any]) -> Any:
+    """Saved news of the stocks near a PV / SPV zone."""
+    try:
+        return read_news(services.settings.zone_news_path)
+    except (OSError, ValueError) as exc:
+        logger.error("Could not read the zone news: %s", exc)
+        raise BridgeError("The news could not be read.") from exc
+
+
+def _refresh_zone_news(services: Services, request: dict[str, Any]) -> Any:
+    """Fetch the news now; the saved news when it is only minutes old."""
+    try:
+        return refresh_if_old(services.settings)
+    except NewsError as exc:
+        raise BridgeError(str(exc)) from exc
+    except OSError as exc:
+        logger.error("Could not save the zone news: %s", exc)
+        raise BridgeError("The news could not be saved.") from exc
 
 
 def _ema_ribbon_results(services: Services, request: dict[str, Any]) -> Any:
@@ -240,6 +270,9 @@ HANDLERS: dict[str, Handler] = {
     "zone_results": _zone_results,
     "mri_zone_results": _mri_zone_results,
     "mri_zone_weekly_results": _mri_zone_weekly_results,
+    "stock_news": _stock_news,
+    "zone_news": _zone_news,
+    "refresh_zone_news": _refresh_zone_news,
     "desc_channel_results": _desc_channel_results,
     "ema_ribbon_results": _ema_ribbon_results,
     "hh_hl_status": _hh_hl(status_only=True),

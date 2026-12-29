@@ -65,3 +65,8 @@ export function statusBadge(status, valid) {
     el("span", { text: STATUS_LABELS[kind] }),
   ]);
 }
+
+const MAX_YELLOW_FLAGS = 2;
+
+/** Colour of the flag icon: no warning green, 1 or 2 yellow, 3 or more red. */
+export const flagTone = (count) => (count === 0 ? "green" : count <= MAX_YELLOW_FLAGS ? "yellow" : "red");

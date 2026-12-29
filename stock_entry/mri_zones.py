@@ -34,6 +34,7 @@ from stock_entry.config import Settings
 from stock_entry.daily_store import read_store
 from stock_entry.smc import PV_BEAR, PV_BULL, SPV_BEAR, SPV_BULL
 from stock_entry.store import ScanStore
+from stock_entry.zone_flags import apply_to_scan as with_flags
 
 logger = logging.getLogger(__name__)
 NEAR_PCT = 1.8              # near: the close is this much above the zone's high, or less, or inside the zone
@@ -258,8 +259,9 @@ def run(settings: Settings) -> int:
     if not settings.daily_bars_path.is_file():
         logger.error("%s not found", settings.daily_bars_path)
         return 1
-    updated, found = apply_to_scan(scan, read_store(settings.daily_bars_path))
-    store.save(updated)
+    frames = read_store(settings.daily_bars_path)
+    updated, found = apply_to_scan(scan, frames)
+    store.save(with_flags(updated, frames))                    # the flags belong to the zones just written
     logger.info("Near a PV / SPV zone: %d of %d stocks", found, len(updated["rows"]))
     return 0
 

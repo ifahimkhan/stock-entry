@@ -1,7 +1,7 @@
 // A sortable table of stock rows. Column `type` picks the cell renderer.
 
 import { infoButton } from "./infotip.js";
-import { DASH, el, formatAngle, formatBarTime, formatDate, formatDateTime, formatPercent, formatPrice, isNumber, signClass, statusBadge } from "./format.js";
+import { DASH, el, flagTone, formatAngle, formatBarTime, formatDate, formatDateTime, formatPercent, formatPrice, isNumber, signClass, statusBadge } from "./format.js";
 
 const NUMERIC_TYPES = new Set(["price", "pricetrend", "pct", "int", "num2", "crore", "angle", "pctplain"]);
 const OUTCOME_LABEL = { win: "Win", loss: "Loss", timeout: "Timeout", open: "Open" };
@@ -17,6 +17,54 @@ function pickCell(column, row) {
   return el("td", { class: "pick", onclick: stop }, [box]);
 }
 
+const SVG_NS = "http://www.w3.org/2000/svg";
+const FLAG_SHAPE = "M3 1.5h1.5V2.5H13L10.8 5.75 13 9H4.5v5.5H3z";   // a pole with a pennant, on a 16 x 16 grid
+
+/** The warnings of a stock as one coloured flag; their number and names (column.namesKey) are its tooltip. */
+function flagCell(column, row) {
+  const count = row[column.key];
+  if (!isNumber(count)) return el("td", { class: "warn-flag dim", text: DASH });
+  const names = column.namesKey ? row[column.namesKey] : "";
+  return iconCell(flagTone(count), `${count || "No"} warning${count === 1 ? "" : "s"}${names ? `: ${names}` : ""}`);
+}
+
+const NEWS_COLOURS = { Positive: "green", Neutral: "yellow", Negative: "red" };
+
+/** News Flag: green, yellow or red for "Positive", "Neutral" or "Negative" news; the story counts on hover. */
+function newsFlagCell(column, row) {
+  const colour = NEWS_COLOURS[row[column.key]];
+  if (!colour) return el("td", { class: "warn-flag dim", text: DASH, title: "No news found" });
+  return iconCell(colour, `${row[column.key]} news: ${row[column.countsKey]}`);
+}
+
+const FUNNEL_SHAPE = "M2 3h12L9.5 8.5V13l-3 1.5v-6z";
+
+/** The funnel of a column header: opens the column's filter menu; filled while the column is filtered. */
+function filterButton(column, filter) {
+  const used = filter.isUsed(column.key);
+  const button = el("button", { type: "button", class: `column-filter${used ? " used" : ""}`, "data-key": column.key, "aria-haspopup": "dialog", "aria-expanded": "false",
+    "aria-label": `Filter ${column.label}${used ? " (in use)" : ""}`, title: `Filter ${column.label}` });
+  const icon = document.createElementNS(SVG_NS, "svg");
+  icon.setAttribute("viewBox", "0 0 16 16");
+  icon.setAttribute("aria-hidden", "true");
+  const shape = document.createElementNS(SVG_NS, "path");
+  shape.setAttribute("d", FUNNEL_SHAPE);
+  icon.append(shape);
+  button.append(icon);
+  button.addEventListener("click", (event) => { event.stopPropagation(); filter.open(button, column); });
+  return button;
+}
+
+function iconCell(colour, label) {
+  const icon = document.createElementNS(SVG_NS, "svg");
+  Object.entries({ viewBox: "0 0 16 16", class: `flag-icon flag-${colour}`, role: "img", "aria-label": label })
+    .forEach(([name, value]) => icon.setAttribute(name, value));
+  const shape = document.createElementNS(SVG_NS, "path");
+  shape.setAttribute("d", FLAG_SHAPE);
+  icon.append(shape);
+  return el("td", { class: "warn-flag", title: label }, [icon]);
+}
+
 function cell(column, row) {
   const value = row[column.key];
   if (column.type === "pick") return pickCell(column, row);
@@ -26,6 +74,8 @@ function cell(column, row) {
         el("span", { class: "ticker", text: row.ticker }),
         row.name ? el("span", { class: "sub", text: row.name, title: row.name }) : null,
       ]);
+    case "warnflag": return flagCell(column, row);
+    case "newsflag": return newsFlagCell(column, row);
     case "price": return el("td", { class: "num", text: formatPrice(value) });
     // a price coloured by the sign of another field of the row (column.trendKey): green up, red down
     case "pricetrend": return el("td", { class: `num ${signClass(row[column.trendKey])}`, text: formatPrice(value) });
@@ -71,9 +121,11 @@ export function sortRows(rows, sort) {
  * @param {HTMLTableElement} table
  * A column with `info` ({label, title?, columns, rows}) gets an "i" button in its header that shows that table.
  * @param {{rows: object[], columns: {key: string, label: string, type: string}[], sort?: {key: string, dir: string},
- *          selected?: string, onSort?: (key: string) => void, onSelect?: (row: object) => void}} options
+ *          selected?: string, onSort?: (key: string) => void, onSelect?: (row: object) => void,
+ *          filter?: {isUsed: (key: string) => boolean, open: (button: HTMLElement, column: object) => void}}} options
+ *          filter: gives every column header a funnel button (see columnfiltermenu.js)
  */
-export function renderTable(table, { rows, columns, sort, selected, onSort, onSelect }) {
+export function renderTable(table, { rows, columns, sort, selected, onSort, onSelect, filter }) {
   const headerCells = columns.map((column) => {
     const numeric = NUMERIC_TYPES.has(column.type);
     const active = sort && sort.key === column.key;
@@ -90,6 +142,7 @@ export function renderTable(table, { rows, columns, sort, selected, onSort, onSe
     const arrow = active ? (sort.dir === "asc" ? " ▲" : " ▼") : "";
     th.append(el("button", { type: "button", text: column.label + arrow, onclick: () => onSort(column.key) }));
     if (info) th.append(info);
+    if (filter) th.append(filterButton(column, filter));
     return th;
   });
   table.tHead.replaceChildren(el("tr", {}, headerCells));

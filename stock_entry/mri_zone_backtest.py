@@ -33,6 +33,7 @@ import pandas as pd
 from stock_entry.mri_zones import (ABOVE, EMA_DAYS, INSIDE, LABEL_OF, NEAR_PCT, PERCENT, PV, SPV, safe_weekly_zone_fields,
                                    weekly_zone_around)
 from stock_entry.zone_backtest import FINISHED, MAX_SESSIONS, WARMUP_BARS
+from stock_entry.zone_flags import FLAG_COLUMNS, add_trade_flags
 
 logger = logging.getLogger(__name__)
 
@@ -47,7 +48,7 @@ OUTCOME_KEYS = ("entry_at", "entry", "target", "stop", "outcome", "exit_at", "ex
 # Columns added later: a trades file without them is read with these values (None = not known).
 WEEKLY_COLUMNS = {"in_weekly": None, "weekly_kind": None, "weekly_high": None, "weekly_low": None}
 TRADE_COLUMNS = ["kind", "ticker", "signal_at", "zone_kind", "zone_at", "zone_high", "zone_low", "position",
-                 "distance_pct", "zone_above_ema", *OUTCOME_KEYS, *WEEKLY_COLUMNS]
+                 "distance_pct", "zone_above_ema", *OUTCOME_KEYS, *WEEKLY_COLUMNS, *FLAG_COLUMNS]
 TIME_COLUMNS = ("signal_at", "zone_at", "entry_at", "exit_at")
 KEY = ["kind", "ticker", "signal_at"]
 
@@ -223,7 +224,8 @@ def read_trades(path: Path) -> pd.DataFrame:
     if not path.is_file():
         return pd.DataFrame(columns=TRADE_COLUMNS)
     trades = pd.read_csv(path)
-    trades = trades.assign(**{column: value for column, value in WEEKLY_COLUMNS.items() if column not in trades.columns})
+    added = {**WEEKLY_COLUMNS, **dict.fromkeys(FLAG_COLUMNS)}
+    trades = trades.assign(**{column: value for column, value in added.items() if column not in trades.columns})
     missing = [column for column in TRADE_COLUMNS if column not in trades.columns]
     if missing:
         raise ValueError(f"{path.name} lacks the columns {', '.join(missing)}")
@@ -303,7 +305,7 @@ def main(arguments: list[str] | None = None) -> int:
         return 1
     fresh, starts = replay(frames)
     saved = pd.DataFrame(columns=TRADE_COLUMNS) if options.rebuild else read_trades(settings.mri_zone_trades_path)
-    trades = merge_trades(saved, fresh, starts)
+    trades = add_trade_flags(merge_trades(saved, fresh, starts), frames)
     write_trades(trades, settings.mri_zone_trades_path)
     for row in summarize(trades):
         logger.info("%s: %d trades, %d wins, %d losses, %d timeouts, %d open, win rate %s%%, avg return %s%%",
