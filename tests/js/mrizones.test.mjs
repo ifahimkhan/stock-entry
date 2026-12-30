@@ -92,3 +92,18 @@ test("the flag comes before the stock's name: green without warnings, yellow for
   for (const view of views) assert.deepEqual(view.columns.slice(0, 3).map((item) => item.type || item.key), ["warnflag", "newsflag", "ticker"]);
   assert.deepEqual([0, 1, 2, 3, 4].map(flagTone), ["green", "yellow", "yellow", "red", "red"]);
 });
+
+test("the daily lists have a Fake column for their own zone, the weekly ones none", () => {
+  const fake = (view) => view.columns.filter((item) => item.label === "Fake").map((item) => item.key);
+  assert.deepEqual(views.map(fake), [["zone_fake"], ["spv_near_fake"], ["pv_near_fake"], [], [], [], ["zone_fake"], ["spv_near_fake"], ["pv_near_fake"]]);
+});
+
+test("the chart writes FAKE on a fake zone and keeps drawing it after price went through", async () => {
+  const { shownZones, zoneLabel } = await import("../../web/chart.js");
+  const zone = { kind: "SPV", bullish: true, low: 95, high: 98, end: null, fake: false };
+  assert.match(zoneLabel({ ...zone, fake: true }), /^SPV - FAKE .*95.*98/);
+  assert.match(zoneLabel(zone), /^SPV .*95/);
+  assert.ok(!zoneLabel(zone).includes("FAKE"));
+  const zones = [zone, { ...zone, end: "2026-12-30" }, { ...zone, end: "2026-12-30", fake: true }, { ...zone, bullish: false }];
+  assert.deepEqual(shownZones(zones), [zones[0], zones[2]]);
+});

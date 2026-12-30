@@ -7,6 +7,7 @@ from dataclasses import replace
 import pandas as pd
 import pytest
 
+from stock_entry.fake_zones import empty_fake_fields
 from stock_entry.mri_zones import (APPROACHING, EMA_DAYS, chart_zones, INSIDE_ZONE, LEAVING, NEAR_PCT, PV, SPV, empty_zones, safe_zone_fields,
                                    zone_fields)
 from stock_entry.smc import PV_BULL, SPV_BEAR, SPV_BULL
@@ -90,7 +91,7 @@ def test_a_failure_never_drops_the_stock_and_the_scan_gets_the_fields(tmp_path, 
     prices.assign(Ticker="A.NS")[["Ticker", "Date", "Open", "High", "Low", "Close", "Volume"]].to_csv(settings.daily_bars_path, index=False)
     assert mri_zones.run(settings) == 0
     rows = json.loads(settings.scan_path.read_text(encoding="utf-8"))["rows"]
-    assert rows[0]["zone_near"] is False and rows[1] == {"ticker": "B.NS", **empty_zones(), **mri_zones.empty_weekly_zones(),
+    assert rows[0]["zone_near"] is False and rows[1] == {"ticker": "B.NS", **empty_zones(), **empty_fake_fields(), **mri_zones.empty_weekly_zones(),
                                                                       **{f"{zone}_{key}": None for zone in (*ZONE_PREFIXES, *WEEKLY_ZONE_PREFIXES) for key in ("flag_count", "flags")}}
     monkeypatch.setattr(mri_zones, "zone_fields", lambda bars: 1 / 0)
     assert safe_zone_fields(prices) == empty_zones()

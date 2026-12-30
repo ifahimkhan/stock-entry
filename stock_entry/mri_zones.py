@@ -32,6 +32,7 @@ import pandas as pd
 
 from stock_entry.config import Settings
 from stock_entry.daily_store import read_store
+from stock_entry.fake_zones import fake_fields, mark_chart_zones, safe_open_fall
 from stock_entry.smc import PV_BEAR, PV_BULL, SPV_BEAR, SPV_BULL
 from stock_entry.store import ScanStore
 from stock_entry.zone_flags import apply_to_scan as with_flags
@@ -233,6 +234,12 @@ def safe_chart_zones(bars: pd.DataFrame | None) -> list[dict[str, Any]]:
         return []
 
 
+def safe_fake_fields(zones: dict[str, Any], analyzed: pd.DataFrame | None, symbol: str) -> dict[str, Any]:
+    """The Fake marks (stock_entry/fake_zones.py) of the daily `zones` (zone_fields) of the analysed bars."""
+    fall = safe_open_fall(analyzed, symbol)
+    return fake_fields(zones, mark_chart_zones(safe_chart_zones(analyzed), fall) if fall else [], fall)
+
+
 def apply_to_scan(scan: dict[str, Any], frames: dict[str, pd.DataFrame]) -> tuple[dict[str, Any], int]:
     """A new scan whose rows carry the zone fields of their daily bars and of their weekly bars (wk_);
     stocks without bars get empty fields."""
@@ -246,7 +253,8 @@ def apply_to_scan(scan: dict[str, Any], frames: dict[str, pd.DataFrame]) -> tupl
         except (ValueError, KeyError, TypeError):
             logger.exception("Analysis failed for %s", row["ticker"])
             analyzed = None
-        rows.append({**row, **safe_zone_fields(analyzed), **safe_weekly_zone_fields(frame)})
+        zones = safe_zone_fields(analyzed)
+        rows.append({**row, **zones, **safe_fake_fields(zones, analyzed, row["ticker"]), **safe_weekly_zone_fields(frame)})
     return {**scan, "rows": rows}, sum(1 for row in rows if row["zone_near"])
 
 

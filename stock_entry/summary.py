@@ -10,7 +10,7 @@ from stock_entry.signals import ENTRY, PRICE_DECIMALS, WAIT
 
 HISTORY_COLUMNS = ("Date", "Open", "High", "Low", "Close", "Volume", "pct_change", "angle",
                    "prev4_max_close", "valid", "entry_status", "entry_price", "cci", "cci_ma", "rsi",
-                   "mri_mark", "smc_event", "ma_signal")
+                   "mri_mark", "smc_event", "ma_signal", "future_line")
 
 
 def clean_value(value: Any) -> Any:

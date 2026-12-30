@@ -30,6 +30,7 @@ import {
 } from "./columns.js";
 import { DASH, formatDate, formatPercent, formatPrice, isNumber } from "./format.js";
 import { emaRibbonViews } from "./emaribbon.js";
+import { futureLineViews } from "./futureline.js";
 import { gapUpViews } from "./gapup.js";
 import { mriZoneViews } from "./mrizones.js";
 import { sweepViews } from "./sweepviews.js";
@@ -192,6 +193,7 @@ const ALL_VIEWS = [
   CHANNEL_ALL, ASCENDING_VIEW, channelView("Descending"), channelView("Horizontal"),
   ENTRY_FIRED_VIEW,
   PULLBACK_VIEW,
+  ...futureLineViews({ TICKER, CLOSE, CHANGE, RSI, CAP }),
   ...gapUpViews({ TICKER, CLOSE, RSI, CAP }),
   ...mriZoneViews({ TICKER, CLOSE, RSI, CAP, PB }),
   ...emaRibbonViews({ TICKER, CLOSE, CAP, PB }),

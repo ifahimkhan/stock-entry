@@ -18,6 +18,7 @@ const aboveEma = (prefix) => ({
 const MIN_PB = { Small: 4, Mid: 2, Large: 2 };
 export const pbOk = (row) => !(isNumber(row.pb_ratio) && isNumber(MIN_PB[row.cap_category]) && row.pb_ratio < MIN_PB[row.cap_category]);
 const MOVE_KINDS = { Approaching: "wait", Inside: "entry", Leaving: "breakout" };
+const FAKE_KINDS = { Fake: "exit" };
 const RULES = [
   "SPV zone: the range (low to high) of a bullish SPV candle, an order block candle that starts a fair value gap after a structure break up. PV zone: the range of the first fair-value-gap candle after it.",
   "Active zone: no later day has traded below the zone's low. A zone that was traded through is dropped.",
@@ -27,6 +28,7 @@ const RULES = [
   "Not listed: Small caps with a P/B under 4, Mid and Large caps with a P/B under 2.",
   `Zone above ${EMA_DAYS} EMA only (checkbox): keeps the stocks whose listed zone lies above the ${EMA_DAYS}-day exponential average of the close, that is, the zone's low is above the latest value of the average. A stock with fewer than ${EMA_DAYS} days of prices has no such average and is left out while the box is ticked.`,
   "AI Flag: green = no warning, yellow = 1 or 2, red = 3 or more. One warning each for Market not down (the median stock's 5-session return is above -1.8%), Slow stock (average daily range, ATR 14, under 3.1% of the price), No pullback (the stock's own 5-session return is above -2.2%) and Fresh zone (the zone candle is 7 sessions old or less; daily zones only). They are worked out on the latest close, so they can change while a stock stays listed; the win rates use the flags of the day it came into the list. Past trades with more warnings lost more often; a stock with a green flag can still lose.",
+  "Fake (daily zones): price is expected to fall through the zone. The Future Line calculation, downwards: the close crosses under the future line and the very next candle closes under the low of that crossover candle. The fall before it (highest high of the 10 sessions before the crossover candle, to the low of the candle just before it) is taken off the close of the crossover candle: that is the target. A zone whose low is above the target is marked Fake once a close comes within 1 ATR (the average daily range, 14 days) of that low; a zone still far from the price is not marked. The mark goes away when price has reached the target, trades over the start of the fall, or closes back above the future line. In the past 81% of the marked zones were traded through within 20 sessions and 19% held; zones as near to the price without the mark broke as often.",
   "News Flag: green = more positive than negative stories in the last 30 days, red = more negative than positive, yellow = level or only neutral, dash = no news found. The stories are sorted by the words they use, so read them (News tab) before relying on the colour. The win rates do not use this flag.",
 ];
 const WEEKLY_RULE = `Weekly tab: the same rules on weekly bars (Monday to Friday), with sessions counted in weeks; the running week counts as far as it has got. The ${EMA_DAYS} EMA of the checkbox is the daily one: the stored prices are too few for a ${EMA_DAYS}-week average.`;
@@ -49,6 +51,7 @@ const columns = ({ TICKER, CLOSE, RSI, CAP, PB }, prefix, withKind, tf) => [
   { key: "d1_mfinal", label: "MFinal", type: "moon", title: "Moon phase of the latest day: Red from a new moon to the full moon, Blue from the full moon to the next new moon" },
   { key: `${prefix}noticed`, label: "Noticed on", type: "dateyear", title: `The day the stock got near this zone: first day of the latest unbroken run of days within ${NEAR_PCT}% of it` },
   ...(withKind ? [{ key: `${tf.fields}zone_kind`, label: "Zone", type: "text", title: "SPV or PV: the nearer of the two active zones" }] : []),
+  ...(tf.unit === "weeks" ? [] : [{ key: `${prefix}fake`, label: "Fake", type: "badge", kinds: FAKE_KINDS, title: "Fake: the open fall under the future line has its target below this zone, and a close came within 1 ATR of the zone's low, so the zone will probably break. Dash: not so" }]),
   { key: `${prefix}date`, label: "Zone candle", type: "dateyear", title: "Day of the SPV / PV candle" },
   CLOSE,
   { key: `${prefix}distance_pct`, label: "Distance %", type: "num2", title: "Latest close above the zone's high, as % of the price (0 inside the zone)" },

@@ -182,6 +182,19 @@ for a week in `data/sector_caps.json`, not in git) give the Large / Mid / Small 
 formulas are not public, so the values are close to a licensed RRG chart, not identical. A reading aid, not a
 recommendation.
 
+## Future Line (1D)
+
+`stock_entry/future_line.py` uses the FLD (Future Line of Demarcation) on the daily bars: the middle of each
+candle, (high + low) / 2, drawn 30 sessions to the right. The **Crossed today** tab lists the stocks whose latest
+close crossed above the line. The **Future Entry** tab lists the stocks whose very next candle then closed above
+the high of that breakout candle, in the last 5 sessions; the entry price is that close. Its target is the rise before the breakout candle (lowest low of the 10 sessions before it to the
+high of the candle just before it), added to the close of the breakout candle. Stocks that already reached it,
+fell under the start of that rise first, or closed back under the line since are left out. The daily chart
+of every stock draws the line, dashed over the coming sessions. Recompute the saved scan without downloads:
+`python -m stock_entry.future_line`. Yahoo has no daily candle for the Diwali Muhurat session and TradingView does;
+the line counts it from `data/special_sessions.csv`. Run `python -m stock_entry.special_sessions` once after each
+Muhurat session to add it.
+
 ## Liquidity Sweep (2h)
 
 `stock_entry/sweep/` finds liquidity sweeps on the 2-hour bars and reads them with the daily trend. It uses
@@ -252,6 +265,8 @@ a stop can be jumped by an overnight gap. A list to research, not a buy signal. 
 ## Near PV / SPV Zone
 
 **Flags** (`stock_entry/zone_flags.py`): 0 to 4 warnings for traits more common in past losing trades: market not down, slow stock, no pullback, fresh zone (daily zones only, so weekly zones have 0 to 3). The scan fills them, `python -m stock_entry.zone_flags` fills them again for the saved scan, and `python -m stock_entry.mri_zone_backtest` / `mri_zone_weekly_backtest` save them with every trade; the Win rate tab shows the win rate with and without each flag and per number of flags.
+
+**Fake zones** (`stock_entry/fake_zones.py`): the Future Line calculation downwards. The close crosses under the future line and the next candle closes under the low of that crossover candle; the fall before it (highest high of the 10 sessions before, to the low of the candle just before) is taken off the crossover close to give a target. A daily bullish zone whose low is above that target is marked Fake in the list and FAKE on the chart once a close comes within 1 ATR (14 days) of the zone's low (81% of such past zones broke within 20 sessions, 61% without that limit), until the fall is done or cancelled. `python -m stock_entry.mri_zones` works it out again for the saved scan.
 
 **Column filters** (`web/columnfilter.js`, `web/columnfiltermenu.js`): the funnel in every column header of the Near PV / SPV Zone tables opens a menu with sorting, a tick list of the values with a search box, and From / To for numbers and dates. Filters add up, show as pills above the list, apply to the CSV export, and are kept per list until the page is reloaded.
 

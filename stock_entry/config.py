@@ -26,6 +26,8 @@ class Settings:
     # Daily bars kept on disk: the first run downloads `history_period`, later runs only the missing days,
     # adding them and dropping the same number of oldest days (latest `daily_keep_bars` per stock).
     daily_bars_path: Path = PROJECT_ROOT / "data" / "daily_bars.csv"
+    # Muhurat sessions missing from the daily bars (stock_entry/special_sessions.py)
+    special_sessions_path: Path = PROJECT_ROOT / "data" / "special_sessions.csv"
     daily_keep_bars: int = 500
     # TBC Zone Entry trades replayed and scored for the win rate (python -m stock_entry.zone_backtest)
     zone_trades_path: Path = PROJECT_ROOT / "data" / "zone_entry_trades.csv"

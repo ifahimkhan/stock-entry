@@ -6,6 +6,7 @@ import { PLOT_MARGIN, renderChart, SHOW_CYCLE_MARKS } from "./chart.js";
 import { attachZoom, fitWindow, sliceWindow, zoomWindow, ZOOM_STEP } from "./chartzoom.js";
 import { DASH, el, formatAngle, formatBarTime, formatDate, formatPercent, formatPrice, isNumber, signClass } from "./format.js";
 import { sweepItems } from "./sweepviews.js";
+import { lineAhead } from "./futureline.js";
 import { createStockNews } from "./stocknews.js";
 import { renderTable } from "./table.js";
 import { descChannelEntries, descChartChannel } from "./descchannel.js";
@@ -178,7 +179,9 @@ function legendItems(drawn, channel, swings, twoHour = false, entries = twoHour,
     ...(more.final ? [item(el("span", { class: "tag", text: "Final" }), "Before Entry / Entry1 / Entry2 / LH breakout (Final column)")] : []),
     ...(entries ? [item(el("span", { class: "tag", text: "P-Final" }), "P-Final E1, E2, …: the entries at the lower line, in order")] : []),
     ...(more.zones ? [item(el("span", { class: "zone-swatch spv" }), "Active bullish SPV zone"), item(el("span", { class: "zone-swatch pv" }), "Active bullish PV zone")] : []),
+    ...(more.fakeZones ? [item(el("span", { class: "zone-swatch fake" }), "FAKE: the fall under the future line points below this zone and price came within 1 ATR of its low")] : []),
     ...(channel ? [item(el("span", { class: "line channel" }), `${channel}; dashed: the next ${CHANNEL_AHEAD} sessions at the same slope`)] : []),
+    ...(more.futureLine ? [item(el("span", { class: "line future" }), "Future line (FLD): middle of the candle 30 sessions before; dashed: the next sessions")] : []),
     ...(!twoHour ? [item(el("span", { class: "mark moon-blue" }), "MFinal Blue: first day after a full moon (under the candle); blue background until the new moon"),
       item(el("span", { class: "mark moon-red" }), "MFinal Red: first day after a new moon (pink, above the candle); pink background until the full moon")] : []),
   ];
@@ -602,6 +605,8 @@ export function renderDetail(panel, detail, { hiddenTabs = [], twoHourChannel = 
     : withHint(dailyHistory, dailyBreak ? summary.channel_hint : null);
   const zones = twoHourChart ? [] : (detail.zones || []);   // the SPV / PV zones are daily zones
   const hasZones = zones.some((zone) => zone.bullish && !zone.end);
+  const hasFakeZones = zones.some((zone) => zone.fake);
+  const hasFutureLine = history.some((bar) => isNumber(bar.future_line));   // daily bars only
   const hasFinal = history.some((bar) => bar.final_before || bar.final_entry1 || bar.final_entry2 || bar.final_breakout);
   const ranges = twoHourChart ? TWO_HOUR_RANGES : RANGES;
   const defaultRange = twoHourChart ? TWO_HOUR_DEFAULT_RANGE : DEFAULT_RANGE;
@@ -622,14 +627,17 @@ export function renderDetail(panel, detail, { hiddenTabs = [], twoHourChannel = 
   const chartView = el("div", { class: "chart-view" });
   const fullHeight = () => Math.max(FULL_VIEW_MIN_HEIGHT, chartView.clientHeight - controls.offsetHeight - FULL_VIEW_SPARE);
   const periodBars = () => (visibleBars ? history.slice(-visibleBars) : history);
+  let barShare = 1;   // share of the plot the bars take; the rest is kept for the future line ahead
   const drawChart = () => {
     if (!chart.clientWidth) return;   // chart tab hidden: drawn when it is shown
     const period = periodBars();
     const shown = sliceWindow(period, zoom);
     const latestShown = shown.length > 0 && shown[shown.length - 1] === history[history.length - 1];   // the channel is drawn on only from the latest bar
+    const futureLine = latestShown && hasFutureLine ? lineAhead(detail.future_line_ahead, shown.length) : [];
+    barShare = shown.length / ((shown.length + futureLine.length) || 1);
     const drawn = renderChart(chart, shown, chartMode, fullView ? fullHeight() : undefined,
-      { zones, future: latestShown ? CHANNEL_AHEAD * (twoHourChart ? TWO_HOUR_BARS_PER_DAY : 1) : 0 });
-    legend.replaceChildren(...legendItems(drawn, drawnChannel ? drawnChannel.legend : null, hasSwingLabels, twoHourChart, twoHourChart || (!descDrawn && chartEntries.size > 0), { zones: hasZones, final: hasFinal }));  // matches what was drawn, e.g. line when OHLC is missing
+      { zones, futureLine, future: latestShown ? CHANNEL_AHEAD * (twoHourChart ? TWO_HOUR_BARS_PER_DAY : 1) : 0 });
+    legend.replaceChildren(...legendItems(drawn, drawnChannel ? drawnChannel.legend : null, hasSwingLabels, twoHourChart, twoHourChart || (!descDrawn && chartEntries.size > 0), { zones: hasZones, fakeZones: hasFakeZones, final: hasFinal, futureLine: hasFutureLine }));  // matches what was drawn, e.g. line when OHLC is missing
     const zoomed = fitWindow(zoom, period.length).count < period.length;
     zoomInfo.textContent = zoomed
       ? `${shown.length} of ${period.length} ${twoHourChart ? "2-hour bars" : "days"} · drag to move, wheel to zoom`
@@ -642,7 +650,7 @@ export function renderDetail(panel, detail, { hiddenTabs = [], twoHourChannel = 
   const zoomBy = (factor) => setZoom(zoomWindow(zoom, periodBars().length, factor, 1));   // keep the latest day
   const stopZoom = attachZoom(chart, () => ({
     view: zoom, total: periodBars().length, plotLeft: PLOT_MARGIN.left,
-    plotWidth: chart.clientWidth - PLOT_MARGIN.left - PLOT_MARGIN.right,
+    plotWidth: (chart.clientWidth - PLOT_MARGIN.left - PLOT_MARGIN.right) * barShare,
   }), setZoom);
   const zoomButtons = el("div", { class: "ranges zoom", role: "group", "aria-label": "Zoom the chart" }, [
     el("button", { type: "button", text: "−", title: "Zoom out", "aria-label": "Zoom out", onclick: () => zoomBy(1 / ZOOM_STEP) }),

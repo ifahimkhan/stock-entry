@@ -14,9 +14,10 @@ from stock_entry.liquidity import liquidity_fields
 from stock_entry.fundamentals import price_to_book
 from stock_entry.indicators import indicator_columns
 from stock_entry.intraday import analyze_swings
+from stock_entry.future_line import safe_future_line_fields
 from stock_entry.gap_up import safe_gap_up_fields
 from stock_entry.moon import safe_moon_fields
-from stock_entry.mri_zones import safe_weekly_zone_fields, safe_zone_fields
+from stock_entry.mri_zones import safe_fake_fields, safe_weekly_zone_fields, safe_zone_fields
 from stock_entry.pullback import safe_pullback_fields
 from stock_entry.signals import add_entry_signals, clean_bars
 from stock_entry.smc import smc_columns, smc_summary
@@ -71,6 +72,7 @@ def build_row(ticker: Ticker, analyzed: pd.DataFrame, swings: pd.DataFrame | Non
         daily = daily_swings(analyzed) if daily is None else daily
     latest = summarize_latest(ticker.symbol, analyzed, ticker.name, ticker.sector)
     pb_ratio = price_to_book(latest["close"], ticker.book_value)
+    zones = safe_zone_fields(analyzed)
     return {
         **latest,
         **evaluate_screens(analyzed, ticker.market_cap_cr, ticker.debt_to_equity),
@@ -78,11 +80,12 @@ def build_row(ticker: Ticker, analyzed: pd.DataFrame, swings: pd.DataFrame | Non
         **smc_summary(analyzed),
         "at_closing_high": high,
         **tight_fields(analyzed),
+        **safe_future_line_fields(analyzed, ticker.symbol),
         **safe_pullback_fields(analyzed),
         **safe_moon_fields(analyzed),
         **safe_gap_up_fields(analyzed),
         **safe_ema_ribbon_fields(analyzed), "er_pb_ok": passes_pb(pb_ratio),
-        **safe_zone_fields(analyzed),
+        **zones, **safe_fake_fields(zones, analyzed, ticker.symbol),
         **safe_weekly_zone_fields(analyzed),
         **parallel_channel(analyzed),
         **safe_desc_channel_fields(analyzed),

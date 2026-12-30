@@ -1,6 +1,7 @@
 // Daily price chart (candlesticks or close line) with breakout / wait / entry marks, crosshair and tooltip.
 
 import { el, formatBarTime, formatDate, formatPercent, formatPrice, isNumber, signClass, statusKind } from "./format.js";
+import { linePoints } from "./futureline.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const HEIGHT = 320;   // default chart height; the full view passes its own
@@ -28,6 +29,7 @@ const TEXT_LINE = 12;            // px between two texts stacked at the same can
 const TEXT_COLOR = { up: "var(--good)", down: "var(--critical)", before: "var(--warning)", breakout: "var(--series)",
   entry: "var(--good)", channel: "var(--channel, #7c5cff)", ink: "var(--ink)" };
 const ZONE_FILL = { SPV: "var(--good)", PV: "var(--series)" };   // bullish SPV / PV zones
+const FAKE_ZONE_FILL = "var(--critical)";   // a zone the open fall is expected to go through
 const ZONE_OPACITY = 0.16;
 const STATUS_TEXT ={ entry: "Entry", wait: "Wait", breakout: "Breakout (valid)" };
 // The breakout / wait / entry marks of the daily cycle: kept in the code, not drawn (as the hidden
@@ -54,10 +56,11 @@ function niceTicks(min, max, count) {
 const hasCandle = (bar) => isNumber(bar.Open) && isNumber(bar.High) && isNumber(bar.Low);
 
 /** Scales for the plot. Candles get one equal slot per day; the line runs edge to edge.
- *  `future`: empty slots kept after the latest bar, for the channel lines drawn on into the next sessions. */
-function buildScales(bars, width, candles, height = HEIGHT, future = 0) {
-  const low = Math.min(...bars.map((bar) => (candles ? bar.Low : bar.Close)));
-  const high = Math.max(...bars.map((bar) => (candles ? bar.High : bar.Close)));
+ *  `future`: empty slots kept after the latest bar, for the lines drawn on into the next sessions.
+ *  `others`: further prices the plot has to hold (the future line). */
+function buildScales(bars, width, candles, height = HEIGHT, future = 0, others = []) {
+  const low = Math.min(...bars.map((bar) => (candles ? bar.Low : bar.Close)), ...others);
+  const high = Math.max(...bars.map((bar) => (candles ? bar.High : bar.Close)), ...others);
   const pad = (high - low) * (candles ? 0.12 : 0.08) || high * 0.02 || 1;
   const yMin = low - pad;
   const yMax = high + pad;
@@ -112,9 +115,9 @@ function drawZoneTop(root, inside, scales) {
 }
 
 /** Parallel channel: the bars that carry channel_lower / channel_upper get the two lines and a dashed middle.
- *  When the latest bar is in the channel, the lines are drawn on, dashed, over the `scales.future` sessions
+ *  When the latest bar is in the channel, the lines are drawn on, dashed, over the `future` sessions
  *  ahead at the same slope, with the two line prices at the end. */
-function drawChannel(root, bars, scales) {
+function drawChannel(root, bars, scales, future) {
   const inside = bars.map((bar, index) => ({ bar, index })).filter(({ bar }) => isNumber(bar.channel_lower) && isNumber(bar.channel_upper));
   if (inside.length < 2) return;
   const stroke = "fill: none; stroke: var(--channel, #7c5cff); stroke-width: 1.5;";
@@ -127,10 +130,10 @@ function drawChannel(root, bars, scales) {
   line((bar) => (bar.channel_upper + bar.channel_lower) / 2, true);
   drawZoneTop(root, inside, scales);
   const latest = inside[inside.length - 1];
-  if (!scales.future || latest.index !== bars.length - 1) return;
+  if (!future || latest.index !== bars.length - 1) return;
   const before = inside[inside.length - 2];
-  const rise = ((latest.bar.channel_lower - before.bar.channel_lower) / (latest.index - before.index)) * scales.future;
-  const end = latest.index + scales.future;
+  const rise = ((latest.bar.channel_lower - before.bar.channel_lower) / (latest.index - before.index)) * future;
+  const end = latest.index + future;
   const ahead = (value, middle) => {
     root.append(svg("line", { x1: scales.x(latest.index), y1: scales.y(value), x2: scales.x(end), y2: scales.y(value + rise), class: "channel-ahead" },
       `${stroke} stroke-dasharray: ${middle ? "2 5" : "6 4"};${middle ? " opacity: 0.6;" : ""}`));
@@ -144,25 +147,41 @@ function drawChannel(root, bars, scales) {
   ahead((latest.bar.channel_upper + latest.bar.channel_lower) / 2, true);
 }
 
-/** Active bullish SPV / PV zones as boxes: from the zone candle (or the left edge, when that is before the
+/** Future line (stock_entry/future_line.py): solid over the bars, dashed over the sessions ahead. */
+function drawFutureLine(root, points, scales) {
+  const draw = (list, dash) => {
+    if (list.length < 2) return;
+    const path = list.map(([slot, value], at) => `${at === 0 ? "M" : "L"}${scales.x(slot).toFixed(1)},${scales.y(value).toFixed(1)}`).join(" ");
+    root.append(svg("path", { d: path, class: "future-line" }, `fill: none; stroke: var(--ink); stroke-width: 1.3; stroke-linejoin: round;${dash ? " stroke-dasharray: 4 3;" : ""}`));
+  };
+  draw(points.past, false);
+  draw(points.ahead, true);
+}
+
+/** The zones the chart draws: active bullish ones, and fake ones even after price went through them. */
+export const shownZones = (zones) => zones.filter((zone) => zone.bullish && (!zone.end || zone.fake));
+/** Text on a zone's box: "SPV - FAKE 306.70 - 309.40", or without the word for a zone that is not fake. */
+export const zoneLabel = (zone) => `${zone.kind}${zone.fake ? " - FAKE" : ""} ${formatPrice(zone.low)} - ${formatPrice(zone.high)}`;
+
+/** Bullish SPV / PV zones (shownZones) as boxes: from the zone candle (or the left edge, when that is before the
  *  first bar shown) to the right edge of the plot. `zones`: stock_entry/mri_zones.py chart_zones. */
 function drawZones(root, bars, scales, zones) {
   const day = (bar) => String(bar.Date).slice(0, 10);
   const right = MARGIN.left + scales.plotWidth;
   const top = MARGIN.top;
   const bottom = MARGIN.top + scales.plotHeight;
-  zones.filter((zone) => zone.bullish && !zone.end && isNumber(zone.high) && isNumber(zone.low)).forEach((zone) => {
+  shownZones(zones).filter((zone) => isNumber(zone.high) && isNumber(zone.low)).forEach((zone) => {
     if (zone.high < scales.yMin || zone.low > scales.yMax) return;   // outside the prices shown
     const first = bars.findIndex((bar) => day(bar) >= zone.date);
     if (first < 0) return;
     const x = day(bars[first]) === zone.date ? scales.x(first) - scales.slot / 2 : MARGIN.left;
     const y1 = Math.max(top, scales.y(zone.high));
     const y2 = Math.min(bottom, scales.y(zone.low));
-    const fill = ZONE_FILL[zone.kind] || ZONE_FILL.PV;
+    const fill = zone.fake ? FAKE_ZONE_FILL : ZONE_FILL[zone.kind] || ZONE_FILL.PV;
     root.append(svg("rect", { x, y: y1, width: Math.max(0, right - x), height: Math.max(1, y2 - y1), class: "zone-box" },
-      `fill: ${fill}; fill-opacity: ${ZONE_OPACITY}; stroke: ${fill}; stroke-opacity: 0.6; stroke-width: 1`));
-    const label = svg("text", { x: right - 4, y: Math.min(bottom - 2, (y1 + y2) / 2 + 4), "text-anchor": "end", class: "label" }, `fill: ${fill}`);
-    label.textContent = `${zone.kind} ${formatPrice(zone.low)} - ${formatPrice(zone.high)}`;
+      `fill: ${fill}; fill-opacity: ${ZONE_OPACITY}; stroke: ${fill}; stroke-opacity: 0.6; stroke-width: 1${zone.fake ? "; stroke-dasharray: 5 3" : ""}`));
+    const label = svg("text", { x: right - 4, y: Math.min(bottom - 2, (y1 + y2) / 2 + 4), "text-anchor": "end", class: "label" }, `fill: ${fill}${zone.fake ? "; font-weight: 700" : ""}`);
+    label.textContent = zoneLabel(zone);
     root.append(label);
   });
 }
@@ -296,6 +315,7 @@ function tooltipContent(bar, candles) {
     ohlc,
     el("div", { class: signClass(bar.pct_change), text: `${formatPercent(bar.pct_change)} vs previous close` }),
     kind && el("div", { class: "badge" }, [el("span", { class: `mark ${kind}` }), el("span", { text: STATUS_TEXT[kind] })]),
+    isNumber(bar.future_line) && el("div", { class: "tip-date", text: `Future line ${formatPrice(bar.future_line)}` }),
     bar.swing_label && el("div", { class: "tip-date", text: `Swing ${bar.swing_label}` }),
     finalText(bar) && el("div", { class: "tip-date", text: `Final ${finalText(bar)}` }),
     bar.entry_text && el("div", { class: "tip-date", text: `P-Final ${bar.entry_text}` }),
@@ -349,8 +369,9 @@ function addHover(container, root, bars, scales, width, candles) {
  *                pct_change: number|null, valid: boolean|null, entry_status: string}>} history
  * @param {"candles"|"line"} mode  candles fall back to the line when open/high/low are missing
  * @param {number} [height]  chart height in px (default 320); the full view passes the room it has
- * @param {{future?: number, zones?: object[]}} [extras]  future: sessions the channel lines are drawn on
- *   after the latest bar (only when that bar is in the channel); zones: the SPV / PV zones (chart_zones)
+ * @param {{future?: number, zones?: object[], futureLine?: number[]}} [extras]  future: sessions the channel lines are drawn on
+ *   after the latest bar (only when that bar is in the channel); zones: the SPV / PV zones (chart_zones);
+ *   futureLine: values of the future line on the sessions after the latest bar (its past ones are bar.future_line)
  * @returns {"candles"|"line"|null} the mode actually drawn, or null when there are too few bars
  */
 export function renderChart(container, history, mode = "candles", height = HEIGHT, extras = {}) {
@@ -363,7 +384,10 @@ export function renderChart(container, history, mode = "candles", height = HEIGH
   const candles = mode === "candles" && bars.every(hasCandle);
   const width = Math.max(320, Math.round(container.clientWidth));
   const inChannel = isNumber(bars[bars.length - 1].channel_lower) && isNumber(bars[bars.length - 1].channel_upper);
-  const scales = buildScales(bars, width, candles, height, inChannel ? Math.max(0, Math.round(extras.future || 0)) : 0);
+  const channelAhead = inChannel ? Math.max(0, Math.round(extras.future || 0)) : 0;
+  const futureLine = linePoints(bars, extras.futureLine || []);
+  const scales = buildScales(bars, width, candles, height, Math.max(channelAhead, (extras.futureLine || []).length),
+    [...futureLine.past, ...futureLine.ahead].map(([, value]) => value));
   const kind = candles ? "Daily candlestick chart" : "Closing price";
   const root = svg("svg", {
     viewBox: `0 0 ${width} ${height}`, height, role: "img",
@@ -374,7 +398,8 @@ export function renderChart(container, history, mode = "candles", height = HEIGH
   drawZones(root, bars, scales, extras.zones || []);   // behind the candles
   if (candles) drawCandles(root, bars, scales);
   else drawLine(root, bars, scales);
-  drawChannel(root, bars, scales);
+  drawFutureLine(root, futureLine, scales);
+  drawChannel(root, bars, scales, channelAhead);
   // On candles the marks sit above the day's high so they never cover the candle.
   if (SHOW_CYCLE_MARKS) drawMarks(root, bars, scales, width, (bar) => (candles ? scales.y(bar.High) - MARK_GAP : scales.y(bar.Close)));
   drawBarTexts(root, bars, scales, candles, width);
