@@ -80,3 +80,22 @@ test("the three tabs side by side: listed trades and every trade, per zone kind"
   assert.equal(rows[2].trades, 0);                                          // no daily PV trades: an empty row, not an error
   assert.deepEqual(comparisonRows(daily, null, () => true).map((row) => row.group).filter((name) => name === "Weekly"), []);   // not loaded yet
 });
+
+test("each flag has the win rate of the trades with it and of the ones left without it", async () => {
+  const { flagCountRows, flagRows } = await import("../../web/mrizonestats.js");
+  const one = (outcome, flag_market, flag_count) => ({ outcome, return_pct: outcome === "win" ? 3 : -5, flag_market, flag_count });
+  const trades = [one("loss", true, 2), one("win", true, 1), one("win", false, 0), one("win", null, null)];
+  const market = flagRows(trades)[0];
+  assert.deepEqual([market.flag, market.trades, market.win_rate, market.avg_return], ["Market not down", 2, 50, -1]);
+  assert.deepEqual([market.kept_trades, market.kept_win_rate, market.kept_avg_return], [1, 100, 3]);   // not known: in neither
+  const counts = flagCountRows(trades);
+  assert.deepEqual(counts.map((item) => item.trades), [1, 1, 1, 0, 0, 2]);
+  assert.deepEqual(flagCountRows([one("win", null, null)]), []);                                       // a file without flags
+});
+
+test("the weekly trades have three flags: no Fresh zone", async () => {
+  const { flagCountRows, flagRows, WEEKLY_FLAGS } = await import("../../web/mrizonestats.js");
+  const trades = [{ outcome: "win", return_pct: 3, flag_market: false, flag_slow: true, flag_no_dip: false, flag_fresh: null, flag_count: 1 }];
+  assert.deepEqual(flagRows(trades, WEEKLY_FLAGS).map((item) => item.flag), ["Market not down", "Slow stock", "No pullback"]);
+  assert.deepEqual(flagCountRows(trades, WEEKLY_FLAGS).map((item) => item.trades), [0, 1, 0, 0, 1]);
+});

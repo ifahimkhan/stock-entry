@@ -99,6 +99,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/scan_latest.json data/fundamentals.json data/daily_bars.csv data/zone_entry_trades.csv data/sweep_trades.csv data/mri_zone_trades.csv data/mri_zone_weekly_trades.csv data/desc_channel_trades.csv data/ema_ribbon_trades.csv data/hh_hl_entries.json data/ml_history.csv data/ml_live.json
+          if [ -f data/zone_news.json ]; then git add data/zone_news.json; fi   # missing until a first fetch worked
           git commit -m "$message"
           for attempt in 1 2 3; do   # someone may push at the same moment: rebase onto it and try again
             if git pull --rebase && git push; then

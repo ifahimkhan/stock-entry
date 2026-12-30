@@ -25,6 +25,11 @@
 /* Tick boxes and the export bar of the TBC Zone Entry lists. */
 .pick-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; }
 .pick-bar .pick-count { color: var(--ink-2, inherit); font-size: 0.9em; }
+td.warn-flag { width: 40px; text-align: center; }
+.flag-icon { width: 17px; height: 17px; display: inline-block; vertical-align: middle; fill: currentColor; }
+.flag-green { color: var(--good); }
+.flag-yellow { color: var(--warning); }
+.flag-red { color: var(--critical); }
 td.pick, th.pick { width: 32px; text-align: center; }
 td.pick input, .card-pick input { width: 16px; height: 16px; cursor: pointer; accent-color: var(--action); }
 .card-pickable { display: flex; align-items: stretch; gap: 8px; }
@@ -165,3 +170,49 @@ body.sheet-open .to-top { display: none; }
 .win-rate.win-rate-compact { padding: 8px 12px; }
 .win-rate-line { margin: 0; font-size: 13px; }
 .link-button { border: 0; background: none; padding: 0; color: var(--action); cursor: pointer; text-decoration: underline; font: inherit; }
+
+/* News tab of the Near PV / SPV Zone lists: one block per stock, a title opens to its points. */
+.news-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 8px; }
+.news-controls .segmented button { padding: 6px 12px; }
+.news-status { margin: 0 0 8px; }
+.news-stock { margin: 0 0 16px; }
+.news-stock h3 { margin: 0 0 4px; font-size: 14px; font-weight: 500; }
+.news-story { border-top: 1px solid var(--border); }
+.news-story summary { display: grid; grid-template-columns: 68px minmax(0, 1fr); gap: 2px 8px; padding: 8px 4px; cursor: pointer; list-style: none; }
+.news-story summary::-webkit-details-marker { display: none; }
+.news-story summary:hover { background: var(--wash); }
+.news-title { overflow-wrap: anywhere; }
+.news-story[open] .news-title { font-weight: 600; }
+.news-meta { grid-column: 2; font-size: 12px; }
+.news-tone { font-size: 12px; font-weight: 600; color: var(--ink-2); }
+.news-tone.news-positive { color: #15803d; }
+.news-tone.news-negative { color: #dc2626; }
+:root[data-theme="dark"] .news-tone.news-positive { color: #4ade80; }
+:root[data-theme="dark"] .news-tone.news-negative { color: #f87171; }
+.news-points { margin: 0 0 8px 76px; padding-left: 18px; }
+.news-points li { margin: 0 0 4px; overflow-wrap: anywhere; }
+.news-story > p { margin: 0 0 8px 76px; }
+.news-link { display: inline-block; margin: 0 0 10px 76px; color: var(--action); }
+.news-more { padding: 6px 4px; }
+@media (max-width: 640px) { .segmented.list-tabs { max-width: 100%; overflow-x: auto; } .news-controls .segmented { grid-auto-columns: auto; } .news-controls .segmented button { padding: 6px; } .news-points, .news-story > p, .news-link { margin-left: 4px; } }
+
+/* News of one stock in the detail pane: narrower, so the points start at the left. */
+.stock-news .news-points, .stock-news .news-story > p, .stock-news .news-link { margin-left: 4px; }
+
+/* Excel-like column filters: the funnel of a header and its menu (web/columnfiltermenu.js). */
+#stock-table th { white-space: nowrap; }
+th button.column-filter { margin-left: 4px; padding: 3px; border-radius: var(--radius-s); vertical-align: middle; }
+.column-filter svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.4; display: block; }
+.column-filter:hover, .column-filter:focus-visible, .column-filter[aria-expanded="true"] { background: var(--action-tint); color: var(--action); }
+.column-filter.used { color: var(--action); }
+.column-filter.used svg { fill: currentColor; }
+.column-menu { position: fixed; z-index: 60; width: 270px; max-width: calc(100vw - 16px); padding: 12px; display: grid; gap: 8px; background: var(--surface); color: var(--ink); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18); font-size: 13px; }
+.column-menu-sort, .column-menu-actions, .column-menu-range { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.column-menu button { padding: 6px 8px; font-size: 12px; }
+.column-menu-range label { display: grid; gap: 2px; color: var(--ink-2); font-size: 12px; }
+.column-menu input:not([type="checkbox"]) { width: 100%; min-width: 0; box-sizing: border-box; padding: 6px 8px; font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-s); }
+.column-menu-values { max-height: 220px; overflow-y: auto; overscroll-behavior: contain; border-top: 1px solid var(--grid); }
+.column-menu-values label, .column-menu-all { display: flex; align-items: center; gap: 8px; padding: 4px 2px; cursor: pointer; }
+.column-menu-values label:hover { background: var(--wash); }
+.column-menu-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.column-menu input[type="checkbox"] { flex: 0 0 auto; width: 15px; height: 15px; accent-color: var(--action); }

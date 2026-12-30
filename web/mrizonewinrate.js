@@ -3,7 +3,7 @@
 // split by where the close was, the 200 EMA and the cap; the rules; and, on request, every counted trade.
 
 import { el, formatPercent, isNumber } from "./format.js";
-import { ALL_LISTED, BEFORE_PB, breakEven, comparisonRows, summaryRows, tradesOf } from "./mrizonestats.js";
+import { ALL_LISTED, BEFORE_PB, breakEven, comparisonRows, flagCountRows, flagRows, FLAGS, summaryRows, tradesOf, WEEKLY_FLAGS } from "./mrizonestats.js";
 import { renderTable, sortRows } from "./table.js";
 
 const SUMMARY_COLUMNS = [
@@ -16,6 +16,20 @@ const SUMMARY_COLUMNS = [
   { key: "win_rate", label: "Win rate", type: "pctplain", title: "wins / (wins + losses)" },
   { key: "avg_return", label: "Avg return", type: "pct", title: "Average return of the finished trades" },
 ];
+const FLAG_COLUMNS = [
+  { key: "flag", label: "Flag", type: "text" },
+  { key: "trades", label: "With flag: trades", type: "int", title: "Finished trades that had this flag on the day of the signal" },
+  { key: "win_rate", label: "With flag: win rate", type: "pctplain", title: "wins / (wins + losses)" },
+  { key: "avg_return", label: "With flag: avg return", type: "pct" },
+  { key: "kept_trades", label: "Without: trades", type: "int", title: "Finished trades left when the ones with this flag are skipped" },
+  { key: "kept_win_rate", label: "Without: win rate", type: "pctplain", title: "Win rate when the trades with this flag are skipped" },
+  { key: "kept_avg_return", label: "Without: avg return", type: "pct" },
+];
+const FLAG_RULES = "Flags of the day of the signal. Market not down: the median stock's 5-session return was above -1.8%. Slow stock: average daily range (ATR 14) under 3.1% of the price. "
+  + "No pullback: the stock's own 5-session return was above -2.2%. ";
+const WEEKLY_FLAG_NOTE = `${FLAG_RULES}No Fresh zone flag here: a weekly zone takes weeks to confirm. The limits come from the daily trades. There are far fewer weekly trades, so these win rates are less certain. Returns are before costs.`;
+const FLAG_NOTE = FLAG_RULES + "Fresh zone: the zone candle was 7 sessions old or less. The limits were picked on these same trades, "
+  + "so expect less from new ones. Returns are before costs.";
 const COMPARE_COLUMNS = [
   { key: "group", label: "Tab", type: "text" },
   { key: "zone", label: "Zone", type: "text" },
@@ -33,6 +47,7 @@ const COMPARE_COLUMNS = [
   { key: "all_avg_return", label: "All: avg return", type: "pct", title: "Average return of every trade, before the P/B filter" },
 ];
 const TRADE_COLUMNS = [
+  { key: "flag_count", label: "AI Flag", type: "warnflag", title: "Warnings on the day of the signal: green = none, yellow = 1 or 2, red = 3 or more" },
   { key: "ticker", label: "Stock", type: "ticker" },
   { key: "cap", label: "Cap", type: "text" },
   { key: "signal_at", label: "In list", type: "dateyear", title: "The day the stock came near the zone" },
@@ -97,6 +112,19 @@ export function renderMriZoneWinRate(container, results, kind, onOpen, capOf, sh
   const table = el("table", { class: "compact" }, [el("thead"), el("tbody")]);
   renderTable(table, { rows: summary, columns: SUMMARY_COLUMNS });
 
+  const flags = weekly ? WEEKLY_FLAGS : FLAGS;
+  const counts = flagCountRows(trades, flags);
+  const tableOf = (rows, columns) => {
+    const made = el("table", { class: "compact" }, [el("thead"), el("tbody")]);
+    renderTable(made, { rows, columns });
+    return el("div", { class: "table-wrap" }, [made]);
+  };
+  const flagParts = counts.length ? [
+    el("p", { class: "win-rate-head", text: "Win rate by warning flag" }), tableOf(flagRows(trades, flags), FLAG_COLUMNS),
+    el("p", { class: "win-rate-head", text: "Win rate by number of flags" }), tableOf(counts, SUMMARY_COLUMNS),
+    el("p", { class: "dim win-rate-rules", text: weekly ? WEEKLY_FLAG_NOTE : FLAG_NOTE }),
+  ] : [];
+
   const toggle = el("button", {
     type: "button", text: panelState.open ? "Hide trades" : `Show trades (${trades.length})`,
     onclick: () => {
@@ -127,6 +155,7 @@ export function renderMriZoneWinRate(container, results, kind, onOpen, capOf, sh
     el("p", { class: "win-rate-head", text: headline(summary[0], kind, results, trades, inWeekly, weekly) }),
     el("div", { class: "table-wrap" }, [table]),
     el("p", { class: "dim win-rate-rules", text: results.rules + note }),
+    ...flagParts,
     compare ? el("p", { class: "win-rate-head", text: "Daily, Weekly and Daily in Weekly: every saved trade" }) : null,
     compare ? el("div", { class: "table-wrap" }, [compare]) : null,
     compare ? el("p", { class: "dim win-rate-rules", text: "The same trade rules in every row; the weekly rows start at a week's close and their stop sits under the weekly zone, so their losses are larger: compare the win rate with the break-even column. The saved prices go back about 20 months." }) : null,

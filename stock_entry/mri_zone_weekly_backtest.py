@@ -26,6 +26,7 @@ from stock_entry.mri_zone_backtest import (KINDS, KINDS_OF, MAX_SESSIONS, OUTCOM
 from stock_entry.mri_zone_backtest import results as trade_results
 from stock_entry.mri_zones import ABOVE, EMA_DAYS, INSIDE, NEAR_PCT, weekly_bars
 from stock_entry.zone_backtest import FINISHED
+from stock_entry.zone_flags import FLAG_COLUMNS, add_trade_flags
 
 logger = logging.getLogger(__name__)
 
@@ -91,7 +92,7 @@ def stock_trades(ticker: str, analysed: pd.DataFrame, warmup: int = WARMUP_WEEKS
             waiting = False
             outcome = score(daily, day, zone["low"])
             trades.append({
-                **WEEKLY_COLUMNS, "kind": kind, "ticker": ticker, "signal_at": week_dates[week], "zone_kind": zone["kind"],
+                **WEEKLY_COLUMNS, **dict.fromkeys(FLAG_COLUMNS), "kind": kind, "ticker": ticker, "signal_at": week_dates[week], "zone_kind": zone["kind"],
                 "zone_at": week_dates[zone["candle"]], "zone_high": round(zone["high"], PRICE_DECIMALS),
                 "zone_low": round(zone["low"], PRICE_DECIMALS),
                 "position": INSIDE if week_close.iloc[week] <= zone["high"] else ABOVE,
@@ -142,7 +143,7 @@ def main() -> int:
         logger.error("No daily bars in %s: run the scan first", settings.daily_bars_path)
         return 1
     fresh, starts = replay(frames)
-    trades = merge_trades(read_trades(settings.mri_zone_weekly_trades_path), fresh, starts)
+    trades = add_trade_flags(merge_trades(read_trades(settings.mri_zone_weekly_trades_path), fresh, starts), frames, weekly=True)
     write_trades(trades, settings.mri_zone_weekly_trades_path)
     for row in summarize(trades):
         logger.info("Weekly %s: %d trades, %d wins, %d losses, %d timeouts, %d open, win rate %s%%, avg return %s%%",

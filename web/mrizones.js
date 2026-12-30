@@ -26,6 +26,8 @@ const RULES = [
   "Noticed on: the day the stock got near this zone (the first day of the latest unbroken run of near days). The list is sorted by it, newest first.",
   "Not listed: Small caps with a P/B under 4, Mid and Large caps with a P/B under 2.",
   `Zone above ${EMA_DAYS} EMA only (checkbox): keeps the stocks whose listed zone lies above the ${EMA_DAYS}-day exponential average of the close, that is, the zone's low is above the latest value of the average. A stock with fewer than ${EMA_DAYS} days of prices has no such average and is left out while the box is ticked.`,
+  "AI Flag: green = no warning, yellow = 1 or 2, red = 3 or more. One warning each for Market not down (the median stock's 5-session return is above -1.8%), Slow stock (average daily range, ATR 14, under 3.1% of the price), No pullback (the stock's own 5-session return is above -2.2%) and Fresh zone (the zone candle is 7 sessions old or less; daily zones only). They are worked out on the latest close, so they can change while a stock stays listed; the win rates use the flags of the day it came into the list. Past trades with more warnings lost more often; a stock with a green flag can still lose.",
+  "News Flag: green = more positive than negative stories in the last 30 days, red = more negative than positive, yellow = level or only neutral, dash = no news found. The stories are sorted by the words they use, so read them (News tab) before relying on the colour. The win rates do not use this flag.",
 ];
 const WEEKLY_RULE = `Weekly tab: the same rules on weekly bars (Monday to Friday), with sessions counted in weeks; the running week counts as far as it has got. The ${EMA_DAYS} EMA of the checkbox is the daily one: the stored prices are too few for a ${EMA_DAYS}-week average.`;
 const BASE_HINT = `Active = no later day traded below the zone's low. Near = the close is inside the zone or ${NEAR_PCT}% or less above its high. `
@@ -38,17 +40,21 @@ const text = (row, prefix, kind) => {
 };
 
 /** Columns of one list; `prefix`: "zone_" (the nearer zone), "spv_near_" or "pv_near_", with "wk_" in front for the weekly zones. */
-const columns = ({ TICKER, CLOSE, RSI, CAP, PB }, prefix, withKind, tf) => [TICKER,
+const columns = ({ TICKER, CLOSE, RSI, CAP, PB }, prefix, withKind, tf) => [
+  // the warning flags (stock_entry/zone_flags.py), before the stock's name; a weekly zone has no "Fresh zone" flag
+  { key: `${prefix}flag_count`, label: "AI Flag", type: "warnflag", namesKey: `${prefix}flags`, title: `Warnings as of the latest close, 0 to ${tf.unit === "weeks" ? 3 : 4}: green = none, yellow = 1 or 2, red = 3 or more. Hover a flag for its warnings. The Win rate tab scores the flags of the day a stock came into the list` },
+  { key: "news_flag", label: "News Flag", type: "newsflag", countsKey: "news_counts", title: "Stories of the last 30 days: green = more positive than negative, red = more negative than positive, yellow = level or only neutral, dash = no news found. Hover a flag for the counts; the stories are in the News tab" },
+  TICKER,
   { key: "d1_final", label: "Final", type: "text", title: "Latest Final status of the daily bars (Swings 1D): Before Entry, Entry1, Entry2 or LH breakout" },
   { key: "d1_mfinal", label: "MFinal", type: "moon", title: "Moon phase of the latest day: Red from a new moon to the full moon, Blue from the full moon to the next new moon" },
   { key: `${prefix}noticed`, label: "Noticed on", type: "dateyear", title: `The day the stock got near this zone: first day of the latest unbroken run of days within ${NEAR_PCT}% of it` },
   ...(withKind ? [{ key: `${tf.fields}zone_kind`, label: "Zone", type: "text", title: "SPV or PV: the nearer of the two active zones" }] : []),
   { key: `${prefix}date`, label: "Zone candle", type: "dateyear", title: "Day of the SPV / PV candle" },
   CLOSE,
-  { key: `${prefix}position`, label: "Price is", type: "text", title: "Latest close against the zone: Inside it, or Above its high" },
   { key: `${prefix}distance_pct`, label: "Distance %", type: "num2", title: "Latest close above the zone's high, as % of the price (0 inside the zone)" },
   { key: `${prefix}move`, label: "Move", type: "badge", kinds: MOVE_KINDS, title: `Against the close 5 ${tf.unit} ago: Approaching the zone, Leaving it, or Inside it` },
   { key: `${prefix}sessions`, label: "Zone age", type: "int", title: `${tf.unit === "weeks" ? "Weeks" : "Sessions"} since the zone was confirmed` },
+  { key: `${prefix}flags`, label: "Warnings", type: "text", title: "The warnings behind the flag" },
   RSI, CAP, PB,
   // The zone's two prices come last, after every other column.
   { key: `${prefix}high`, label: "Zone high", type: "price" },
@@ -106,7 +112,7 @@ export function mriZoneViews(shared) {
     const weekly = tf.id === "weekly";
     const id = `mrizone${tf.suffix}${KIND_ID[kind]}`;
     return {
-      mark: null, needsKey: tf.nested ? "wk_zone_near" : `${tf.fields}zone_near`, chip: "Near PV / SPV Zone", tabGroup: "mrizone",
+      mark: null, needsKey: tf.nested ? "wk_zone_near" : `${tf.fields}zone_near`, chip: "Near PV / SPV Zone", tabGroup: "mrizone", columnFilters: true,
       rules: weekly ? [...RULES, WEEKLY_RULE] : tf.nested ? [...RULES, NESTED_RULE] : RULES,
       id, ...(id === "mrizone" ? {} : { tabOf: "mrizone" }), tabSet: kind, zoneKind: kind, zoneTf: tf.id, kinds: ZONE_KINDS,
       label: `Near ${name} Zone${weekly ? " · Weekly" : tf.nested ? " · Daily in Weekly" : ""}`, tabLabel: tf.label,

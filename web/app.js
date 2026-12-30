@@ -1,7 +1,7 @@
 // Page controller: loads the scan, renders tiles / tabs / table, opens the single-stock panel.
 
 import {
-  POLL_MS, getDescChannelResults, getEmaRibbonResults, getMriZoneResults, getMriZoneWeeklyResults, getRrg, getRrgStocks, getScan, getSectorBreadth, getScanStatus, getStock, getTickers, getZoneResults,
+  POLL_MS, getDescChannelResults, getEmaRibbonResults, getMriZoneResults, getMriZoneWeeklyResults, getRrg, getRrgStocks, getScan, getSectorBreadth, getScanStatus, getStock, getStockNews, getTickers, getZoneNews, getZoneResults, refreshZoneNews,
   getHhHlResults, getHhHlStatus, getMlPredictions, startScan,
 } from "./api.js";
 import { renderCards } from "./cards.js";
@@ -29,6 +29,9 @@ import { LEGACY_LINKS, LIST_VIEWS } from "./views.js";
 import { renderWinRate } from "./winrate.js";
 import { renderMriZoneHeadline, renderMriZoneWinRate } from "./mrizonewinrate.js";
 import { pbOk as mriZonePbOk } from "./mrizones.js";
+import { createZoneNews } from "./zonenews.js";
+import { filterLabels, filterRows } from "./columnfilter.js";
+import { openColumnMenu } from "./columnfiltermenu.js";
 import { sweepFields } from "./sweepviews.js";
 
 // The ML list writes its hint from the latest predictions, which only this file loads.
@@ -59,12 +62,13 @@ const dom = {
   filterDone: $("filter-done"), activeFilters: $("active-filters"), navFilter: $("nav-filter"),
 };
 
-// The page opens on the first list; a swing list opens on the start timeframe.
-const START_VIEW = VIEWS.find((view) => view.group === VIEWS[0].group && view.tf === START_TIMEFRAME) || VIEWS[0];
+// The page opens on Near PV / SPV Zone, its Daily tab.
+const START_VIEW = VIEWS.find((view) => view.id === "mrizone") || VIEWS[0];
 let state = {
   scan: undefined,  // undefined until the first load answers; null when there is no scan yet
   progress: { running: false }, tickers: [], viewId: START_VIEW.id,
   sort: START_VIEW.sort, query: "", selected: null, capFilter: NO_FILTER, patternFilter: NO_FILTER, toggles: {}, zoneTab: "stocks",
+  columnFilters: {},   // {list id: {column key: filter}}, see columnfilter.js
   timeframe: START_TIMEFRAME,
   page: "lists",   // "lists": the open list; "dashboard": the scan at a glance
 };
@@ -107,18 +111,21 @@ const stageFields = (row) => {
     [`${DAILY}hhhl_status`]: daily, [`${DAILY}hhhl_rank`]: HHHL_RANK[daily] || 0,
     [`${DAILY}hhhl_noticed`]: hhhlStatus.dailySince[row.ticker] || null };
 };
-let staged = { scan: null, status: null, ml: null, rows: [] };
-/** Scan rows, each with its HH/HL stage (hhhl_status, hhhl_rank) and ML score (ml_score in %, ml_rank, ml_predicted_at, ml_data_date) once loaded. */
+let staged = { scan: null, status: null, ml: null, news: null, rows: [] };
+/** Scan rows, each with its HH/HL stage (hhhl_status, hhhl_rank) ML score (ml_score in %, ml_rank, ml_predicted_at, ml_data_date) and News Flag (news_flag, news_counts) once loaded. */
 const rows = () => {
   if (!state.scan) return [];
-  if (!hhhlStatus && !mlData) return state.scan.rows;
-  if (staged.scan !== state.scan || staged.status !== hhhlStatus || staged.ml !== mlData) {
+  const news = zoneNews.flags();
+  if (!hhhlStatus && !mlData && !news) return state.scan.rows;
+  if (staged.scan !== state.scan || staged.status !== hhhlStatus || staged.ml !== mlData || staged.news !== news) {
     const scores = new Map((mlData ? mlData.predictions : []).map((item) => [item.ticker, item]));
-    staged = { scan: state.scan, status: hhhlStatus, ml: mlData, rows: state.scan.rows.map((row) => {
+    staged = { scan: state.scan, status: hhhlStatus, ml: mlData, news, rows: state.scan.rows.map((row) => {
       const scored = scores.get(row.ticker);
+      const told = news ? news.get(row.ticker) : null;
       return { ...row, ...stageFields(row),
         ml_score: scored ? scored.score * PERCENT : null, ml_rank: scored ? scored.rank : null,
-        ml_predicted_at: scored ? mlData.generated_at ?? null : null, ml_data_date: scored ? mlData.data_date ?? null : null };
+        ml_predicted_at: scored ? mlData.generated_at ?? null : null, ml_data_date: scored ? mlData.data_date ?? null : null,
+        news_flag: told ? told.flag : null, news_counts: told ? told.counts : null };
     }) };
   }
   return staged.rows;
@@ -235,14 +242,24 @@ function renderFilters(view) {
     kindCount: (kind) => capRows(kindView(view, kind)).filter((row) => toggleMatches(kindView(view, kind), row)).length,
     onChange: setState, onTimeframe: selectTimeframe, onKind: selectKind,
   });
-  renderActiveFilters(dom, activeFilters(view, state), clearFilter);
+  const byColumn = filterLabels(view.columns, columnFiltersOf(view)).map(({ key, label }) => ({ key: COLUMN_FILTER + key, label }));
+  renderActiveFilters(dom, [...activeFilters(view, state), ...byColumn], clearFilter);
   dom.filterButton.hidden = !state.scan;
   dom.navFilter.disabled = !state.scan;
 }
 
+/** Filters of the column headers (lists with `columnFilters`), kept per list while the page is open. */
+const COLUMN_FILTER = "column:";
+const columnFiltersOf = (view) => (view.columnFilters && state.columnFilters[view.id]) || {};
+function setColumnFilter(view, key, filter) {
+  const { [key]: old, ...others } = columnFiltersOf(view);
+  setState({ columnFilters: { ...state.columnFilters, [view.id]: filter ? { ...others, [key]: filter } : others } });
+}
+
 /** Takes one filter off (the ✕ of its pill). */
 function clearFilter(key) {
-  if (key === "timeframe") selectTimeframe(START_TIMEFRAME);
+  if (key.startsWith(COLUMN_FILTER)) setColumnFilter(currentView(), key.slice(COLUMN_FILTER.length), null);
+  else if (key === "timeframe") selectTimeframe(START_TIMEFRAME);
   else if (key === "cap") setState({ capFilter: NO_FILTER });
   else if (key === "pattern") setState({ patternFilter: NO_FILTER });
   else if (key === "kind") selectKind(currentView().kinds[0].id);
@@ -256,7 +273,7 @@ function resetFilters() {
   const timeframe = view.tf ? { timeframe: START_TIMEFRAME, viewId: next.id, sort: next.id === view.id ? state.sort : next.sort }
     : next.id !== view.id ? { viewId: next.id, sort: next.sort } : {};
   const toggles = view.toggle ? { ...state.toggles, [view.toggle.id]: false } : state.toggles;
-  setState({ capFilter: NO_FILTER, patternFilter: NO_FILTER, toggles, ...timeframe });
+  setState({ capFilter: NO_FILTER, patternFilter: NO_FILTER, toggles, columnFilters: { ...state.columnFilters, [view.id]: {} }, ...timeframe });
 }
 
 const SOURCE_NAMES = {
@@ -274,6 +291,9 @@ function sourceNote(scanRows) {
 /** EMA Ribbon Crossover: its Win rate tab and its "My stocks" box (the names filter the list and the win rate). */
 const channelWinRate = createDescChannelWinRate({ getResults: getDescChannelResults, onOpen: (ticker) => openStock(ticker), onChange: () => render() });
 const emaRibbon = createEmaRibbon({ getResults: getEmaRibbonResults, onOpen: (ticker) => openStock(ticker), onChange: () => render() });
+
+/** News tab of the Near PV / SPV Zone lists. */
+const zoneNews = createZoneNews({ getNews: getZoneNews, refreshNews: refreshZoneNews, onOpen: (ticker) => openStock(ticker), onChange: () => render() });
 
 /** Win rate of the replayed Zone Entry trades above the TBC Zone Entry lists; loaded once, on first view. */
 let zoneResults = null;
@@ -308,9 +328,10 @@ function renderListTabs(view) {
     // Lists with a win rate (Near PV / SPV Zone) get one more tab: the win rate of the list last shown.
     const hasWinRate = Boolean(view.winRate || view.ribbonWinRate || view.channelWinRate);
     const winRate = hasWinRate && state.zoneTab === "winrate";
-    dom.listPane.classList.toggle("show-win-rate", winRate);
+    const news = Boolean(view.winRate) && state.zoneTab === "news";
+    dom.listPane.classList.toggle("show-win-rate", winRate || news);
     dom.listTabs.replaceChildren(...lists.map((list) => el("button", {
-      type: "button", "aria-pressed": String(list.id === view.id && !winRate),
+      type: "button", "aria-pressed": String(list.id === view.id && !winRate && !news),
       text: `${list.tabLabel} (${state.scan ? rowsFor(list).length : DASH})`,
       onclick: () => setState({ page: "lists", viewId: list.id, sort: list.sort, zoneTab: "stocks" }),
     })), ...(hasWinRate ? [el("button", {
@@ -321,6 +342,9 @@ function renderListTabs(view) {
         channelWinRate.retry();
         setState({ zoneTab: "winrate" });
       },
+    })] : []), ...(view.winRate ? [el("button", {
+      type: "button", "aria-pressed": String(news), text: "News", title: "Latest news of the stocks of these lists",
+      onclick: () => { zoneNews.retry(); setState({ zoneTab: "news" }); },
     })] : []), ...(view.toggle && view.toggle.outside ? [tabToggle(view)] : []));
     return;
   }
@@ -388,9 +412,15 @@ function renderMriZoneResults(view) {
 
 function renderZoneWinRate(view) {
   const show = Boolean(tabsOf(view) || view.winRate || view.ribbonWinRate || view.channelWinRate) && state.zoneTab === "winrate";
-  const line = Boolean(view.winRate) && !show && Boolean(state.scan) && !onDashboard();   // Near PV / SPV Zone: one line above the stocks
-  dom.winRate.hidden = !(show || line);
+  const news = Boolean(view.winRate) && state.zoneTab === "news";
+  const line = Boolean(view.winRate) && !show && !news && Boolean(state.scan) && !onDashboard();   // Near PV / SPV Zone: one line above the stocks
+  dom.winRate.hidden = !(show || line || news);
   dom.winRate.classList.toggle("win-rate-compact", line);
+  if (news) {   // the stocks of every tab (1D and weekly) that pass the filters and the search
+    const near = new Map((tabViews(view) || []).filter((list) => list.winRate).flatMap((list) => (state.scan ? rowsFor(list) : [])).map((row) => [row.ticker, row]));
+    zoneNews.render(dom.winRate, [...near.values()].filter((row) => matchesQuery(row, state.query)), state.scan ? state.scan.scanned_at : null);
+    return;
+  }
   if (!show && !line) return;
   if (view.channelWinRate) {
     const hidden = new Set(rows().filter((row) => !smallCapPbOk(row)).map((row) => row.ticker));   // the small-cap rule of the section
@@ -500,9 +530,13 @@ function renderPickBar(view, visible) {
 
 function renderList() {
   const view = currentView();
+  if (view.winRate && state.scan) zoneNews.ensure(state.scan.scanned_at);   // Near PV / SPV Zone: the News Flag column
   renderFilters(view);
   const inView = state.scan ? rowsFor(view) : [];
-  const visible = sortRows(inView.filter((row) => matchesQuery(row, state.query)), state.sort);
+  const searched = inView.filter((row) => matchesQuery(row, state.query));
+  const columnFilters = columnFiltersOf(view);
+  const filtering = Object.keys(columnFilters).length > 0;
+  const visible = sortRows(filterRows(searched, view.columns, columnFilters), state.sort);
   dom.listTitle.textContent = view.label;
   // "About" holds what the list shows; a problem with the scan is a warning that is always on screen.
   const about = view.hintOf ? view.hintOf() : view.hint;
@@ -521,7 +555,7 @@ function renderList() {
   renderListTabs(view);
   emaRibbon.renderBar(dom.myStocks, view, rows(), state.scan ? state.scan.data_date : null);
   renderZoneWinRate(view);
-  const shown = state.query.trim() ? `${visible.length} of ${inView.length}` : String(inView.length);
+  const shown = state.query.trim() || filtering ? `${visible.length} of ${inView.length}` : String(inView.length);
   dom.listCount.textContent = state.scan ? `· ${shown} stock${inView.length === 1 ? "" : "s"}` : "";
   renderSortSelect(view);
   const pick = canPick(view) ? pickColumn(view) : null;
@@ -531,6 +565,13 @@ function renderList() {
     rows: visible, columns: pick ? [pick, ...view.columns] : view.columns, sort: state.sort, selected: state.selected,
     onSort: (key) => setState({ sort: { key, dir: state.sort.key === key && state.sort.dir === "desc" ? "asc" : "desc" } }),
     onSelect: (row) => openStock(row.ticker),
+    filter: view.columnFilters ? {
+      isUsed: (key) => Boolean(columnFilters[key]),
+      open: (button, column) => openColumnMenu(button, column, {
+        rows: filterRows(searched, view.columns, columnFilters, column.key), filter: columnFilters[column.key],
+        onApply: (filter) => setColumnFilter(view, column.key, filter), onSort: (dir) => setState({ sort: { key: column.key, dir } }),
+      }),
+    } : null,
   });
   let empty = "";
   if (!state.scan) empty = "Nothing to show yet. Run a scan first, or search for a single stock above.";
@@ -538,10 +579,11 @@ function renderList() {
     const group = state.capFilter === NO_FILTER ? "" : ` (${state.capFilter} cap)`;
     empty = `No stocks in "${view.label}"${group} for ${formatDate(state.scan.data_date, true)}.${emaRibbon.filtering(view) ? ' "My stocks only" is ticked: none of your stocks is on this list.' : ""}`;
   }
+  else if (!visible.length && filtering && searched.length) empty = "No stock passes the column filters. Change or remove one above.";
   else if (!visible.length) empty = `No match for "${state.query.trim()}" in this list. Press Enter to open it directly.`;
   dom.listEmpty.textContent = empty;
   dom.listEmpty.hidden = !empty;
-  dom.table.hidden = Boolean(empty);
+  dom.table.hidden = Boolean(empty) && !(filtering && searched.length);   // the headers stay, to change their filters
   dom.cards.hidden = Boolean(empty);
 }
 
@@ -642,7 +684,7 @@ async function openStock(symbol, opener = null) {
     // opened from the 2-hour Ascending list: the daily swings are left out
     // the liquidity sweep fields live in the scan row, not in the detail the server builds from the bars
     const scanRow = rows().find((row) => row.ticker === detail.summary.ticker);
-    detailCleanup = renderDetail(dom.detail, { ...detail, summary: { ...sweepFields(scanRow), ...detail.summary } }, { hiddenTabs: HIDDEN_DETAIL_TABS[state.viewId] || [], twoHourChannel: state.viewId === ASCENDING_VIEW_ID, descChannel: DESC_CHANNEL_VIEW_IDS.includes(state.viewId) });
+    detailCleanup = renderDetail(dom.detail, { ...detail, summary: { ...sweepFields(scanRow), ...detail.summary } }, { hiddenTabs: HIDDEN_DETAIL_TABS[state.viewId] || [], twoHourChannel: state.viewId === ASCENDING_VIEW_ID, descChannel: DESC_CHANNEL_VIEW_IDS.includes(state.viewId), getNews: getStockNews });
     setState({ selected: detail.summary.ticker });
     history.replaceState(null, "", `#${encodeURIComponent(detail.summary.ticker)}`);  // bookmarkable
   } catch (error) {

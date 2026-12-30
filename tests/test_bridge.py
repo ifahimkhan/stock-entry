@@ -42,6 +42,7 @@ def settings(tmp_path: Path) -> Settings:
                    fundamentals_path=tmp_path / "data" / "fundamentals.json",
                    zone_trades_path=tmp_path / "data" / "zone_entry_trades.csv",
                    mri_zone_trades_path=tmp_path / "data" / "mri_zone_trades.csv",
+                   zone_news_path=tmp_path / "data" / "zone_news.json",
                    mri_zone_weekly_trades_path=tmp_path / "data" / "mri_zone_weekly_trades.csv",
                    desc_channel_trades_path=tmp_path / "data" / "desc_channel_trades.csv",
                    ema_ribbon_trades_path=tmp_path / "data" / "ema_ribbon_trades.csv",
