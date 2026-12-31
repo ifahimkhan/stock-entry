@@ -1,9 +1,1126 @@
 {
- "fetched_at": "2026-12-30T16:35:59",
- "stocks": 146,
- "failed": 1,
- "feeds": 148,
+ "fetched_at": "2026-12-31T16:33:07",
+ "stocks": 102,
+ "failed": 0,
+ "feeds": 104,
  "items": [
+  {
+   "ticker": "ELECON.NS",
+   "title": "Financial Results/Other business matters",
+   "points": [
+    "Meeting Date: 13-Jan-2027"
+   ],
+   "source": "NSE filing",
+   "kind": "NSE filing",
+   "link": "https://nsearchives.nseindia.com/corporate/ELECON_31122026162415_IntimationBM31122026.pdf",
+   "published_at": "2026-12-31T16:28",
+   "tone": "Neutral",
+   "topic": "Results"
+  },
+  {
+   "ticker": "IBULLSLTD.NS",
+   "title": "Closure of Trading Window",
+   "points": [
+    "Subject: Trading Window-XBRL"
+   ],
+   "source": "NSE filing",
+   "kind": "NSE filing",
+   "link": "https://nsearchives.nseindia.in/corporate/xbrl/CLOSURE_TRADING_WINDOW_5135_WebXMLFile_20261231_161954397.xml",
+   "published_at": "2026-12-31T16:19",
+   "tone": "Neutral",
+   "topic": "Routine filing"
+  },
+  {
+   "ticker": "IBULLSLTD.NS",
+   "title": "The Trading Window closure pursuant to SEBI (Prohibition of Insider Trading) Regulations, 2015",
+   "points": [
+    "Subject: Trading Window"
+   ],
+   "source": "NSE filing",
+   "kind": "NSE filing",
+   "link": "https://nsearchives.nseindia.in/corporate/YAARI_31122026161330_IBL_Intimation.pdf",
+   "published_at": "2026-12-31T16:14",
+   "tone": "Neutral",
+   "topic": "Routine filing"
+  },
+  {
+   "ticker": "ELECON.NS",
+   "title": "Closure of Trading Window",
+   "points": [
+    "Subject: Trading Window-XBRL"
+   ],
+   "source": "NSE filing",
+   "kind": "NSE filing",
+   "link": "https://nsearchives.nseindia.in/corporate/xbrl/CLOSURE_TRADING_WINDOW_133_WebXMLFile_20261231_161005513.xml",
+   "published_at": "2026-12-31T16:10",
+   "tone": "Neutral",
+   "topic": "Routine filing"
+  },
+  {
+   "ticker": "ELECON.NS",
+   "title": "The Trading Window closure pursuant to SEBI (Prohibition of Insider Trading) Regulations, 2015",
+   "points": [
+    "Subject: Trading Window"
+   ],
+   "source": "NSE filing",
+   "kind": "NSE filing",
+   "link": "https://nsearchives.nseindia.in/corporate/ELECON_31122026160558_ClosureofTradingWindow31122026.pdf",
+   "published_at": "2026-12-31T16:07",
+   "tone": "Neutral",
+   "topic": "Routine filing"
+  },
+  {
+   "ticker": "MATRIMONY.NS",
+   "title": "Resignation of Director/KMP/SMP",
+   "points": [
+    "Subject: Resignation of Director/KMP/SMP"
+   ],
+   "source": "NSE filing",
+   "kind": "NSE filing",
+   "link": "https://nsearchives.nseindia.in/corporate/MATRIMONY_ROID_106559_KMP_Doc.zip",
+   "published_at": "2026-12-31T15:43",
+   "tone": "Negative",
+   "topic": "Management and board"
+  },
+  {
+   "ticker": "MATRIMONY.NS",
+   "title": "Change in Directors/KMP/SMP/Auditor/RTA",
+   "points": [
+    "Subject: Change in Directors/KMP/SMP/Auditor/RTA"
+   ],
+   "source": "NSE filing",
+   "kind": "NSE filing",
+   "link": "https://nsearchives.nseindia.in/corporate/xbrl/CIM_15475_WebXMLFile_20261231_154336908.xml",
+   "published_at": "2026-12-31T15:43",
+   "tone": "Neutral",
+   "topic": "Management and board"
+  },
+  {
+   "ticker": "MATRIMONY.NS",
+   "title": "Resignation of Mr Kiran Vijayakumar as Other of the company w.e.f. December 31, 2026",
+   "points": [
+    "Subject: Resignation"
+   ],
+   "source": "NSE filing",
+   "kind": "NSE filing",
+   "link": "https://nsearchives.nseindia.in/corporate/MATRIMONY_31122026151121_NSEChangeinManagement31Dec26.pdf",
+   "published_at": "2026-12-31T15:12",
+   "tone": "Negative",
+   "topic": "Management and board"
+  },
+  {
+   "ticker": "DATAMATICS.NS",
+   "title": "Closure of Trading Window",
+   "points": [
+    "Subject: Trading Window-XBRL"
+   ],
+   "source": "NSE filing",
+   "kind": "NSE filing",
+   "link": "https://nsearchives.nseindia.in/corporate/xbrl/CLOSURE_TRADING_WINDOW_2190_WebXMLFile_20261231_143625155.xml",
+   "published_at": "2026-12-31T14:36",
+   "tone": "Neutral",
+   "topic": "Routine filing"
+  },
+  {
+   "ticker": "DATAMATICS.NS",
+   "title": "The Trading Window closure pursuant to SEBI (Prohibition of Insider Trading) Regulations, 2015",
+   "points": [
+    "Subject: Trading Window"
+   ],
+   "source": "NSE filing",
+   "kind": "NSE filing",
+   "link": "https://nsearchives.nseindia.in/corporate/DGSL_31122026142531_TradingWindowClosureIntimation31122026Uploaded.pdf",
+   "published_at": "2026-12-31T14:26",
+   "tone": "Neutral",
+   "topic": "Routine filing"
+  },
+  {
+   "ticker": "GPIL.NS",
+   "title": "Key licenses/regulatory approvals (Sub-para 12-Para B)",
+   "points": [
+    "Subject: Key licenses/regulatory approvals (Sub-para 12-Para B)"
+   ],
+   "source": "NSE filing",
+   "kind": "NSE filing",
+   "link": "https://nsearchives.nseindia.in/corporate/xbrl/REG30_PARA_B_2397_WebXMLFile_20261231_134710793.xml",
+   "published_at": "2026-12-31T13:47",
+   "tone": "Neutral",
+   "topic": "Other"
+  },
+  {
+   "ticker": "BAJAJCON.NS",
+   "title": "Closure of Trading Window",
+   "points": [
+    "Subject: Trading Window-XBRL"
+   ],
+   "source": "NSE filing",
+   "kind": "NSE filing",
+   "link": "https://nsearchives.nseindia.in/corporate/xbrl/CLOSURE_TRADING_WINDOW_3438_WebXMLFile_20261231_134111144.xml",
+   "published_at": "2026-12-31T13:41",
+   "tone": "Neutral",
+   "topic": "Routine filing"
+  },
+  {
+   "ticker": "QUESS.NS",
+   "title": "Action(s) taken or orders passed (sub-para 20)",
+   "points": [
+    "Subject: Actions initiated/taken or orders passed-XBRL"
+   ],
+   "source": "NSE filing",
+   "kind": "NSE filing",
+   "link": "https://nsearchives.nseindia.in/corporate/xbrl/AIATOP_14019_WebXMLFile_20261231_133719630.xml",
+   "published_at": "2026-12-31T13:37",
+   "tone": "Neutral",
+   "topic": "Orders and deals"
+  },
+  {
+   "ticker": "GPIL.NS",
+   "title": "Granting/withdrawal/surrender/cancellation/suspension of key licenses/ regulatory approvals",
+   "points": [
+    "Subject: Granting/withdrawal/surrender/cancellation/suspension of key licenses/ regulatory approvals"
+   ],
+   "source": "NSE filing",
+   "kind": "NSE filing",
+   "link": "https://nsearchives.nseindia.in/corporate/GPIL_31122026133045_GPILNSEBSEWATERAPPROVAL31122026.pdf",
+   "published_at": "2026-12-31T13:35",
+   "tone": "Neutral",
+   "topic": "Other"
+  },
+  {
+   "ticker": "GPIL.NS",
+   "title": "Updates regarding Contact Details under Regulation 30 (5) of SEBI (Listing Obligations and Disclosure Requirements) Regulations, 2015",
+   "points": [
+    "Subject: General Updates"
+   ],
+   "source": "NSE filing",
+   "kind": "NSE filing",
+   "link": "https://nsearchives.nseindia.in/corporate/GPIL_31122026133501_GPILNSEBSEMAILIDUPDATION31122026.pdf",
+   "published_at": "2026-12-31T13:35",
+   "tone": "Neutral",
+   "topic": "Other"
+  },
+  {
+   "ticker": "GPIL.NS",
+   "title": "Intimation for Change in domain name of Website and E-mail ID of the Company for the purpose of investor relations & grievance related communication",
+   "points": [
+    "Subject: General Updates"
+   ],
+   "source": "NSE filing",
+   "kind": "NSE filing",
+   "link": "https://nsearchives.nseindia.in/corporate/GPIL_31122026132907_GPILNSEBSEWEBSITEUPDATE.pdf",
+   "published_at": "2026-12-31T13:35",
+   "tone": "Neutral",
+   "topic": "Other"
+  },
+  {
+   "ticker": "QUESS.NS",
+   "title": "The order passed by Dispute Resolution Panel",
+   "points": [
+    "Subject: Action(s) taken or orders passed"
+   ],
+   "source": "NSE filing",
+   "kind": "NSE filing",
+   "link": "https://nsearchives.nseindia.in/corporate/Quesscorp_31122026133440_SE_DRPDirection_30122026_.pdf",
+   "published_at": "2026-12-31T13:35",
+   "tone": "Neutral",
+   "topic": "Orders and deals"
+  },
+  {
+   "ticker": "KROSS.NS",
+   "title": "Analyst / Institutional Investor Meeting on 13 January 2027 and Plant Visit",
+   "points": [
+    "Subject: Analysts/Institutional Investor Meet/Con. Call Updates"
+   ],
+   "source": "NSE filing",
+   "kind": "NSE filing",
+   "link": "https://nsearchives.nseindia.in/corporate/8910457293_31122026133226_Reg_30_plantvisit_13012027.pdf",
+   "published_at": "2026-12-31T13:33",
+   "tone": "Neutral",
+   "topic": "Routine filing"
+  },
+  {
+   "ticker": "POLYPLEX.NS",
+   "title": "Closure of Trading Window",
+   "points": [
+    "Subject: Trading Window-XBRL"
+   ],
+   "source": "NSE filing",
+   "kind": "NSE filing",
+   "link": "https://nsearchives.nseindia.in/corporate/xbrl/CLOSURE_TRADING_WINDOW_718_WebXMLFile_20261231_123305334.xml",
+   "published_at": "2026-12-31T12:33",
+   "tone": "Neutral",
+   "topic": "Routine filing"
+  },
+  {
+   "ticker": "BAJAJCON.NS",
+   "title": "The Trading Window closure pursuant to SEBI (Prohibition of Insider Trading) Regulations, 2015",
+   "points": [
+    "Subject: Trading Window"
+   ],
+   "source": "NSE filing",
+   "kind": "NSE filing",
+   "link": "https://nsearchives.nseindia.in/corporate/BAJAJCON_31122026122909_SE_Closure_of_Trading_Window.pdf",
+   "published_at": "2026-12-31T12:30",
+   "tone": "Neutral",
+   "topic": "Routine filing"
+  },
+  {
+   "ticker": "POLYPLEX.NS",
+   "title": "The Trading Window closure pursuant to SEBI (Prohibition of Insider Trading) Regulations, 2015",
+   "points": [
+    "Subject: Trading Window"
+   ],
+   "source": "NSE filing",
+   "kind": "NSE filing",
+   "link": "https://nsearchives.nseindia.in/corporate/POLYPLEX_31122026121454_Trading_Window_Closure_Q3_2027_signed.pdf",
+   "published_at": "2026-12-31T12:17",
+   "tone": "Neutral",
+   "topic": "Routine filing"
+  },
+  {
+   "ticker": "FDC.NS",
+   "title": "FDC Limited has informed regarding Disclosure of material issue",
+   "points": [
+    "Subject: Disclosure of material issue"
+   ],
+   "source": "NSE filing",
+   "kind": "NSE filing",
+   "link": "https://nsearchives.nseindia.in/corporate/FDC_31122026114133_Reg_30_Intimation_of_tax_penalty_31122026_S.pdf",
+   "published_at": "2026-12-31T11:41",
+   "tone": "Neutral",
+   "topic": "Other"
+  },
+  {
+   "ticker": "DABUR.NS",
+   "title": "Action(s) taken or orders passed (sub-para 20)",
+   "points": [
+    "Subject: Actions initiated/taken or orders passed-XBRL"
+   ],
+   "source": "NSE filing",
+   "kind": "NSE filing",
+   "link": "https://nsearchives.nseindia.in/corporate/xbrl/AIATOP_787_WebXMLFile_20261231_112459431.xml",
+   "published_at": "2026-12-31T11:25",
+   "tone": "Neutral",
+   "topic": "Orders and deals"
+  },
+  {
+   "ticker": "KIRLOSIND.NS",
+   "title": "Update of material subsidiary",
+   "points": [
+    "Subject: Updates"
+   ],
+   "source": "NSE filing",
+   "kind": "NSE filing",
+   "link": "https://nsearchives.nseindia.in/corporate/KIRLOSIND_31122026110707_Intimation.pdf",
+   "published_at": "2026-12-31T11:08",
+   "tone": "Neutral",
+   "topic": "Other"
+  },
+  {
+   "ticker": "INFY.NS",
+   "title": "Market in 2026: Infosys, TCS, ITC and HDFC Bank struggle as BSE, BEL shine",
+   "points": [
+    "Nifty stocks had mixed fortunes in 2026, with Infosys, TCS, ITC and HDFC Bank struggling while BSE, BEL, JSW Steel and Eicher Motors delivered positive returns."
+   ],
+   "source": "CNBCTV18",
+   "kind": "Press",
+   "link": "https://www.cnbctv18.com/market/nifty-2026-infosys-tcs-itc-bse-bel-eicher-motors-stock-performance-20063568.htm",
+   "published_at": "2026-12-31T08:08",
+   "tone": "Neutral",
+   "topic": "Price move"
+  },
+  {
+   "ticker": "ANTHEM.NS",
+   "title": "Anthem Biosciences Ltd IPO",
+   "points": [
+    "Get Anthem Biosciences Ltd IPO details, lot size and news on ET Now.",
+    "Find IPO Open Date, Listing Price, Allotment, Live Subscription, Grey Market Premium GMP, Analysis, Review and more.",
+    "Stay Tuned and ..."
+   ],
+   "source": "ET Now",
+   "kind": "Press",
+   "link": "https://www.etnownews.com/markets/ipo/anthem-biosciences-ltd-ipodetail-33976",
+   "published_at": "2026-12-31T08:04",
+   "tone": "Neutral",
+   "topic": "Other"
+  },
+  {
+   "ticker": "POLYCAB.NS",
+   "title": "Purpose will define why consumers connect with brands in 2027: Polycab India’s Shwetal Basu",
+   "points": [
+    "Mumbai: Consumers are becoming more informed, discerning and value-conscious, seeking not just superior products but brands they can trust and ..."
+   ],
+   "source": "MediaNews4U",
+   "kind": "Press",
+   "link": "https://www.medianews4u.com/purpose-will-define-why-consumers-connect-with-brands-in-2027-polycab-indias-shwetal-basu/",
+   "published_at": "2026-12-31T07:35",
+   "tone": "Neutral",
+   "topic": "Other"
+  },
+  {
+   "ticker": "INFY.NS",
+   "title": "TCS, Wipro, Infosys: How IT shares performed in 2026 and what lies ahead?",
+   "points": [
+    "The February 2026 launch of Anthropic's AI plug-ins intensified these concerns and triggered a sharp selloff in Indian IT shares."
+   ],
+   "source": "Business Today",
+   "kind": "Press",
+   "link": "https://www.businesstoday.in/markets/stocks/story/tcs-wipro-infosys-how-it-shares-performed-in-2026-and-what-lies-ahead-576608-2026-12-31",
+   "published_at": "2026-12-31T07:17",
+   "tone": "Negative",
+   "topic": "Price move"
+  },
+  {
+   "ticker": "GPIL.NS",
+   "title": "Godawari Power gets Chhattisgarh nod to draw water for proposed integrated steel plant",
+   "points": [
+    "Godawari Power & Ispat secures Chhattisgarh government approval to withdraw surface water for its proposed integrated steel plant in Raipur district."
+   ],
+   "source": "CNBCTV18",
+   "kind": "Press",
+   "link": "https://www.cnbctv18.com/market/godawari-power-gets-chhattisgarh-nod-to-draw-water-for-proposed-integrated-steel-plant-20063530.htm",
+   "published_at": "2026-12-31T07:11",
+   "tone": "Positive",
+   "topic": "Other"
+  },
+  {
+   "ticker": "GPIL.NS",
+   "title": "Godawari Power gets Chhattisgarh water approval for steel plant",
+   "points": [
+    "Godawari Power & Ispat has secured Chhattisgarh government approval to withdraw surface water from Somnath Anicut/Ghughwa Reservoir for its proposed integrated steel plant in Raipur district.",
+    "This ..."
+   ],
+   "source": "askfuzz.ai",
+   "kind": "Press",
+   "link": "https://askfuzz.ai/discover/news/companies/godawari-power-gets-chhattisgarh-water-approval-for-steel-plant",
+   "published_at": "2026-12-31T07:11",
+   "tone": "Positive",
+   "topic": "Other"
+  },
+  {
+   "ticker": "INFY.NS",
+   "title": "Infosys Salary Hike 2026: Employees Get 3-6% Raises Ahead of New Year, Top Performers Receive Double-Digit Increases: Report",
+   "points": [
+    "Infosys has reportedly rolled out 3%–6% salary hikes for most eligible employees ahead of New Year, while select junior staff and top performers are receiving double-digit increases., Companies, Times ..."
+   ],
+   "source": "Times Now",
+   "kind": "Press",
+   "link": "https://www.timesnownews.com/business-economy/companies/infosys-salary-hike-2026-employees-get-3-6-raises-ahead-of-new-year-top-performers-receive-double-digit-increases-report-article-156743916",
+   "published_at": "2026-12-31T05:59",
+   "tone": "Neutral",
+   "topic": "Other"
+  },
+  {
+   "ticker": "GPIL.NS",
+   "title": "Godawari Power & Ispat (NSE:GPIL) Receives Crucial Water Withdrawal Approval for New Steel Plant",
+   "points": [
+    "The disclosure was filed with both BSE (scrip code 532734) and NSE (ticker: GPIL) under Regulation 30 of SEBI Listing Obligations and Disclosure Requirements Regulations, 2015."
+   ],
+   "source": "Kalkine Media",
+   "kind": "Press",
+   "link": "https://kalkinemedia.com/in/news/announcements/godawari-power-ispat-nsegpil-receives-crucial-water-withdrawal-approval-for-new-steel-plant",
+   "published_at": "2026-12-31T05:35",
+   "tone": "Positive",
+   "topic": "Other"
+  },
+  {
+   "ticker": "INFY.NS",
+   "title": "Infosys changes salary structure, some employees may get higher PF and gratuity",
+   "points": [
+    "Infosys is revising its employee salary structure to align with the government's new labour codes.",
+    "The changes may improve retirement benefits for some while reshaping FY27 increment decisions."
+   ],
+   "source": "India Today",
+   "kind": "Press",
+   "link": "https://www.indiatoday.in/technology/news/story/infosys-revises-employee-pay-structure-higher-pf-and-gratuity-benefits-likely-for-some-3072485-2026-12-31",
+   "published_at": "2026-12-31T05:13",
+   "tone": "Neutral",
+   "topic": "Other"
+  },
+  {
+   "ticker": "POLYCAB.NS",
+   "title": "Polycab Shares Jump as Trump’s Copper Tariff Lifts Prices",
+   "points": [
+    "Polycab shares jumped up to 11% to Rs 7,487 on 31 December as a new US copper tariff sent global copper prices sharply higher."
+   ],
+   "source": "EquityPandit",
+   "kind": "Press",
+   "link": "https://www.equitypandit.com/polycab-shares-jump-as-trumps-copper-tariff-lifts-prices/",
+   "published_at": "2026-12-31T05:04",
+   "tone": "Positive",
+   "topic": "Price move"
+  },
+  {
+   "ticker": "BLUESTARCO.NS",
+   "title": "Voltas, Blue Star, Syrma SGS fall up to 6% on copper surge",
+   "points": [
+    "Shares of leading Indian air-conditioner, consumer durables, and electronics manufacturing companies fell sharply on the final trading day of 2026 after a sudden policy shock from Washington sent ..."
+   ],
+   "source": "Newspoint on MSN",
+   "kind": "Press",
+   "link": "https://www.msn.com/en-in/news/other/voltas-blue-star-syrma-sgs-fall-up-to-6-on-copper-surge/ar-AA2kFHfe",
+   "published_at": "2026-12-31T05:03",
+   "tone": "Negative",
+   "topic": "Price move"
+  },
+  {
+   "ticker": "HAVELLS.NS",
+   "title": "Polycab India vs KEI Industries vs Havells India vs RR Kabel vs Finolex Cables: Best cable stocks to buy? Target, SL",
+   "points": [
+    "Polycab India vs KEI Industries vs Havells India vs RR Kabel vs Finolex Cables: Experts believe RR Kabel offers the strongest balance between reasonable multiples and high capital efficiency ..."
+   ],
+   "source": "Mint",
+   "kind": "Press",
+   "link": "https://www.livemint.com/market/stock-market-news/polycab-india-vs-kei-industries-vs-havells-india-vs-rr-kabel-vs-finolex-cables-best-cable-stocks-to-buy-target-sl-11798699100523.html",
+   "published_at": "2026-12-31T05:01",
+   "tone": "Neutral",
+   "topic": "Price move"
+  },
+  {
+   "ticker": "POLYCAB.NS",
+   "title": "Polycab share price jumps 11% despite 13% copper surge: Here's why",
+   "points": [
+    "On the final trading session of 2026, a policy order signed in Washington sparked an explosive buying frenzy on Dalal Street.",
+    "Shares of Polycab India, the country’s largest electrical wire and cable ..."
+   ],
+   "source": "Newspoint on MSN",
+   "kind": "Press",
+   "link": "https://www.msn.com/en-in/news/other/polycab-share-price-jumps-11-despite-13-copper-surge-heres-why/ar-AA2kEO4K",
+   "published_at": "2026-12-31T05:01",
+   "tone": "Positive",
+   "topic": "Price move"
+  },
+  {
+   "ticker": "POLYCAB.NS",
+   "title": "Polycab India vs KEI Industries vs Havells India vs RR Kabel vs Finolex Cables: Best cable stocks to buy? Target, SL",
+   "points": [
+    "Polycab India vs KEI Industries vs Havells India vs RR Kabel vs Finolex Cables: Experts believe RR Kabel offers the strongest balance between reasonable multiples and high capital efficiency ..."
+   ],
+   "source": "Mint",
+   "kind": "Press",
+   "link": "https://www.livemint.com/market/stock-market-news/polycab-india-vs-kei-industries-vs-havells-india-vs-rr-kabel-vs-finolex-cables-best-cable-stocks-to-buy-target-sl-11798699100523.html",
+   "published_at": "2026-12-31T05:01",
+   "tone": "Neutral",
+   "topic": "Price move"
+  },
+  {
+   "ticker": "BAJAJCON.NS",
+   "title": "Bajaj Consumer Care (NSE:BAJAJCON) Announces Trading Window Closure Starting January 1, 2027",
+   "points": [
+    "The trading window closure is effective from January 1, 2027, and applies to all designated persons as per the company’s Code of Conduct for Regulating, Monitoring and Reporting of Trading by Insiders ..."
+   ],
+   "source": "Kalkine Media",
+   "kind": "Press",
+   "link": "https://kalkinemedia.com/in/news/announcements/bajaj-consumer-care-nsebajajcon-announces-trading-window-closure-starting-january-1-2027",
+   "published_at": "2026-12-31T04:30",
+   "tone": "Neutral",
+   "topic": "Routine filing"
+  },
+  {
+   "ticker": "BAJAJCON.NS",
+   "title": "Bajaj Consumer Care (NSE:BAJAJCON) Announces Trading Window Closure Starting January 1, 2027: Details and Implications",
+   "points": [
+    "On December 31, 2026, Bajaj Consumer Care Limited NSE:BAJAJCON BAJAJCON (NSE:BAJAJCON) informed stock exchanges that its trading window for transactions involving company securities will be closed for ..."
+   ],
+   "source": "Kalkine Media",
+   "kind": "Press",
+   "link": "https://kalkinemedia.com/in/news/announcements/bajaj-consumer-care-nsebajajcon-announces-trading-window-closure-starting-january-1-2027-details-and-implications",
+   "published_at": "2026-12-31T04:30",
+   "tone": "Neutral",
+   "topic": "Routine filing"
+  },
+  {
+   "ticker": "POLYCAB.NS",
+   "title": "Why Hindustan Copper, Polycab India, KEI Industries shares are rising today? Explained",
+   "points": [
+    "On Thursday, Hindustan Copper shares were up 8.48% at ₹377.55 on the NSE.",
+    "Polycab India shares gained 7.96% to ₹7,286.50, while KEI Industries advanced 6.47% to ₹3,677.90."
+   ],
+   "source": "Mint",
+   "kind": "Press",
+   "link": "https://www.livemint.com/market/stock-market-news/why-hindustan-copper-polycab-india-kei-industries-shares-are-rising-today-explained-11798697554300.html",
+   "published_at": "2026-12-31T04:20",
+   "tone": "Positive",
+   "topic": "Price move"
+  },
+  {
+   "ticker": "POLYPLEX.NS",
+   "title": "Polyplex Corporation (NSE:POLYPLEX) Trading Window Closed Ahead of Q3 FY27 Results Announcement",
+   "points": [
+    "On 31 December 2026, Polyplex Corporation NSE:POLYPLEX POLYPLEX (NSE:POLYPLEX) notified BSE and NSE that its trading window for transactions involving company securities will be closed starting 1 ..."
+   ],
+   "source": "Kalkine Media",
+   "kind": "Press",
+   "link": "https://kalkinemedia.com/in/news/announcements/polyplex-corporation-nsepolyplex-trading-window-closed-ahead-of-q3-fy27-results-announcement",
+   "published_at": "2026-12-31T04:17",
+   "tone": "Neutral",
+   "topic": "Routine filing"
+  },
+  {
+   "ticker": "INFY.NS",
+   "title": "New Infosys Gratuity Policy from 1 January 2027: How will employees' benefits change? All details here",
+   "points": [
+    "Infosys will revise gratuity calculations from January 1, 2027, using wages equal to 50% of fixed gross pay rather than basic salary.",
+    "The change could increase gratuity benefits while keeping fixed ..."
+   ],
+   "source": "Mint",
+   "kind": "Press",
+   "link": "https://www.livemint.com/companies/news/new-infosys-gratuity-policy-from-jan-1-2027-how-employees-benefits-will-change-all-details-here-11798697106186.html",
+   "published_at": "2026-12-31T04:13",
+   "tone": "Neutral",
+   "topic": "Other"
+  },
+  {
+   "ticker": "EICHERMOT.NS",
+   "title": "Analysts suggest buying ICICI Lombard, Cholamandalam Finance, Eicher Motors, Indian Hotels & Tata Consumer",
+   "points": [
+    "On Thursday, market tech analysts Somil Mehta, Shivangi Sarda, Jay Thakkar and Sacchitanand Uttekar recommended these stocks for the short term."
+   ],
+   "source": "CNBCTV18",
+   "kind": "Press",
+   "link": "https://www.cnbctv18.com/access/exclusive/tata-consumer-bajaj-auto-sbi-laurus-labs-top-stock-picks-buy-sell-20063384.htm",
+   "published_at": "2026-12-31T04:12",
+   "tone": "Neutral",
+   "topic": "Price move"
+  },
+  {
+   "ticker": "TDPOWERSYS.NS",
+   "title": "TD Power Systems Ltd Sees Sharp Open Interest Surge Amidst Weak Price Action",
+   "points": [
+    "TD Power Systems Ltd, a small-cap player in the Heavy Electrical Equipment sector, has witnessed a significant surge in open interest in its derivatives ..."
+   ],
+   "source": "marketsmojo",
+   "kind": "Press",
+   "link": "https://www.marketsmojo.com/news/stocks-in-action/td-power-systems-ltd-sees-sharp-open-interest-surge-amidst-weak-price-action-4312273",
+   "published_at": "2026-12-31T04:00",
+   "tone": "Positive",
+   "topic": "Price move"
+  },
+  {
+   "ticker": "EICHERMOT.NS",
+   "title": "Eicher Motors Q4 results",
+   "points": [
+    "Analysts in an ETNow poll had projected a net profit of Rs 410 crore."
+   ],
+   "source": "The Economic Times",
+   "kind": "Press",
+   "link": "https://economictimes.indiatimes.com/markets/eicher-motors-q4-results",
+   "published_at": "2026-12-31T03:45",
+   "tone": "Neutral",
+   "topic": "Results"
+  },
+  {
+   "ticker": "BLUESTARCO.NS",
+   "title": "Voltas, Blue Star, LG Electronics shares fall up to 6% on Thursday; here's why",
+   "points": [
+    "Voltas shares fell as much as 6% in intraday trade, while Syrma SGS Technology declined nearly 6%.",
+    "Blue Star shares dropped more than 5%, and LG Electronics India was down over 1%."
+   ],
+   "source": "CNBCTV18",
+   "kind": "Press",
+   "link": "https://www.cnbctv18.com/market/voltas-blue-star-syrma-sgs-lg-electronics-share-price-copper-prices-jump-us-tariffs-january-1-input-costs-implications-20063267.htm",
+   "published_at": "2026-12-31T03:41",
+   "tone": "Negative",
+   "topic": "Price move"
+  },
+  {
+   "ticker": "BLUESTARCO.NS",
+   "title": "Voltas, Blue Star shares tumble up to 5% as copper prices surge on US tariff move",
+   "points": [
+    "Copper prices surged after the US announced a 15% import duty on specified refined copper products, effective January 1, 2027."
+   ],
+   "source": "Business Today",
+   "kind": "Press",
+   "link": "https://www.businesstoday.in/markets/stocks/story/voltas-blue-star-shares-tumble-up-to-5-as-copper-prices-surge-on-us-tariff-move-576543-2026-12-31",
+   "published_at": "2026-12-31T03:35",
+   "tone": "Positive",
+   "topic": "Price move"
+  },
+  {
+   "ticker": "POLYCAB.NS",
+   "title": "Why Are Polycab India, KEI Industries, RR Kabel and Other Cable Stocks Rallying Up to 11% Today?",
+   "points": [
+    "Wire and cable stocks rose up to 11% as copper prices surged due to new US tariffs, boosting revenue expectations and near-term demand."
+   ],
+   "source": "Trade Brains",
+   "kind": "Press",
+   "link": "https://tradebrains.in/indian-markets/why-are-polycab-india-kei-industries-rr-kabel-and-other-cable-stocks-rallying-up-to-11-today-12968142",
+   "published_at": "2026-12-31T03:30",
+   "tone": "Positive",
+   "topic": "Price move"
+  },
+  {
+   "ticker": "IOLCP.NS",
+   "title": "IOL Chemicals gets Brazil's ANVISA nod for six more APIs",
+   "points": [
+    "Brazil's ANVISA has approved six more APIs for IOL Chemicals, taking the company's total approved products to 18.",
+    "The revised GMP certificate now covers the Barnala facility and remains valid until ..."
+   ],
+   "source": "chemicals.economictimes.indiatimes",
+   "kind": "Press",
+   "link": "https://chemicals.economictimes.indiatimes.com/news/petrochemicals/iol-chemicals-gets-brazils-anvisa-nod-for-six-more-apis/137176569",
+   "published_at": "2026-12-31T03:12",
+   "tone": "Positive",
+   "topic": "Other"
+  },
+  {
+   "ticker": "TDPOWERSYS.NS",
+   "title": "TD Power Systems Ltd Sees Significant Open Interest Surge Amidst Weak Price Action",
+   "points": [
+    "TD Power Systems Ltd, a small-cap player in the Heavy Electrical Equipment sector, has witnessed a notable 16.5% surge in open interest in its derivatives ..."
+   ],
+   "source": "marketsmojo",
+   "kind": "Press",
+   "link": "https://www.marketsmojo.com/news/stocks-in-action/td-power-systems-ltd-sees-significant-open-interest-surge-amidst-weak-price-action-4312119",
+   "published_at": "2026-12-31T03:00",
+   "tone": "Positive",
+   "topic": "Price move"
+  },
+  {
+   "ticker": "POLYCAB.NS",
+   "title": "Polycab shares jump 10% as Trump's tariff move sends copper price soaring",
+   "points": [
+    "Polycab India shares rallied around 10% to an intraday high of Rs 7,393.30 on Thursday, a day after falling 5.37%, as copper prices surged on Donald Trump's 15% tariff on refined copper imports.",
+    "The ..."
+   ],
+   "source": "The Economic Times",
+   "kind": "Press",
+   "link": "https://economictimes.indiatimes.com/markets/stocks/news/polycab-shares-jump-10-as-trumps-tariff-move-sends-copper-price-soaring/articleshow/137189086.cms",
+   "published_at": "2026-12-31T02:59",
+   "tone": "Positive",
+   "topic": "Price move"
+  },
+  {
+   "ticker": "POLYCAB.NS",
+   "title": "Polycab India, Hindustan Copper, KEI Industries, RR Kabel shares rise up to 10%; here's why",
+   "points": [
+    "The development led to a rise in global copper prices.",
+    "Copper futures surged 16% immediately after the US President's announcement."
+   ],
+   "source": "Business Today",
+   "kind": "Press",
+   "link": "https://www.businesstoday.in/markets/stocks/story/polycab-india-hindustan-copper-kei-industries-rr-kabel-shares-rise-up-to-10-heres-why-576536-2026-12-31",
+   "published_at": "2026-12-31T02:54",
+   "tone": "Positive",
+   "topic": "Price move"
+  },
+  {
+   "ticker": "APARINDS.NS",
+   "title": "Why Is APAR Industries Looking to Acquire a European Conductor Manufacturer for ₹1,300 Cr?",
+   "points": [
+    "The power transmission stock is reportedly exploring a Rs 1,300 crore acquisition of a Belgian conductor manufacturer to expand its premium product portfolio and European presence."
+   ],
+   "source": "Trade Brains",
+   "kind": "Press",
+   "link": "https://tradebrains.in/indian-markets/why-is-apar-industries-looking-to-acquire-a-european-conductor-manufacturer-for-1300-cr-12880900",
+   "published_at": "2026-12-31T02:45",
+   "tone": "Positive",
+   "topic": "Orders and deals"
+  },
+  {
+   "ticker": "TDPOWERSYS.NS",
+   "title": "TD Power Systems Down 32% From Its 52-Week High: Is the Market Overlooking Its Growth Potential?",
+   "points": [
+    "This power equipment stock has corrected 32 percent despite doubling its quarterly profit, securing a Rs 2,319 crore order book and targeting 62 percent revenue growth."
+   ],
+   "source": "Trade Brains",
+   "kind": "Press",
+   "link": "https://tradebrains.in/indian-markets/td-power-systems-down-32-from-its-52-week-high-is-the-market-overlooking-its-growth-potential-12964483",
+   "published_at": "2026-12-31T01:45",
+   "tone": "Positive",
+   "topic": "Price move"
+  },
+  {
+   "ticker": "IOLCP.NS",
+   "title": "IOL Chemicals and Pharmaceuticals moves up on getting ANVISA approval for 6 additional APIs in Brazil",
+   "points": [
+    "IOL Chemicals and Pharmaceuticals has received approval from National Health Surveillance Agency (ANVISA), Brazil for six additional Active Pharmaceutical Ingredients (APIs), namely Allopurinol, ..."
+   ],
+   "source": "investmentguruindia",
+   "kind": "Press",
+   "link": "https://investmentguruindia.com/newsdetail/iol-chemicals-and-pharmaceuticals-moves-up-on-getting-anvisa-approval-for-6-additional-apis-in-brazil148076",
+   "published_at": "2026-12-31T00:07",
+   "tone": "Positive",
+   "topic": "Other"
+  },
+  {
+   "ticker": "JAMNAAUTO.NS",
+   "title": "Jamna Auto Industries Ltd Faces Technical Momentum Shift Amid Bearish Signals",
+   "points": [
+    "Jamna Auto Industries Ltd, a small-cap player in the Auto Components & Equipments sector, has experienced a notable shift in its technical momentum as of late ..."
+   ],
+   "source": "marketsmojo",
+   "kind": "Press",
+   "link": "https://www.marketsmojo.com/news/stocks-in-action/jamna-auto-industries-ltd-faces-technical-momentum-shift-amid-bearish-signals-4311276",
+   "published_at": "2026-12-31T00:04",
+   "tone": "Negative",
+   "topic": "Price move"
+  },
+  {
+   "ticker": "GPPL.NS",
+   "title": "Gujarat Pipavav Port Ltd Technical Momentum Shifts Amid Sideways Trend",
+   "points": [
+    "Gujarat Pipavav Port Ltd (stock code 557740) has experienced a notable shift in its technical momentum as its trend transitions from mildly bullish to sideways."
+   ],
+   "source": "marketsmojo",
+   "kind": "Press",
+   "link": "https://www.marketsmojo.com/news/stocks-in-action/gujarat-pipavav-port-ltd-technical-momentum-shifts-amid-sideways-trend-4311265",
+   "published_at": "2026-12-31T00:03",
+   "tone": "Positive",
+   "topic": "Price move"
+  },
+  {
+   "ticker": "SUNDRMFAST.NS",
+   "title": "Sundram Fasteners Ltd Technical Momentum Shifts Amid Sideways Trend",
+   "points": [
+    "Sundram Fasteners Ltd has experienced a notable shift in its technical momentum, transitioning from a mildly bullish stance to a sideways trend as of late ..."
+   ],
+   "source": "marketsmojo",
+   "kind": "Press",
+   "link": "https://www.marketsmojo.com/news/stocks-in-action/sundram-fasteners-ltd-technical-momentum-shifts-amid-sideways-trend-4311111",
+   "published_at": "2026-12-31T00:00",
+   "tone": "Positive",
+   "topic": "Price move"
+  },
+  {
+   "ticker": "FDC.NS",
+   "title": "Delhi HC bars J&J from using trademark similar to FDC’s Enerzal",
+   "points": [
+    "Granting an interim injunction, Justice Jyoti Singh held that J&J’s brand ERZL is phonetically deceptively similar to the mark ENERZAL and is neither a distinctive mark nor an independent creation of ..."
+   ],
+   "source": "pharma.economictimes.indiatimes",
+   "kind": "Press",
+   "link": "https://pharma.economictimes.indiatimes.com/news/pharma-industry/delhi-hc-bars-jj-from-using-trademark-similar-to-fdcs-enerzal/137185950",
+   "published_at": "2026-12-30T23:15",
+   "tone": "Neutral",
+   "topic": "Other"
+  },
+  {
+   "ticker": "MATRIMONY.NS",
+   "title": "Matrimony.com SVP Kiran Vijayakumar resigns effective Dec 31, 2026",
+   "points": [
+    "Kiran Vijayakumar resigned as Senior Vice President, Product Engineering at Matrimony.com.",
+    "Effective date of relieving is December 31, 2026.",
+    "Reason for resignation stated as pursuing new ventures."
+   ],
+   "source": "scanx",
+   "kind": "Press",
+   "link": "https://scanx.trade/stock-market-news/companies/matrimony-com-svp-kiran-vijayakumar-resigns-effective-dec-31-2026/60255824",
+   "published_at": "2026-12-30T23:13",
+   "tone": "Negative",
+   "topic": "Management and board"
+  },
+  {
+   "ticker": "DABUR.NS",
+   "title": "dabur india",
+   "points": [
+    "Get all the latest news and updates on Dabur India only on News18.com.",
+    "Read Politics news, current affairs and news headlines online on Dabur India News today."
+   ],
+   "source": "News18",
+   "kind": "Press",
+   "link": "https://www.news18.com/topics/dabur-india/",
+   "published_at": "2026-12-30T21:30",
+   "tone": "Neutral",
+   "topic": "Other"
+  },
+  {
+   "ticker": "UNITECH.NS",
+   "title": "Unitech to resume sale of unsold flats and unencumbered land after Supreme Court nod; proceeds to fund stalled projects of 15,000 homebuyers",
+   "points": [
+    "Unitech, the crisis-hit realty firm run by a government-appointed board, said it will resume selling unsold properties and land parcels free of encumbrances after the Supreme Court permitted it to do ..."
+   ],
+   "source": "Prop News Time",
+   "kind": "Press",
+   "link": "https://propnewstime.com/latestnewsstories/NDQyMTI=/unitech-to-resume-sale-of-unsold-flats-and-unencumbered-land-after-supreme-court-nod-proceeds-to-fund-stalled-projects-of-15-000-homebuyers",
+   "published_at": "2026-12-30T21:30",
+   "tone": "Neutral",
+   "topic": "Legal and penalty"
+  },
+  {
+   "ticker": "GPIL.NS",
+   "title": "Godawari-Power-and-Ispat-Ltd - Intimation-Regarding-Updated-Contact-Details-Under-Regulation-30-5-Of-SEBI-Listing-Obligations-And-Disclosure-Requirements-Regulations-2015",
+   "points": [
+    "Godawari-Power-and-Ispat-Ltd - Intimation-Regarding-Updated-Contact-Details-Under-Regulation-30-5-Of-SEBI-Listing-Obligations-And-Disclosure-Requirements-Regulations-2015 ..."
+   ],
+   "source": "Rediff Money",
+   "kind": "Press",
+   "link": "https://money.rediff.com/companies/news/godawari-power-and-ispat-ltd/532734-1798704957000",
+   "published_at": "2026-12-30T21:30",
+   "tone": "Neutral",
+   "topic": "Other"
+  },
+  {
+   "ticker": "GPIL.NS",
+   "title": "Godawari-Power-and-Ispat-Ltd - Intimation-For-Change-In-Domain-Name-Of-Website-And-E-Mail-ID-Of-The-Company-For-The-Purpose-Of-Investor-Relations-Grievance-Related-Communication",
+   "points": [
+    "Godawari-Power-and-Ispat-Ltd - Intimation-For-Change-In-Domain-Name-Of-Website-And-E-Mail-ID-Of-The-Company-For-The-Purpose-Of-Investor-Relations-Grievance-Related-Communication ..."
+   ],
+   "source": "Rediff Money",
+   "kind": "Press",
+   "link": "https://money.rediff.com/companies/news/godawari-power-and-ispat-ltd/532734-1798703619000",
+   "published_at": "2026-12-30T21:30",
+   "tone": "Neutral",
+   "topic": "Other"
+  },
+  {
+   "ticker": "PIDILITIND.NS",
+   "title": "Chemical industry needs advanced analytics, automation and trace-level detection to strengthen quality control: Experts",
+   "points": [
+    "Industry leaders from Pidilite Industries, DCM Shriram and Deepak Nitrite highlight the growing importance of sophisticated analytical technologies, digitalisation and skilled manpower in chemical man ..."
+   ],
+   "source": "Indian Chemical News",
+   "kind": "Press",
+   "link": "https://www.indianchemicalnews.com/digitization/chemical-industry-needs-advanced-analytics-automation-and-trace-level-detection-to-strengthen-quality-control-experts-33202",
+   "published_at": "2026-12-30T21:30",
+   "tone": "Neutral",
+   "topic": "Other"
+  },
+  {
+   "ticker": "BLUESTARCO.NS",
+   "title": "Voltas, Blue Star Shares Fall As Copper Rally Raises Margin Risks",
+   "points": [
+    "Voltas and Blue Star shares fell as copper prices surged after US tariff announcements, raising input-cost and margin concerns for AC makers."
+   ],
+   "source": "BW Businessworld",
+   "kind": "Press",
+   "link": "https://www.businessworld.in/article/voltas-blue-star-shares-fall-as-copper-rally-raises-margin-risks-640766",
+   "published_at": "2026-12-30T21:30",
+   "tone": "Negative",
+   "topic": "Price move"
+  },
+  {
+   "ticker": "QUESS.NS",
+   "title": "India's tech net additions fall 13.5% to 2.57 lakh in 2026; GCCs buck trend: Quess Corp",
+   "points": [
+    "IT services firms added 1.2 lakh people, down 14.3 per cent from 2025, while additions by other employers, including startups and tech teams of Indian companies, dropped by a third to 50,000.",
+    "GCCs, ..."
+   ],
+   "source": "ETHRWorld",
+   "kind": "Press",
+   "link": "https://hr.economictimes.indiatimes.com/news/industry/indias-tech-net-additions-fall-13-5-pc-to-2-57-lakh-in-2026-gccs-buck-trend-quess-corp/137160564",
+   "published_at": "2026-12-30T17:18",
+   "tone": "Negative",
+   "topic": "Other"
+  },
+  {
+   "ticker": "INFY.NS",
+   "title": "Infosys new salary structure: How FY27 hikes, 50% basic pay rule may affect employees' salaries – what we know",
+   "points": [
+    "Infosys is changing its FY27 salary increments to consider employees’ latest ratings and performance across multiple appraisal cycles.",
+    "The company is also revising salary components to align with ..."
+   ],
+   "source": "Mint",
+   "kind": "Press",
+   "link": "https://www.livemint.com/companies/news/infosys-new-salary-structure-how-fy27-hikes-50-basic-pay-rule-may-affect-employees-salaries-what-we-know-11798650170989.html",
+   "published_at": "2026-12-30T15:14",
+   "tone": "Neutral",
+   "topic": "Ratings and targets"
+  },
+  {
+   "ticker": "JAGRAN.NS",
+   "title": "About",
+   "points": [
+    "JNews - Read exclusive “News” in your own language Hindi covering 360 degree.",
+    "Jagran Prakashan Ltd (JPL) is India’s leading media and communications group, with its main interests across Newspapers, ..."
+   ],
+   "source": "Dainik Jagran",
+   "kind": "Press",
+   "link": "https://www.jagran.com/about-us.html",
+   "published_at": "2026-12-30T13:24",
+   "tone": "Neutral",
+   "topic": "Routine filing"
+  },
+  {
+   "ticker": "SURYAROSNI.NS",
+   "title": "Surya Roshni Ltd receives export and domestic orders",
+   "points": [
+    "Surya Roshni Limited has obtained export orders amounted to US$ 10.35 million (Rs. 96.96 crores) and domestic order amounted Rs.54.85 crores."
+   ],
+   "source": "EquityBulls",
+   "kind": "Press",
+   "link": "https://www.equitybulls.com/news/381373/surya-roshni-ltd-receives-export-domestic-orders",
+   "published_at": "2026-12-30T12:51",
+   "tone": "Neutral",
+   "topic": "Orders and deals"
+  },
+  {
+   "ticker": "UNITECH.NS",
+   "title": "Unitech Gets Legal Clearance to Restart Property Monetisation Process",
+   "points": [
+    "Unitech Ltd is set to restart the sale of its unsold residential properties and unencumbered land parcels after receiving the Supreme Court's approval, opening another avenue to mobilise funds for its ..."
+   ],
+   "source": "Realty Plus",
+   "kind": "Press",
+   "link": "https://www.rprealtyplus.com/news-views/unitech-gets-legal-clearance-to-restart-property-monetisation-process-128408.html",
+   "published_at": "2026-12-30T12:45",
+   "tone": "Positive",
+   "topic": "Legal and penalty"
+  },
+  {
+   "ticker": "SHYAMMETL.NS",
+   "title": "Shyam Metalics announces Rs 1,800 crore downstream expansion in ERW pipes and cold rolling",
+   "points": [
+    "Mexico's TYASA completes final production tests for new special bar steel mill supplied by Danieli ..."
+   ],
+   "source": "Yieh Corp.",
+   "kind": "Press",
+   "link": "https://www.yieh.com/en/News/shyam-metalics-announces-rs-1800-crore-downstream-expansion-in-erw-pipes-and-cold-rolling/164132",
+   "published_at": "2026-12-30T12:03",
+   "tone": "Positive",
+   "topic": "Other"
+  },
+  {
+   "ticker": "DABUR.NS",
+   "title": "Dabur India (NSE:DABUR) Receives Rs 2.53 Crore GST Demand Order from Karnataka Tax Department",
+   "points": [
+    "On 30 December 2026, Dabur India Limited NSE:DABUR DABUR (NSE:DABUR) announced that it received a tax demand order from the Office of the Deputy Commissioner of State Tax, Bengaluru, Karnataka, under ..."
+   ],
+   "source": "Kalkine Media",
+   "kind": "Press",
+   "link": "https://kalkinemedia.com/in/news/announcements/dabur-india-nsedabur-receives-rs-253-crore-gst-demand-order-from-karnataka-tax-department",
+   "published_at": "2026-12-30T11:35",
+   "tone": "Negative",
+   "topic": "Legal and penalty"
+  },
+  {
+   "ticker": "AUGMONT.NS",
+   "title": "Augmont Enterprises Ltd IPO",
+   "points": [
+    "Get Augmont Enterprises Ltd IPO details, lot size and news on ET Now.",
+    "Find IPO Open Date, Listing Price, Allotment, Live Subscription, Grey Market Premium GMP, Analysis, Review and more.",
+    "Stay Tuned ..."
+   ],
+   "source": "ET Now",
+   "kind": "Press",
+   "link": "https://www.etnownews.com/markets/ipo/augmont-enterprises-ltd-ipodetail-74748",
+   "published_at": "2026-12-30T11:32",
+   "tone": "Neutral",
+   "topic": "Other"
+  },
+  {
+   "ticker": "INFY.NS",
+   "title": "A billion-dollar cybersecurity business takes shape at Infosys",
+   "points": [
+    "Infosys’s disclosure puts its cybersecurity business ahead of its bigger rival, Tata Consultancy Services."
+   ],
+   "source": "Mint on MSN",
+   "kind": "Press",
+   "link": "https://www.msn.com/en-in/money/general/a-billion-dollar-cybersecurity-business-takes-shape-at-infosys/ar-AA2kCh96",
+   "published_at": "2026-12-30T10:46",
+   "tone": "Neutral",
+   "topic": "Other"
+  },
+  {
+   "ticker": "LOTUSDEV.NS",
+   "title": "Sri Lotus Developers & Realty Ltd IPO",
+   "points": [
+    "Find IPO Open Date, Listing Price, Allotment, Live Subscription, Grey Market Premium GMP, Analysis, Review and more.",
+    "Stay Tuned and apply Sri Lotus Developers & Realty Ltd now."
+   ],
+   "source": "ET Now",
+   "kind": "Press",
+   "link": "https://www.etnownews.com/markets/ipo/sri-lotus-developers-realty-ltd-ipodetail-94305",
+   "published_at": "2026-12-30T10:45",
+   "tone": "Neutral",
+   "topic": "Other"
+  },
+  {
+   "ticker": "QUESS.NS",
+   "title": "India Tech Pool Hits 6.3M; GCCs Drive 33.9% Net Adds: Quess Corp",
+   "points": [
+    "India’s technology workforce reached 6.3 million in 2026, growing by 4.3% over the previous year, according to Quess Corp’s India’s IT Workforce Trends 2026 report.",
+    "However, the nature of this growth ..."
+   ],
+   "source": "CXOtoday",
+   "kind": "Press",
+   "link": "https://cxotoday.com/others/india-tech-pool-hits-6-3m-gccs-drive-33-9-net-adds-quess-corp/",
+   "published_at": "2026-12-30T10:31",
+   "tone": "Neutral",
+   "topic": "Other"
+  },
+  {
+   "ticker": "SHYAMMETL.NS",
+   "title": "SHYAM METALICS AND ENERGY Gains 4%; BSE METAL Index Down 1.4%",
+   "points": [
+    "Real-time updates on SHYAM METALICS AND ENERGY share price.",
+    "Check out the detailed analysis of the company in this live blog."
+   ],
+   "source": "equitymaster.com",
+   "kind": "Press",
+   "link": "https://www.equitymaster.com/indian-share-markets/indian-share-markets-updates.asp?ID=10911",
+   "published_at": "2026-12-30T10:03",
+   "tone": "Positive",
+   "topic": "Price move"
+  },
+  {
+   "ticker": "GMRAIRPORT.NS",
+   "title": "GMR Airports (NSE:GMRAIRPORT) Announces Trading Window Closure Until Q3 FY27 Financial Results",
+   "points": [
+    "In its 30 December 2026 filing, GMR Airports Limited informed BSE Limited (equity scrip code 532754) and the National Stock Exchange of India that the trading window for dealings in its securities, ..."
+   ],
+   "source": "Kalkine Media",
+   "kind": "Press",
+   "link": "https://kalkinemedia.com/in/news/announcements/gmr-airports-nsegmrairport-announces-trading-window-closure-until-q3-fy27-financial-results",
+   "published_at": "2026-12-30T09:54",
+   "tone": "Neutral",
+   "topic": "Routine filing"
+  },
+  {
+   "ticker": "BEPL.NS",
+   "title": "Bhansali Engineering Polymers (NSE:BEPL) Announces Trading Window Closure Starting January 1, 2027",
+   "points": [
+    "BEPL BEPL (NSE:BEPL) , based in Andheri (West), Mumbai, manufactures Acrylonitrile Butadiene Styrene (ABS) and Styrene Acrylonitrile (SAN) engineering thermoplastic resins.",
+    "The company operates ..."
+   ],
+   "source": "Kalkine Media",
+   "kind": "Press",
+   "link": "https://kalkinemedia.com/in/news/announcements/bhansali-engineering-polymers-nsebepl-announces-trading-window-closure-starting-january-1-2027",
+   "published_at": "2026-12-30T09:11",
+   "tone": "Neutral",
+   "topic": "Routine filing"
+  },
+  {
+   "ticker": "QUESS.NS",
+   "title": "India Tech Workforce Additions Fall in 2026; GCCs Buck Trend",
+   "points": [
+    "India's tech workforce net additions dropped 13.5% in 2026 to 2.57 lakh.",
+    "Global Capability Centres (GCCs) saw growth, while IT services and startups hired less, reports Quess Corp."
+   ],
+   "source": "Rediff Money",
+   "kind": "Press",
+   "link": "https://money.rediff.com/news/market/india-tech-workforce-additions-fall-in-2026-gccs-buck-trend/61072520261230",
+   "published_at": "2026-12-30T09:11",
+   "tone": "Negative",
+   "topic": "Other"
+  },
+  {
+   "ticker": "QUESS.NS",
+   "title": "India's tech workforce grows to 63 lakh in 2026, hiring slows 13.5 pc: Report",
+   "points": [
+    "India's technology workforce expanded by 4.3 per cent to 63 lakh professionals in 2026, according to a report released on Wednesday.",
+    "A report by Quess Corp showed that fresh employment additions ..."
+   ],
+   "source": "The Hans India",
+   "kind": "Press",
+   "link": "https://www.thehansindia.com/business/indias-tech-workforce-grows-to-63-lakh-in-2026-hiring-slows-135-pc-report-1157615",
+   "published_at": "2026-12-30T08:38",
+   "tone": "Neutral",
+   "topic": "Other"
+  },
+  {
+   "ticker": "APARINDS.NS",
+   "title": "APAR Industries (NSE:APARINDS) Announces Trading Window Closure Starting January 2027",
+   "points": [
+    "APARINDS APARINDS (NSE:APARINDS) informed the National Stock Exchange that its trading window will be closed for all designated persons and their immediate relatives from Friday, 1 January 2027, until ..."
+   ],
+   "source": "Kalkine Media",
+   "kind": "Press",
+   "link": "https://kalkinemedia.com/in/news/announcements/apar-industries-nseaparinds-announces-trading-window-closure-starting-january-2027",
+   "published_at": "2026-12-30T08:35",
+   "tone": "Neutral",
+   "topic": "Routine filing"
+  },
   {
    "ticker": "POLYCAB.NS",
    "title": "Polycab India Ltd. Appoints Rajiv Jha as Vice President & Head of Legal",
@@ -85,6 +1202,19 @@
    "topic": "Other"
   },
   {
+   "ticker": "LINDEINDIA.NS",
+   "title": "Linde India Share Price Announcement",
+   "points": [
+    "Linde India Latest Announcements - Explore all major announcements by Linde India including board meetings, dividend declarations, AGM/EGM updates, bonus issues, and financial disclosures."
+   ],
+   "source": "The Financial Express",
+   "kind": "Press",
+   "link": "https://www.financialexpress.com/market/linde-india-ltd-share-price/announcement/",
+   "published_at": "2026-12-30T08:01",
+   "tone": "Positive",
+   "topic": "Price move"
+  },
+  {
    "ticker": "INFY.NS",
    "title": "Infosys Revises Salary Hike Policy, Links Increments To Performance Across Multiple Appraisal Cycles",
    "points": [
@@ -112,6 +1242,20 @@
   },
   {
    "ticker": "INFY.NS",
+   "title": "Infosys revises gratuity policy from Jan 1; employee benefits can rise up to 68%",
+   "points": [
+    "From January 1, 2027, Infosys will calculate gratuity using 50% of gross pay as wages.",
+    "Employees with basic salary below that threshold could receive higher benefits, while gross pay remains unchanged ..."
+   ],
+   "source": "The Economic Times",
+   "kind": "Press",
+   "link": "https://economictimes.indiatimes.com/tech/technology/infosys-revises-gratuity-policy-from-jan-1-employee-benefits-can-rise-up-to-68/articleshow/137165971.cms",
+   "published_at": "2026-12-30T07:23",
+   "tone": "Positive",
+   "topic": "Other"
+  },
+  {
+   "ticker": "INFY.NS",
    "title": "Brokerage calls Dec 30: Dixon, Infosys, Vinati, Tata Motors CV, SRF",
    "points": [
     "Fresh institutional research notes issued ahead of Wednesday’s trading session have put eight prominent Indian stocks firmly in the spotlight across Dalal Street.",
@@ -123,6 +1267,34 @@
    "published_at": "2026-12-30T07:08",
    "tone": "Neutral",
    "topic": "Ratings and targets"
+  },
+  {
+   "ticker": "GMRAIRPORT.NS",
+   "title": "GMR Airports Reports Release of 3.5 Crore Pledged Shares by Trustee",
+   "points": [
+    "GMR Airports announces a reduction in pledged shares with 3.5 crore equity shares released by debenture trustee Vistra ITCL.",
+    "Check the impact on holdings."
+   ],
+   "source": "whalesbook",
+   "kind": "Press",
+   "link": "https://www.whalesbook.com/corporate-news/English/sebiexchange/GMR-Airports-Reports-Release-of-35-Crore-Pledged-Shares-by-Trustee/6b339b82c6c6dccbb9315a64",
+   "published_at": "2026-12-30T07:04",
+   "tone": "Neutral",
+   "topic": "Price move"
+  },
+  {
+   "ticker": "IOLCP.NS",
+   "title": "IOL Chemicals Gets Brazil ANVISA Approval for Six New API Products",
+   "points": [
+    "IOL Chemicals & Pharmaceuticals secures Brazil's ANVISA approval for 6 new APIs.",
+    "The Barnala facility now holds 18 approvals, expanding its global market footprint."
+   ],
+   "source": "whalesbook",
+   "kind": "Press",
+   "link": "https://www.whalesbook.com/corporate-news/English/healthcarebiotech/IOL-Chemicals-Gets-Brazil-ANVISA-Approval-for-Six-New-API-Products/6b3394abc6c6dccbb9314d2c",
+   "published_at": "2026-12-30T07:02",
+   "tone": "Positive",
+   "topic": "Other"
   },
   {
    "ticker": "DABUR.NS",
@@ -138,16 +1310,15 @@
    "topic": "Other"
   },
   {
-   "ticker": "LOTUSDEV.NS",
-   "title": "Sri Lotus Developers & Realty Ltd IPO",
+   "ticker": "ASIANENE.NS",
+   "title": "Asian Energy Services: Oilmax Energy ਨਾਲ ਮਰਜਰ ਹੋਇਆ ਪੂਰਾ, ਕੰਪਨੀ ਹੁਣ ਬਣੇਗੀ ਵੱਡੀ ਐਨਰਜੀ ਪਲੇਅਰ",
    "points": [
-    "Find IPO Open Date, Listing Price, Allotment, Live Subscription, Grey Market Premium GMP, Analysis, Review and more.",
-    "Stay Tuned and apply Sri Lotus Developers & Realty Ltd now."
+    "Asian Energy Services ਨੇ Oilmax Energy ਨਾਲ ਮਰਜਰ ਪੂਰਾ ਕੀਤਾ। ਹੁਣ ਕੰਪਨੀ ਕੋਲ 6 ਆਇਲ-ਗੈਸ ਅਤੇ 2 ਮਿਨਰਲ ਬਲਾਕ, ਨਿਵੇਸ਼ਕਾਂ ਲਈ ਵੱਡਾ ਬਦਲਾਅ। ..."
    ],
-   "source": "ET Now",
+   "source": "whalesbook",
    "kind": "Press",
-   "link": "https://www.etnownews.com/markets/ipo/sri-lotus-developers-realty-ltd-ipodetail-94305",
-   "published_at": "2026-12-30T06:57",
+   "link": "https://www.whalesbook.com/corporate-news/Punjabi/energy/Asian-Energy-Services-Completes-Merger-With-Oilmax-Energy-Effective-December-21/6b33789ac6c6dccbb9311176",
+   "published_at": "2026-12-30T06:59",
    "tone": "Neutral",
    "topic": "Other"
   },
@@ -205,6 +1376,34 @@
    "topic": "Price move"
   },
   {
+   "ticker": "PRICOLLTD.NS",
+   "title": "Pricol Receives Stock Exchange Approvals for Proposed DICVS Business Demerger",
+   "points": [
+    "Pricol Ltd gets BSE and NSE approval for DICVS business demerger.",
+    "Company to proceed with NCLT filing and shareholder disclosures for restructuring."
+   ],
+   "source": "whalesbook",
+   "kind": "Press",
+   "link": "https://www.whalesbook.com/corporate-news/English/auto/Pricol-Receives-Stock-Exchange-Approvals-for-Proposed-DICVS-Business-Demerger/6b2a212cc6c6dccbb92cb742",
+   "published_at": "2026-12-30T05:55",
+   "tone": "Positive",
+   "topic": "Orders and deals"
+  },
+  {
+   "ticker": "SHYAMMETL.NS",
+   "title": "Shyam Metalics Announces Rs 1,800 Crore Expansion into Downstream Steel Products",
+   "points": [
+    "Shyam Metalics and Energy Ltd announces Rs 1,800 crore investment for new downstream production facilities in Durgapur and Nellore.",
+    "Read the strategic outlook."
+   ],
+   "source": "whalesbook",
+   "kind": "Press",
+   "link": "https://www.whalesbook.com/corporate-news/English/industrial-goodsservices/Shyam-Metalics-Announces-Rs-1800-Crore-Expansion-into-Downstream-Steel-Products/6b28b5c4c6c6dccbb92bde8a",
+   "published_at": "2026-12-30T05:44",
+   "tone": "Positive",
+   "topic": "Other"
+  },
+  {
    "ticker": "PARAS.NS",
    "title": "Paras Defence (NSE:PARAS) Signs MoU to Launch Rs 10 Crore Defence Innovation Fund at BITS Pilani Hyderabad",
    "points": [
@@ -216,6 +1415,20 @@
    "published_at": "2026-12-30T05:41",
    "tone": "Neutral",
    "topic": "Orders and deals"
+  },
+  {
+   "ticker": "JUSTDIAL.NS",
+   "title": "Just Dial Founder V.S.S. Mani Resigns From Board Effective December 2026",
+   "points": [
+    "Just Dial founder V.S.S.",
+    "Mani resigns as Director from the company's Board, effective December 17, 2026, after over 30 years with the business."
+   ],
+   "source": "whalesbook",
+   "kind": "Press",
+   "link": "https://www.whalesbook.com/corporate-news/English/technology/Just-Dial-Founder-VSS-Mani-Resigns-From-Board-Effective-December-2026/6b2426d8c6c6dccbb92aaa14",
+   "published_at": "2026-12-30T05:21",
+   "tone": "Negative",
+   "topic": "Management and board"
   },
   {
    "ticker": "QUESS.NS",
@@ -245,6 +1458,19 @@
    "topic": "Orders and deals"
   },
   {
+   "ticker": "APARINDS.NS",
+   "title": "Apar Industries To Invest $31 Million In New South Carolina Facility",
+   "points": [
+    "Apar Industries to set up a $31 million manufacturing unit in South Carolina, USA, to boost its presence in the North American power infrastructure market by 2027."
+   ],
+   "source": "whalesbook",
+   "kind": "Press",
+   "link": "https://www.whalesbook.com/corporate-news/English/industrial-goodsservices/Apar-Industries-To-Invest-dollar31-Million-In-New-South-Carolina-Facility/6b216009c6c6dccbb9292ae0",
+   "published_at": "2026-12-30T04:55",
+   "tone": "Neutral",
+   "topic": "Other"
+  },
+  {
    "ticker": "QUESS.NS",
    "title": "India's tech workforce additions fall 13.5% to 257,000 in 2026: Quess Corp",
    "points": [
@@ -255,6 +1481,61 @@
    "link": "https://www.business-standard.com/industry/news/india-s-tech-workforce-additions-fall-13-5-to-257-000-in-2026-quess-corp-126123000338_1.html",
    "published_at": "2026-12-30T04:52",
    "tone": "Negative",
+   "topic": "Other"
+  },
+  {
+   "ticker": "KRBL.NS",
+   "title": "KRBL Clarifies India Gate Rice Batch Recall; Denies Material Financial Impact",
+   "points": [
+    "KRBL Ltd clarifies the India Gate Basmati Rice batch recall, citing no material financial impact and stating the batch was withdrawn earlier in 2026."
+   ],
+   "source": "whalesbook",
+   "kind": "Press",
+   "link": "https://www.whalesbook.com/corporate-news/English/consumer-products/KRBL-Clarifies-India-Gate-Rice-Batch-Recall-Denies-Material-Financial-Impact/6b20cf52c6c6dccbb928bda4",
+   "published_at": "2026-12-30T04:44",
+   "tone": "Negative",
+   "topic": "Other"
+  },
+  {
+   "ticker": "MPHASIS.NS",
+   "title": "Mphasis Sees 3 Crore Shares Released From Encumbrance by Catalyst Trusteeship",
+   "points": [
+    "Mphasis Limited reports the release of 3 crore pledged shares by Catalyst Trusteeship.",
+    "Encumbrance levels drop significantly to 14.82% of total capital."
+   ],
+   "source": "whalesbook",
+   "kind": "Press",
+   "link": "https://www.whalesbook.com/corporate-news/English/technology/Mphasis-Sees-3-Crore-Shares-Released-From-Encumbrance-by-Catalyst-Trusteeship/6b1fdd73c6c6dccbb92888bb",
+   "published_at": "2026-12-30T04:38",
+   "tone": "Negative",
+   "topic": "Price move"
+  },
+  {
+   "ticker": "MPHASIS.NS",
+   "title": "Mphasis Promoter BCP Topco Sells 11.85% Stake via On-Market Trade",
+   "points": [
+    "Mphasis promoter BCP Topco IX Pte.",
+    "Ltd. offloads 22.63 million shares, reducing stake to 18.68%.",
+    "Track potential impact on stock and pledge disclosures."
+   ],
+   "source": "whalesbook",
+   "kind": "Press",
+   "link": "https://www.whalesbook.com/corporate-news/English/technology/Mphasis-Promoter-BCP-Topco-Sells-1185percent-Stake-via-On-Market-Trade/6b1fd9a4c6c6dccbb9288516",
+   "published_at": "2026-12-30T04:38",
+   "tone": "Neutral",
+   "topic": "Orders and deals"
+  },
+  {
+   "ticker": "BALUFORGE.NS",
+   "title": "Balu Forge Industries: ਨਿਵੇਸ਼ਕਾਂ ਦੀ ਮਨਜ਼ੂਰੀ ਤੋਂ ਬਾਅਦ ਕੰਪਨੀ ਕਰੇਗੀ ਫੰਡ ਜੁਟਾਉਣ ਦੀ ...",
+   "points": [
+    "Balu Forge Industries ਦੀ EGM ਵਿੱਚ ਕੈਪੀਟਲ ਐਕਸਪੈਂਸ਼ਨ ਨੂੰ ਮਨਜ਼ੂਰੀ। ਪ੍ਰਮੋਟਰਾਂ ਨੂੰ ਮਿਲਣਗੇ ਵਾਰੰਟ, ਕੀ ਹੋਵੇਗਾ ਨਿਵੇਸ਼ਕਾਂ 'ਤੇ ਅਸਰ? ਜਾਣੋ ਪੂਰੀ ਡਿਟੇਲਸ। ..."
+   ],
+   "source": "whalesbook",
+   "kind": "Press",
+   "link": "https://www.whalesbook.com/corporate-news/Punjabi/industrial-goodsservices/Balu-Forge-Industries-Shareholders-Approve-Capital-Expansion-and-Preferential-Warrant-Issue/6b1f9891c6c6dccbb92866b7",
+   "published_at": "2026-12-30T04:35",
+   "tone": "Neutral",
    "topic": "Other"
   },
   {
@@ -272,6 +1553,111 @@
    "topic": "Price move"
   },
   {
+   "ticker": "GMRAIRPORT.NS",
+   "title": "GMR Airports November Traffic Declines YoY; Shows Sequential Growth Momentum",
+   "points": [
+    "GMR Airports reports November 2026 traffic data.",
+    "Passenger numbers dip 4.9% YoY on high-base effect, while cargo hits record highs in Delhi and Hyderabad."
+   ],
+   "source": "whalesbook",
+   "kind": "Press",
+   "link": "https://www.whalesbook.com/corporate-news/English/transportation/GMR-Airports-November-Traffic-Declines-YoY-Shows-Sequential-Growth-Momentum/6b1ea180c6c6dccbb9284a6f",
+   "published_at": "2026-12-30T04:32",
+   "tone": "Negative",
+   "topic": "Price move"
+  },
+  {
+   "ticker": "ASIANENE.NS",
+   "title": "Asian Energy Services: Oilmax Energy ਨਾਲ ਮਰਜਰ ਨੂੰ ਮਿਲੀ ਵੱਡੀ ਮਨਜ਼ੂਰੀ, MoPNG ਤੋਂ ਮਿਲਿਆ ਹਰੀ ਝੰਡੀ",
+   "points": [
+    "Asian Energy Services ਨੂੰ ਮਿਲੀ Oilmax Energy ਮਰਜਰ ਲਈ MoPNG ਦੀ ਫਾਈਨਲ ਮਨਜ਼ੂਰੀ। ਹੁਣ RoC ਫਾਈਲਿੰਗ ਨਾਲ ਪੂਰਾ ਹੋਵੇਗਾ ਇੰਟੀਗ੍ਰੇਸ਼ਨ, ਜਾਣੋ ਨਿਵੇਸ਼ਕਾਂ ਲਈ ਕੀ ਹੈ ਨਵਾਂ। ..."
+   ],
+   "source": "whalesbook",
+   "kind": "Press",
+   "link": "https://www.whalesbook.com/corporate-news/Punjabi/energy/Asian-Energy-Services-Gets-Final-MoPNG-Approval-for-Oilmax-Energy-Merger/6b1e9633c6c6dccbb9284942",
+   "published_at": "2026-12-30T04:32",
+   "tone": "Neutral",
+   "topic": "Other"
+  },
+  {
+   "ticker": "UNITECH.NS",
+   "title": "Unitech International CoC Approves Legal Counsel for Resolution Plan Evaluation",
+   "points": [
+    "Committee of Creditors appoints law firm for resolution plans and clears pending 2025 financial filings with BSE."
+   ],
+   "source": "whalesbook",
+   "kind": "Press",
+   "link": "https://www.whalesbook.com/corporate-news/English/other/Unitech-International-CoC-Approves-Legal-Counsel-for-Resolution-Plan-Evaluation/6b1d4b68c6c6dccbb9283b51",
+   "published_at": "2026-12-30T04:30",
+   "tone": "Neutral",
+   "topic": "Management and board"
+  },
+  {
+   "ticker": "NMDC.NS",
+   "title": "NMDC Steel Limited Lights Up Lime Kiln-1 at Nagarnar Plant",
+   "points": [
+    "NMDC Steel Limited successfully lighted up Lime Kiln-1 at its Lime & Dolomite Calcination Plant in Nagarnar on 29 December 2026, marking a major ..."
+   ],
+   "source": "PSU Connect",
+   "kind": "Press",
+   "link": "https://www.psuconnect.in/psu-news/nmdc-steel-limited-lights-up-lime-kiln-1-at-nagarnar-plant/70207",
+   "published_at": "2026-12-30T04:24",
+   "tone": "Neutral",
+   "topic": "Other"
+  },
+  {
+   "ticker": "SUNDRMFAST.NS",
+   "title": "Sundram Fasteners: அரசு விதித்த ₹2.88 கோடி அபராதம்! நிறுவனம் எடுக்கப்போகும் ...",
+   "points": [
+    "Sundram Fasteners நிறுவனத்திற்கு ₹2.88 கோடி ஜிஎஸ்டி அபராதம். முறைகேடு புகாரால் அதிரடி, நிறுவனம் மேல்முறையீடு செய்ய முடிவு - முதலீட்டாளர்கள் கவனத்திற்கு."
+   ],
+   "source": "whalesbook",
+   "kind": "Press",
+   "link": "https://www.whalesbook.com/corporate-news/Tamil/other/Sundram-Fasteners-Slapped-With-Rs-288-Crore-GST-Penalty/6b1be711c6c6dccbb927f028",
+   "published_at": "2026-12-30T04:21",
+   "tone": "Neutral",
+   "topic": "Other"
+  },
+  {
+   "ticker": "CONCORDBIO.NS",
+   "title": "Concord Biotech Unit-I API Facility Clears PMDA Japan Inspection Successfully",
+   "points": [
+    "Concord Biotech's Unit-I API plant in Dholka has successfully cleared the PMDA Japan inspection, marking a boost for the company's regulatory compliance."
+   ],
+   "source": "whalesbook",
+   "kind": "Press",
+   "link": "https://www.whalesbook.com/corporate-news/English/healthcarebiotech/Concord-Biotech-Unit-I-API-Facility-Clears-PMDA-Japan-Inspection-Successfully/6b1be698c6c6dccbb927efe4",
+   "published_at": "2026-12-30T04:21",
+   "tone": "Neutral",
+   "topic": "Other"
+  },
+  {
+   "ticker": "FCL.NS",
+   "title": "Fineotex Chemical: અમેરિકન સબસિડરી CrudeChem ની મોટી છલાંગ, Baker Hughes સાથે ભાગીદારી વધારી",
+   "points": [
+    "Fineotex Chemical ની સબસિડરી CrudeChem એ Baker Hughes સાથે ભાગીદારી વધારી. નવી મેન્યુફેક્ચરિંગ ક્ષમતા અને ઓટોમેશનથી ઈન્ટરનેશનલ ગ્રોથને વેગ મળશે."
+   ],
+   "source": "whalesbook",
+   "kind": "Press",
+   "link": "https://www.whalesbook.com/corporate-news/Gujarati/chemicals/Fineotex-Chemical-subsidiary-expands-partnership-with-global-energy-major-Baker-Hughes/6b1bd3b7c6c6dccbb927ddcd",
+   "published_at": "2026-12-30T04:19",
+   "tone": "Neutral",
+   "topic": "Other"
+  },
+  {
+   "ticker": "FCL.NS",
+   "title": "Fineotex Chemical: ग्लोबल दिग्गज Baker Hughes के साथ साझेदारी का दायरा बढ़ा, निवेशकों ...",
+   "points": [
+    "Fineotex Chemical की सब्सिडियरी CrudeChem ने Baker Hughes के साथ साझेदारी बढ़ाई। नई मैन्युफैक्चरिंग क्षमता से बढ़ेगी ग्लोबल रेवेन्यू में हिस्सेदारी। ..."
+   ],
+   "source": "whalesbook",
+   "kind": "Press",
+   "link": "https://www.whalesbook.com/corporate-news/Hindi/chemicals/Fineotex-Chemical-subsidiary-expands-partnership-with-global-energy-major-Baker-Hughes/6b1bd3b7c6c6dccbb927ddcd",
+   "published_at": "2026-12-30T04:19",
+   "tone": "Neutral",
+   "topic": "Other"
+  },
+  {
    "ticker": "DEEPAKNTR.NS",
    "title": "Deepak Nitrite Builds Beyond Chemicals: Record Earnings, ₹11,700 Crore Capex and Expansion Into New Applications",
    "points": [
@@ -283,6 +1669,46 @@
    "published_at": "2026-12-30T04:15",
    "tone": "Positive",
    "topic": "Results"
+  },
+  {
+   "ticker": "HERITGFOOD.NS",
+   "title": "Heritage Foods Inaugurates New Rs 75 Crore Paneer Plant in Andhra Pradesh",
+   "points": [
+    "Heritage Foods launches new Rs 75 crore automated paneer plant in Andhra Pradesh, targeting Rs 280 crore annual revenue and increased 34 MT daily capacity."
+   ],
+   "source": "whalesbook",
+   "kind": "Press",
+   "link": "https://www.whalesbook.com/corporate-news/English/consumer-products/Heritage-Foods-Inaugurates-New-Rs-75-Crore-Paneer-Plant-in-Andhra-Pradesh/6b1a95eac6c6dccbb9277253",
+   "published_at": "2026-12-30T04:08",
+   "tone": "Neutral",
+   "topic": "Results"
+  },
+  {
+   "ticker": "GPIL.NS",
+   "title": "Godawari Power to Invest Rs 53.60 Crore in Captive Solar Power",
+   "points": [
+    "Godawari Power and Ispat Ltd announces a Rs 53.60 crore investment in Solarcraft Power for a 73 MW captive solar project to optimize long-term energy costs."
+   ],
+   "source": "whalesbook",
+   "kind": "Press",
+   "link": "https://www.whalesbook.com/corporate-news/English/energy/Godawari-Power-to-Invest-Rs-5360-Crore-in-Captive-Solar-Power/6b1a928dc6c6dccbb9276d11",
+   "published_at": "2026-12-30T04:07",
+   "tone": "Neutral",
+   "topic": "Other"
+  },
+  {
+   "ticker": "AUROPHARMA.NS",
+   "title": "Aurobindo Pharma Unit-IV Clears US FDA Inspection With Zero Observations",
+   "points": [
+    "Aurobindo Pharma unit clears US FDA inspection with zero observations.",
+    "Learn how this key regulatory milestone impacts the pharma giant's US growth strategy."
+   ],
+   "source": "whalesbook",
+   "kind": "Press",
+   "link": "https://www.whalesbook.com/corporate-news/English/healthcarebiotech/Aurobindo-Pharma-Unit-IV-Clears-US-FDA-Inspection-With-Zero-Observations/6b1a328bc6c6dccbb9273582",
+   "published_at": "2026-12-30T04:02",
+   "tone": "Neutral",
+   "topic": "Other"
   },
   {
    "ticker": "LOTUSDEV.NS",
@@ -325,13 +1751,13 @@
   },
   {
    "ticker": "RATEGAIN.NS",
-   "title": "RateGain Travel Technologies: હજારો કરોડની કંપનીએ HDFC Bank સાથે કરી મોટી ડીલ, જાણો શું છે ...",
+   "title": "RateGain Travel Technologies: HDFC Bankతో భారీ డీల్.. వడ్డీ భారం తగ్గించే దిశగా అడుగులు",
    "points": [
-    "RateGain Travel Technologies એ HDFC Bank સાથે ₹340 કરોડની લોન ડીલ કરી. વ્યાજનો બોજ ઘટાડવા માટે કંપનીનો માસ્ટર પ્લાન, જાણો રોકાણકારો માટે શું છે અસર."
+    "RateGain Travel Technologies, HDFC Bankతో ₹340 కోట్ల రుణ ఒప్పందం. పాత అప్పుల రీఫైనాన్స్‌తో వడ్డీ భారం తగ్గించే యోచనలో సంస్థ. ఇన్వెస్టర్లు తెలుసుకోవాల్సిన వివరాలు."
    ],
    "source": "whalesbook",
    "kind": "Press",
-   "link": "https://www.whalesbook.com/corporate-news/Gujarati/bankingfinance/RateGain-Travel-Technologies-Inks-Rs-340-Crore-Loan-Agreement-With-HDFC-Bank/6b124e77c6c6dccbb9251389",
+   "link": "https://www.whalesbook.com/corporate-news/Telugu/bankingfinance/RateGain-Travel-Technologies-Inks-Rs-340-Crore-Loan-Agreement-With-HDFC-Bank/6b124e77c6c6dccbb9251389",
    "published_at": "2026-12-30T03:04",
    "tone": "Neutral",
    "topic": "Other"
@@ -375,6 +1801,21 @@
    "published_at": "2026-12-30T02:57",
    "tone": "Positive",
    "topic": "Price move"
+  },
+  {
+   "ticker": "VIKRAMSOLR.NS",
+   "title": "Vikram Solar Ltd IPO",
+   "points": [
+    "Get Vikram Solar Ltd IPO details, lot size and news on ET Now.",
+    "Find IPO Open Date, Listing Price, Allotment, Live Subscription, Grey Market Premium GMP, Analysis, Review and more.",
+    "Stay Tuned and apply ..."
+   ],
+   "source": "ET Now",
+   "kind": "Press",
+   "link": "https://www.etnownews.com/markets/ipo/vikram-solar-ltd-ipodetail-68162",
+   "published_at": "2026-12-30T02:55",
+   "tone": "Neutral",
+   "topic": "Other"
   },
   {
    "ticker": "BEL.NS",
@@ -432,6 +1873,19 @@
    "topic": "Ratings and targets"
   },
   {
+   "ticker": "KIRLOSIND.NS",
+   "title": "Kirloskar Industries to Vote Against Sanjay Kirloskar’s Reappointment as KBL MD",
+   "points": [
+    "Kirloskar Industries, KBL's largest shareholder with 23.91%, will vote against Sanjay Kirloskar's reappointment as MD."
+   ],
+   "source": "india.entrepreneur.com",
+   "kind": "Press",
+   "link": "https://india.entrepreneur.com/leadership/kirloskar-industries-to-vote-against-sanjay-kirloskars-reappointment-as-kbl-md",
+   "published_at": "2026-12-30T02:05",
+   "tone": "Neutral",
+   "topic": "Management and board"
+  },
+  {
    "ticker": "DABUR.NS",
    "title": "ITC, Dabur, Patanjali Foods down up to 46% in 2026: Are beaten-down FMCG stocks worth buying for 2027?",
    "points": [
@@ -486,20 +1940,6 @@
    "topic": "Other"
   },
   {
-   "ticker": "EICHERMOT.NS",
-   "title": "Eicher Motors Q4 results",
-   "points": [
-    "In an impressive financial report, Eicher Motors achieved a 15% year-on-year surge in net profit alongside a record revenue milestone of Rs 7,422 crore.",
-    "Royal Enfield hit a high with its quarterly ..."
-   ],
-   "source": "The Economic Times",
-   "kind": "Press",
-   "link": "https://economictimes.indiatimes.com/markets/eicher-motors-q4-results",
-   "published_at": "2026-12-30T00:57",
-   "tone": "Positive",
-   "topic": "Results"
-  },
-  {
    "ticker": "INFY.NS",
    "title": "Infosys share price target: Capital allocation policy, CEO transition, AI deflation & what FY27 guidance factors in",
    "points": [
@@ -525,6 +1965,19 @@
    "link": "https://www.livemint.com/market/stock-market-news/nse-f-o-stocks-list-with-lot-size-groww-cupid-lenskart-and-others-join-nses-futures-and-options-segment-from-tod-11798598327403.html",
    "published_at": "2026-12-30T00:20",
    "tone": "Neutral",
+   "topic": "Price move"
+  },
+  {
+   "ticker": "PRICOLLTD.NS",
+   "title": "Pricol Ltd Faces Technical Momentum Shift Amid Bearish Signals",
+   "points": [
+    "Pricol Ltd, a small-cap player in the Auto Components & Equipments sector, has experienced a notable shift in its technical momentum, moving from a sideways ..."
+   ],
+   "source": "marketsmojo",
+   "kind": "Press",
+   "link": "https://www.marketsmojo.com/news/stocks-in-action/pricol-ltd-faces-technical-momentum-shift-amid-bearish-signals-4309773",
+   "published_at": "2026-12-30T00:06",
+   "tone": "Negative",
    "topic": "Price move"
   },
   {
@@ -638,19 +2091,6 @@
    "topic": "Price move"
   },
   {
-   "ticker": "SHYAMMETL.NS",
-   "title": "Shyam Metalics announces Rs 1,800 crore downstream expansion in ERW pipes and cold rolling",
-   "points": [
-    "Mexico's TYASA completes final production tests for new special bar steel mill supplied by Danieli ..."
-   ],
-   "source": "Yieh Corp.",
-   "kind": "Press",
-   "link": "https://www.yieh.com/en/News/shyam-metalics-announces-rs-1800-crore-downstream-expansion-in-erw-pipes-and-cold-rolling/164132",
-   "published_at": "2026-12-29T22:03",
-   "tone": "Positive",
-   "topic": "Other"
-  },
-  {
    "ticker": "SOBHA.NS",
    "title": "Nagasandra residents step up for stray dog, ten pups",
    "points": [
@@ -678,19 +2118,6 @@
    "topic": "Other"
   },
   {
-   "ticker": "HSCL.NS",
-   "title": "Himadri-Speciality-Chemical-Ltd - Clarification-sought-from-Himadri-Speciality-Chemical-Ltd",
-   "points": [
-    "Himadri-Speciality-Chemical-Ltd - Clarification-sought-from-Himadri-Speciality-Chemical-Ltd ..."
-   ],
-   "source": "Rediff Money",
-   "kind": "Press",
-   "link": "https://money.rediff.com/companies/news/himadri-speciality-chemical-ltd/500184-1798617552000",
-   "published_at": "2026-12-29T21:30",
-   "tone": "Neutral",
-   "topic": "Other"
-  },
-  {
    "ticker": "DABUR.NS",
    "title": "2026 Was The Year India’s FMCG Giants Pushed Consumers To Buy More. Here’s How HUL, Marico, Emami And Dabur Are Doing It",
    "points": [
@@ -705,30 +2132,17 @@
    "topic": "Other"
   },
   {
-   "ticker": "DABUR.NS",
-   "title": "\"dabur-india\"",
+   "ticker": "ASIANENE.NS",
+   "title": "Asian-Energy-Services-Ltd - Closure-of-Trading-Window",
    "points": [
-    "FSSAI has ordered Dabur India to immediately stop selling several food products carrying allegedly misleading \"100 per cent\" and organic claims, citing violations of food advertising and organic ..."
+    "Asian-Energy-Services-Ltd - Closure-of-Trading-Window ..."
    ],
-   "source": "Telangana Today",
+   "source": "Rediff Money",
    "kind": "Press",
-   "link": "https://telanganatoday.com/tag/dabur-india",
+   "link": "https://money.rediff.com/companies/news/asian-energy-services-ltd/530355-1798635293000",
    "published_at": "2026-12-29T21:30",
    "tone": "Neutral",
    "topic": "Other"
-  },
-  {
-   "ticker": "UNITECH.NS",
-   "title": "Unitech Gets Legal Clearance to Restart Property Monetisation Process",
-   "points": [
-    "Unitech Ltd is set to restart the sale of its unsold residential properties and unencumbered land parcels after receiving the Supreme Court's approval, opening another avenue to mobilise funds for its ..."
-   ],
-   "source": "Realty Plus",
-   "kind": "Press",
-   "link": "https://www.rprealtyplus.com/news-views/unitech-gets-legal-clearance-to-restart-property-monetisation-process-128408.html",
-   "published_at": "2026-12-29T21:30",
-   "tone": "Positive",
-   "topic": "Legal and penalty"
   },
   {
    "ticker": "ASIANENE.NS",
@@ -739,6 +2153,19 @@
    "source": "Construction World",
    "kind": "Press",
    "link": "https://www.constructionworld.in/energy-infrastructure/power-and-renewable-energy/asian-energy-begins-oilmax-asset-integration-after-merger/102599",
+   "published_at": "2026-12-29T21:30",
+   "tone": "Neutral",
+   "topic": "Orders and deals"
+  },
+  {
+   "ticker": "SURYAROSNI.NS",
+   "title": "Surya-Roshni-Ltd - Announcement-under-Regulation-30-LODR-Bagging-receiving-of-order-s-or-contract-s",
+   "points": [
+    "received-export-order-from-North-America-amounted-to-USD-10-35-million-INR-96-96-crores-and-domestic-order-amounted-to-Rs-54-85-crores-including-GST ..."
+   ],
+   "source": "Rediff Money",
+   "kind": "Press",
+   "link": "https://money.rediff.com/companies/news/surya-roshni-ltd/500336-1798615762000",
    "published_at": "2026-12-29T21:30",
    "tone": "Neutral",
    "topic": "Orders and deals"
@@ -757,20 +2184,6 @@
    "topic": "Other"
   },
   {
-   "ticker": "FDC.NS",
-   "title": "Delhi HC bars Johnson & Johnson from using ‘ERZL’ mark in FDC’s ‘ENERZAL’ trademark suit",
-   "points": [
-    "In a judgment dated December 21, 2026 (CS (COMM) 327/2026), Justice Jyoti Singh of the Delhi High Court restrained Johnson & Johnson Pte.",
-    "Ltd. from dealing in products under the mark ‘ERZL’ (or ‘eRZL’ ..."
-   ],
-   "source": "Adgully",
-   "kind": "Press",
-   "link": "https://www.adgully.com/post/25543/delhi-hc-bars-jj-from-using-erzl-mark-in-fdcs-enerzal-trademark-suit",
-   "published_at": "2026-12-29T21:30",
-   "tone": "Neutral",
-   "topic": "Legal and penalty"
-  },
-  {
    "ticker": "LOTUSDEV.NS",
    "title": "Sri Lotus Developers and Realty Dividends",
    "points": [
@@ -785,31 +2198,44 @@
    "topic": "Dividend, bonus, split"
   },
   {
-   "ticker": "QUESS.NS",
-   "title": "India's tech net additions fall 13.5% to 2.57 lakh in 2026; GCCs buck trend: Quess Corp",
+   "ticker": "HSCL.NS",
+   "title": "Himadri-Speciality-Chemical-Ltd - Clarification-sought-from-Himadri-Speciality-Chemical-Ltd",
    "points": [
-    "IT services firms added 1.2 lakh people, down 14.3 per cent from 2025, while additions by other employers, including startups and tech teams of Indian companies, dropped by a third to 50,000.",
-    "GCCs, ..."
+    "Himadri-Speciality-Chemical-Ltd - Clarification-sought-from-Himadri-Speciality-Chemical-Ltd ..."
    ],
-   "source": "ETHRWorld",
+   "source": "Rediff Money",
    "kind": "Press",
-   "link": "https://hr.economictimes.indiatimes.com/news/industry/indias-tech-net-additions-fall-13-5-pc-to-2-57-lakh-in-2026-gccs-buck-trend-quess-corp/137160564",
+   "link": "https://money.rediff.com/companies/news/himadri-speciality-chemical-ltd/500184-1798617552000",
    "published_at": "2026-12-29T21:30",
-   "tone": "Negative",
+   "tone": "Neutral",
    "topic": "Other"
   },
   {
-   "ticker": "KIRLOSIND.NS",
-   "title": "Kirloskar Industries to Vote Against Sanjay Kirloskar’s Reappointment as KBL MD",
+   "ticker": "DABUR.NS",
+   "title": "\"dabur-india\"",
    "points": [
-    "Kirloskar Industries, KBL's largest shareholder with 23.91%, will vote against Sanjay Kirloskar's reappointment as MD."
+    "FSSAI has ordered Dabur India to immediately stop selling several food products carrying allegedly misleading \"100 per cent\" and organic claims, citing violations of food advertising and organic ..."
    ],
-   "source": "india.entrepreneur.com",
+   "source": "Telangana Today",
    "kind": "Press",
-   "link": "https://india.entrepreneur.com/leadership/kirloskar-industries-to-vote-against-sanjay-kirloskars-reappointment-as-kbl-md",
+   "link": "https://telanganatoday.com/tag/dabur-india",
    "published_at": "2026-12-29T21:30",
    "tone": "Neutral",
-   "topic": "Management and board"
+   "topic": "Other"
+  },
+  {
+   "ticker": "FDC.NS",
+   "title": "Delhi HC bars Johnson & Johnson from using ‘ERZL’ mark in FDC’s ‘ENERZAL’ trademark suit",
+   "points": [
+    "In a judgment dated December 21, 2026 (CS (COMM) 327/2026), Justice Jyoti Singh of the Delhi High Court restrained Johnson & Johnson Pte.",
+    "Ltd. from dealing in products under the mark ‘ERZL’ (or ‘eRZL’ ..."
+   ],
+   "source": "Adgully",
+   "kind": "Press",
+   "link": "https://www.adgully.com/post/25543/delhi-hc-bars-jj-from-using-erzl-mark-in-fdcs-enerzal-trademark-suit",
+   "published_at": "2026-12-29T21:30",
+   "tone": "Neutral",
+   "topic": "Legal and penalty"
   },
   {
    "ticker": "PARAS.NS",
@@ -850,20 +2276,6 @@
    "published_at": "2026-12-29T20:39",
    "tone": "Neutral",
    "topic": "Orders and deals"
-  },
-  {
-   "ticker": "QUESS.NS",
-   "title": "India Tech Pool Hits 6.3M; GCCs Drive 33.9% Net Adds: Quess Corp",
-   "points": [
-    "India’s technology workforce reached 6.3 million in 2026, growing by 4.3% over the previous year, according to Quess Corp’s India’s IT Workforce Trends 2026 report.",
-    "However, the nature of this growth ..."
-   ],
-   "source": "CXOtoday",
-   "kind": "Press",
-   "link": "https://cxotoday.com/others/india-tech-pool-hits-6-3m-gccs-drive-33-9-net-adds-quess-corp/",
-   "published_at": "2026-12-29T20:31",
-   "tone": "Neutral",
-   "topic": "Other"
   },
   {
    "ticker": "WAAREEENER.NS",
@@ -945,18 +2357,18 @@
    "topic": "Other"
   },
   {
-   "ticker": "QUESS.NS",
-   "title": "India Tech Workforce Additions Fall in 2026; GCCs Buck Trend",
+   "ticker": "TRAVELFOOD.NS",
+   "title": "Dreamfolks Services Settles Dispute With Travel Food Services; NCLT Petition Withdrawn",
    "points": [
-    "India's tech workforce net additions dropped 13.5% in 2026 to 2.57 lakh.",
-    "Global Capability Centres (GCCs) saw growth, while IT services and startups hired less, reports Quess Corp."
+    "Dreamfolks Services resolves IBC dispute with Travel Food Services.",
+    "NCLT confirms withdrawal of insolvency petition, removing key risk for the company."
    ],
-   "source": "Rediff Money",
+   "source": "whalesbook",
    "kind": "Press",
-   "link": "https://money.rediff.com/news/market/india-tech-workforce-additions-fall-in-2026-gccs-buck-trend/61072520261230",
-   "published_at": "2026-12-29T19:09",
+   "link": "https://www.whalesbook.com/corporate-news/English/lawcourt/Dreamfolks-Services-Settles-Dispute-With-Travel-Food-Services-NCLT-Petition-Withdrawn/6b33d96a74eeff4856dd3942",
+   "published_at": "2026-12-29T19:01",
    "tone": "Negative",
-   "topic": "Other"
+   "topic": "Legal and penalty"
   },
   {
    "ticker": "RAMCOSYS.NS",
@@ -970,6 +2382,20 @@
    "published_at": "2026-12-29T18:42",
    "tone": "Neutral",
    "topic": "Routine filing"
+  },
+  {
+   "ticker": "JAGRAN.NS",
+   "title": "Jagran Prakashan: પ્રમોટર્સ વચ્ચે વર્ષો જૂનો વિવાદ ઉકેલાયો, ₹392 કરોડમાં ...",
+   "points": [
+    "Jagran Prakashan ના પ્રમોટર્સ વચ્ચેનો વિવાદ ઉકેલાયો.",
+    "32.36% હિસ્સો ₹392.56 કરોડમાં વેચાશે, લાંબા ગાળાના NCLT કેસ પૂરા થતા રોકાણકારો માટે મોટી રાહત."
+   ],
+   "source": "whalesbook",
+   "kind": "Press",
+   "link": "https://www.whalesbook.com/corporate-news/Gujarati/media-and-entertainment/Jagran-Prakashan-Promoters-Resolve-Disputes-Rs-392-Crore-Share-Transfer-Set/6b33d40206d097834bf32c64",
+   "published_at": "2026-12-29T18:38",
+   "tone": "Neutral",
+   "topic": "Legal and penalty"
   },
   {
    "ticker": "HSCL.NS",
@@ -1693,6 +3119,20 @@
    "topic": "Routine filing"
   },
   {
+   "ticker": "ANTHEM.NS",
+   "title": "Anthem Biosciences Announces Trading Window Closure From January 1, 2027",
+   "points": [
+    "Anthem Biosciences Limited (IN:ANTHEM) has issued an announcement.",
+    "Anthem Biosciences Limited, formerly known as Anthem Biosciences Private Limited, informed the exchanges that its trading window will ..."
+   ],
+   "source": "The Globe and Mail",
+   "kind": "Press",
+   "link": "https://www.theglobeandmail.com/investing/markets/markets-news/Tipranks/9466017/anthem-biosciences-announces-trading-window-closure-from-january-1-2027/",
+   "published_at": "2026-12-29T12:19",
+   "tone": "Neutral",
+   "topic": "Routine filing"
+  },
+  {
    "ticker": "KROSS.NS",
    "title": "Killer Kross Sets Condition For TV Return With Scarlett, Talks Wyatt Sicks, Wrestling With Pneumonia, And More",
    "points": [
@@ -2305,6 +3745,19 @@
    "topic": "Orders and deals"
   },
   {
+   "ticker": "CIEINDIA.NS",
+   "title": "CIE Automotive India (NSE:CIEINDIA) Announces Trading Window Closure from January 1, 2027 Ahead of Audited Financial Results",
+   "points": [
+    "On 29 December 2026, CIE Automotive India Limited NSE:CIEINDIA CIEINDIA (NSE:CIEINDIA) informed both BSE and NSE that its trading window for designated persons and their immediate relatives will be ..."
+   ],
+   "source": "Kalkine Media",
+   "kind": "Press",
+   "link": "https://kalkinemedia.com/in/news/announcements/cie-automotive-india-nsecieindia-announces-trading-window-closure-from-january-1-2027-ahead-of-audited-financial-results",
+   "published_at": "2026-12-29T06:50",
+   "tone": "Neutral",
+   "topic": "Routine filing"
+  },
+  {
    "ticker": "TATASTEEL.NS",
    "title": "Vedanta, Tata Steel, Hindalco, JSW Steel, SAIL: Check fresh price targets for top metal stocks",
    "points": [
@@ -2316,6 +3769,19 @@
    "published_at": "2026-12-29T06:42",
    "tone": "Negative",
    "topic": "Ratings and targets"
+  },
+  {
+   "ticker": "ASIANENE.NS",
+   "title": "Asian Energy Services (NSE:ASIANENE) Finalizes Oilmax Merger: What It Means for Investors",
+   "points": [
+    "Asian Energy Services Limited NSE:ASIANENE ASIANENE (NSE:ASIANENE) announced on 29 December 2026 that its merger with Oilmax Energy Private Limited became effective on 21 December 2026, initiating the ..."
+   ],
+   "source": "Kalkine Media",
+   "kind": "Press",
+   "link": "https://kalkinemedia.com/in/news/announcements/asian-energy-services-nseasianene-finalizes-oilmax-merger-what-it-means-for-investors",
+   "published_at": "2026-12-29T06:36",
+   "tone": "Neutral",
+   "topic": "Orders and deals"
   },
   {
    "ticker": "ASIANENE.NS",
@@ -2533,6 +3999,20 @@
    "published_at": "2026-12-29T03:45",
    "tone": "Positive",
    "topic": "Price move"
+  },
+  {
+   "ticker": "STUDDS.NS",
+   "title": "Studds Link Bluetooth Helmet Headset Launched In India At Rs 2,195",
+   "points": [
+    "Studds Accessories has launched the Studds Link, its first Bluetooth helmet headset, at Rs 2,195 in India.",
+    "It handles calls, music, FM radio and voice assistant commands, pairs with two devices at ..."
+   ],
+   "source": "auto.timesofindia",
+   "kind": "Press",
+   "link": "https://auto.timesofindia.com/cars/reviews/studds-link-bluetooth-helmet-headset-launched-in-india-at-rs-2195/articleshow/137128254.cms",
+   "published_at": "2026-12-29T03:38",
+   "tone": "Neutral",
+   "topic": "Other"
   },
   {
    "ticker": "NMDC.NS",
@@ -2899,20 +4379,6 @@
    "topic": "Ratings and targets"
   },
   {
-   "ticker": "DEEPAKNTR.NS",
-   "title": "Deepak Nitrite Ltd. Downgraded to Hold Amid Mixed Technical and Financial Signals",
-   "points": [
-    "Deepak Nitrite Ltd., a prominent player in the specialty chemicals sector, has seen its investment rating downgraded from Buy to Hold as of 28 Dec 2026.",
-    "This ..."
-   ],
-   "source": "marketsmojo",
-   "kind": "Press",
-   "link": "https://www.marketsmojo.com/news/stock-recommendation/deepak-nitrite-ltd-downgraded-to-hold-amid-mixed-technical-and-financial-signals-4308567",
-   "published_at": "2026-12-29T00:19",
-   "tone": "Negative",
-   "topic": "Ratings and targets"
-  },
-  {
    "ticker": "JUSTDIAL.NS",
    "title": "Just Dial Ltd. Upgraded to Hold as Technicals Improve Amid Mixed Financials",
    "points": [
@@ -2924,6 +4390,20 @@
    "link": "https://www.marketsmojo.com/news/stock-recommendation/just-dial-ltd-upgraded-to-hold-as-technicals-improve-amid-mixed-financials-4308564",
    "published_at": "2026-12-29T00:19",
    "tone": "Positive",
+   "topic": "Ratings and targets"
+  },
+  {
+   "ticker": "DEEPAKNTR.NS",
+   "title": "Deepak Nitrite Ltd. Downgraded to Hold Amid Mixed Technical and Financial Signals",
+   "points": [
+    "Deepak Nitrite Ltd., a prominent player in the specialty chemicals sector, has seen its investment rating downgraded from Buy to Hold as of 28 Dec 2026.",
+    "This ..."
+   ],
+   "source": "marketsmojo",
+   "kind": "Press",
+   "link": "https://www.marketsmojo.com/news/stock-recommendation/deepak-nitrite-ltd-downgraded-to-hold-amid-mixed-technical-and-financial-signals-4308567",
+   "published_at": "2026-12-29T00:19",
+   "tone": "Negative",
    "topic": "Ratings and targets"
   },
   {
@@ -3206,41 +4686,27 @@
    "topic": "Other"
   },
   {
-   "ticker": "ALKEM.NS",
-   "title": "Alkem-Laboratories-Ltd - Announcement-under-Regulation-30-LODR-Analyst-Investor-Meet-Intimation",
+   "ticker": "GMRAIRPORT.NS",
+   "title": "GMR-Airports-Ltd - Disclosures-under-Reg-29-2-of-SEBI-SAST-Regulations-2011",
    "points": [
-    "Alkem-Laboratories-Ltd - Announcement-under-Regulation-30-LODR-Analyst-Investor-Meet-Intimation ..."
+    "GMR-Airports-Ltd - Disclosures-under-Reg-29-2-of-SEBI-SAST-Regulations-2011 ..."
    ],
    "source": "Rediff Money",
    "kind": "Press",
-   "link": "https://money.rediff.com/companies/news/alkem-laboratories-ltd/539523-1798542486000",
+   "link": "https://money.rediff.com/companies/news/gmr-airports-ltd/532754-1798544117000",
    "published_at": "2026-12-28T21:29",
    "tone": "Neutral",
-   "topic": "Routine filing"
+   "topic": "Other"
   },
   {
-   "ticker": "KIRLOSBROS.NS",
-   "title": "Kirloskar Brothers MD vote puts succession and governance under scrutiny",
+   "ticker": "ASIANENE.NS",
+   "title": "Asian-Energy-Services-Ltd - Announcement-under-Regulation-30-LODR-Press-Release-Media-Release",
    "points": [
-    "Kirloskar Industries, the pump maker’s largest shareholder, will vote against a further five-year term for its managing director.",
-    "KBL’s board says leadership continuity is critical to its plans."
-   ],
-   "source": "People Matters",
-   "kind": "Press",
-   "link": "https://www.peoplematters.in/news/leadership/kirloskar-brothers-md-vote-puts-succession-and-governance-under-scrutiny-54184",
-   "published_at": "2026-12-28T21:29",
-   "tone": "Neutral",
-   "topic": "Management and board"
-  },
-  {
-   "ticker": "ESABINDIA.NS",
-   "title": "Esab-India-Ltd - Closure-of-Trading-Window",
-   "points": [
-    "Esab-India-Ltd - Closure-of-Trading-Window ..."
+    "Asian-Energy-Services-Ltd - Announcement-under-Regulation-30-LODR-Press-Release-Media-Release ..."
    ],
    "source": "Rediff Money",
    "kind": "Press",
-   "link": "https://money.rediff.com/companies/news/esab-india-ltd/500133-1798542439000",
+   "link": "https://money.rediff.com/companies/news/asian-energy-services-ltd/530355-1798535193000",
    "published_at": "2026-12-28T21:29",
    "tone": "Neutral",
    "topic": "Other"
@@ -3259,7 +4725,47 @@
    "topic": "Other"
   },
   {
+   "ticker": "ESABINDIA.NS",
+   "title": "Esab-India-Ltd - Closure-of-Trading-Window",
+   "points": [
+    "Esab-India-Ltd - Closure-of-Trading-Window ..."
+   ],
+   "source": "Rediff Money",
+   "kind": "Press",
+   "link": "https://money.rediff.com/companies/news/esab-india-ltd/500133-1798542439000",
+   "published_at": "2026-12-28T21:29",
+   "tone": "Neutral",
+   "topic": "Other"
+  },
+  {
    "ticker": "KIRLOSIND.NS",
+   "title": "Kirloskar Brothers MD vote puts succession and governance under scrutiny",
+   "points": [
+    "Kirloskar Industries, the pump maker’s largest shareholder, will vote against a further five-year term for its managing director.",
+    "KBL’s board says leadership continuity is critical to its plans."
+   ],
+   "source": "People Matters",
+   "kind": "Press",
+   "link": "https://www.peoplematters.in/news/leadership/kirloskar-brothers-md-vote-puts-succession-and-governance-under-scrutiny-54184",
+   "published_at": "2026-12-28T21:29",
+   "tone": "Neutral",
+   "topic": "Management and board"
+  },
+  {
+   "ticker": "ALKEM.NS",
+   "title": "Alkem-Laboratories-Ltd - Announcement-under-Regulation-30-LODR-Analyst-Investor-Meet-Intimation",
+   "points": [
+    "Alkem-Laboratories-Ltd - Announcement-under-Regulation-30-LODR-Analyst-Investor-Meet-Intimation ..."
+   ],
+   "source": "Rediff Money",
+   "kind": "Press",
+   "link": "https://money.rediff.com/companies/news/alkem-laboratories-ltd/539523-1798542486000",
+   "published_at": "2026-12-28T21:29",
+   "tone": "Neutral",
+   "topic": "Routine filing"
+  },
+  {
+   "ticker": "KIRLOSBROS.NS",
    "title": "Kirloskar Brothers MD vote puts succession and governance under scrutiny",
    "points": [
     "Kirloskar Industries, the pump maker’s largest shareholder, will vote against a further five-year term for its managing director.",
@@ -3380,6 +4886,20 @@
    "topic": "Price move"
   },
   {
+   "ticker": "STUDDS.NS",
+   "title": "Studds Accessories enters connected riding segment with Bluetooth helmet headset, app",
+   "points": [
+    "STUDDS Link is available through the company's dealer network and exclusive brand outlets in India.",
+    "It will be introduced across online and other sales channels in the coming weeks."
+   ],
+   "source": "ET Auto",
+   "kind": "Press",
+   "link": "https://auto.economictimes.indiatimes.com/news/auto-components/studds-accessories-enters-connected-riding-segment-with-bluetooth-helmet-headset-app/137105529",
+   "published_at": "2026-12-28T20:49",
+   "tone": "Neutral",
+   "topic": "Other"
+  },
+  {
    "ticker": "UNITECH.NS",
    "title": "Unitech plans to sell unsold properties, unencumbered land following SC nod",
    "points": [
@@ -3394,17 +4914,17 @@
    "topic": "Legal and penalty"
   },
   {
-   "ticker": "KIRLOSBROS.NS",
-   "title": "Kirloskar Industries opposes Sanjay Kirloskar's reappointment, flags succession planning concerns",
+   "ticker": "ESABINDIA.NS",
+   "title": "Esab India Share Price Announcement",
    "points": [
-    "The company's largest shareholder has decided to vote against the proposed five-year extension, questioning whether Kirloskar Brothers has put in place a structured leadership transition plan."
+    "Esab India Latest Announcements - Explore all major announcements by Esab India including board meetings, dividend declarations, AGM/EGM updates, bonus issues, and financial disclosures."
    ],
-   "source": "ETHRWorld",
+   "source": "The Financial Express",
    "kind": "Press",
-   "link": "https://hr.economictimes.indiatimes.com/news/trends/kirloskar-industries-opposes-sanjay-kirloskars-reappointment-flags-succession-planning-concerns/137101539",
-   "published_at": "2026-12-28T18:32",
-   "tone": "Negative",
-   "topic": "Management and board"
+   "link": "https://www.financialexpress.com/market/esab-india-ltd-share-price/announcement/",
+   "published_at": "2026-12-28T19:04",
+   "tone": "Positive",
+   "topic": "Price move"
   },
   {
    "ticker": "KIRLOSIND.NS",
@@ -3421,6 +4941,19 @@
   },
   {
    "ticker": "KIRLOSBROS.NS",
+   "title": "Kirloskar Industries opposes Sanjay Kirloskar's reappointment, flags succession planning concerns",
+   "points": [
+    "The company's largest shareholder has decided to vote against the proposed five-year extension, questioning whether Kirloskar Brothers has put in place a structured leadership transition plan."
+   ],
+   "source": "ETHRWorld",
+   "kind": "Press",
+   "link": "https://hr.economictimes.indiatimes.com/news/trends/kirloskar-industries-opposes-sanjay-kirloskars-reappointment-flags-succession-planning-concerns/137101539",
+   "published_at": "2026-12-28T18:32",
+   "tone": "Negative",
+   "topic": "Management and board"
+  },
+  {
+   "ticker": "KIRLOSIND.NS",
    "title": "Kirloskar Industries opposes Sanjay Kirloskar's tenure extension at Kirloskar Brothers",
    "points": [
     "Kirloskar Industries Ltd opposes Sanjay Kirloskar's reappointment as Managing Director of Kirloskar Brothers Ltd, citing lack of succession planning and misuse of company funds."
@@ -3433,7 +4966,7 @@
    "topic": "Management and board"
   },
   {
-   "ticker": "KIRLOSIND.NS",
+   "ticker": "KIRLOSBROS.NS",
    "title": "Kirloskar Industries opposes Sanjay Kirloskar's tenure extension at Kirloskar Brothers",
    "points": [
     "Kirloskar Industries Ltd opposes Sanjay Kirloskar's reappointment as Managing Director of Kirloskar Brothers Ltd, citing lack of succession planning and misuse of company funds."
@@ -3459,6 +4992,20 @@
    "topic": "Orders and deals"
   },
   {
+   "ticker": "STUDDS.NS",
+   "title": "STUDDS Accessories Limited enters connected riding ecosystem with Bluetooth helmet headset and sync",
+   "points": [
+    "India, Dec.",
+    "28 -- Studds Accessories Limited, India's largest two-wheeler helmet manufacturer by volume in 2024 (Source: CARE Report), has entered the connected riding ecosystem with STUDDS Link, a ..."
+   ],
+   "source": "Indiablooms on MSN",
+   "kind": "Press",
+   "link": "https://www.msn.com/en-in/technology/hardware-and-devices/studds-accessories-limited-enters-connected-riding-ecosystem-with-bluetooth-helmet-headset-and-sync/ar-AA2kt9kq",
+   "published_at": "2026-12-28T15:04",
+   "tone": "Neutral",
+   "topic": "Other"
+  },
+  {
    "ticker": "UNITECH.NS",
    "title": "Unitech to Sell Unsold Properties & Land After SC Nod",
    "points": [
@@ -3473,6 +5020,19 @@
    "topic": "Legal and penalty"
   },
   {
+   "ticker": "KIRLOSIND.NS",
+   "title": "Kirloskar Industries to Vote Against Sanjay Kirloskar's Re-appointment",
+   "points": [
+    "Kirloskar Industries (KIL) will vote against Sanjay C Kirloskar's re-appointment as KBL MD, citing succession, governance, and legal expense concerns."
+   ],
+   "source": "Rediff Money",
+   "kind": "Press",
+   "link": "https://money.rediff.com/news/market/kirloskar-industries-to-vote-against-sanjay-kirloskar-s-re-appointment/60955420261228",
+   "published_at": "2026-12-28T14:30",
+   "tone": "Negative",
+   "topic": "Management and board"
+  },
+  {
    "ticker": "UNITECH.NS",
    "title": "Unitech Land Sale Plan Clears Supreme Court Hurdle for Stalled Projects",
    "points": [
@@ -3484,20 +5044,6 @@
    "published_at": "2026-12-28T12:41",
    "tone": "Positive",
    "topic": "Legal and penalty"
-  },
-  {
-   "ticker": "JAGRAN.NS",
-   "title": "About",
-   "points": [
-    "JNews - Read exclusive “News” in your own language Hindi covering 360 degree.",
-    "Jagran Prakashan Ltd (JPL) is India’s leading media and communications group, with its main interests across Newspapers, ..."
-   ],
-   "source": "Dainik Jagran",
-   "kind": "Press",
-   "link": "https://www.jagran.com/about-us.html",
-   "published_at": "2026-12-28T12:16",
-   "tone": "Neutral",
-   "topic": "Routine filing"
   },
   {
    "ticker": "UNITECH.NS",
@@ -3524,6 +5070,19 @@
    "published_at": "2026-12-28T11:50",
    "tone": "Neutral",
    "topic": "Other"
+  },
+  {
+   "ticker": "KIRLOSIND.NS",
+   "title": "Kirloskar family feud deepens as KIL opposes Sanjay Kirloskar’s reappointment",
+   "points": [
+    "Kirloskar Industries opposes Sanjay Kirloskar’s five-year reappointment at KBL, citing lack of succession, high legal expenses, and family disputes."
+   ],
+   "source": "The Hindu",
+   "kind": "Press",
+   "link": "https://www.thehindu.com/business/Industry/kirloskar-family-feud-deepens-as-kil-opposes-sanjay-kirloskars-reappointment/article71865436.ece",
+   "published_at": "2026-12-28T11:37",
+   "tone": "Neutral",
+   "topic": "Management and board"
   },
   {
    "ticker": "KIRLOSBROS.NS",
@@ -3670,6 +5229,19 @@
    "published_at": "2026-12-28T10:00",
    "tone": "Negative",
    "topic": "Price move"
+  },
+  {
+   "ticker": "NMDC.NS",
+   "title": "NMDC Steel (NSE:NSLNISP) Trading Window Closure from January 2027 Explained",
+   "points": [
+    "NSLNISP NSLNISP (NSE:NSLNISP) announced to BSE, NSE, and the Calcutta Stock Exchange on 28 December 2026 that its trading window will be closed for all insiders and designated persons starting 1 ..."
+   ],
+   "source": "Kalkine Media",
+   "kind": "Press",
+   "link": "https://kalkinemedia.com/in/news/announcements/nmdc-steel-nsenslnisp-trading-window-closure-from-january-2027-explained",
+   "published_at": "2026-12-28T09:35",
+   "tone": "Neutral",
+   "topic": "Routine filing"
   },
   {
    "ticker": "NMDC.NS",
@@ -4002,20 +5574,6 @@
    "topic": "Routine filing"
   },
   {
-   "ticker": "DEEPAKNTR.NS",
-   "title": "Enviro Infra, Deepak Nitrite to IOC: Experts flag stocks that may need a rethink",
-   "points": [
-    "Should you buy more, hold your existing investments or book losses?",
-    "Market experts decode key stock queries and explain where investors should look for opportunities amid changing market conditions."
-   ],
-   "source": "CNBCTV18",
-   "kind": "Press",
-   "link": "https://www.cnbctv18.com/videos/market/enviro-infra-deepak-nitrite-ioc-sun-pharma-stock-market-outlook-2027-expert-investment-strategy-20061566.htm",
-   "published_at": "2026-12-28T07:09",
-   "tone": "Negative",
-   "topic": "Price move"
-  },
-  {
    "ticker": "AUROPHARMA.NS",
    "title": "Aurobindo Pharma Finalizes Transfer of Russian Subsidiary Unit",
    "points": [
@@ -4028,6 +5586,20 @@
    "published_at": "2026-12-28T07:09",
    "tone": "Positive",
    "topic": "Other"
+  },
+  {
+   "ticker": "DEEPAKNTR.NS",
+   "title": "Enviro Infra, Deepak Nitrite to IOC: Experts flag stocks that may need a rethink",
+   "points": [
+    "Should you buy more, hold your existing investments or book losses?",
+    "Market experts decode key stock queries and explain where investors should look for opportunities amid changing market conditions."
+   ],
+   "source": "CNBCTV18",
+   "kind": "Press",
+   "link": "https://www.cnbctv18.com/videos/market/enviro-infra-deepak-nitrite-ioc-sun-pharma-stock-market-outlook-2027-expert-investment-strategy-20061566.htm",
+   "published_at": "2026-12-28T07:09",
+   "tone": "Negative",
+   "topic": "Price move"
   },
   {
    "ticker": "INFY.NS",
@@ -4109,6 +5681,20 @@
    "kind": "Press",
    "link": "https://www.inventiva.co.in/trends/top-10-best-room-heaters-in-india-in-2027/",
    "published_at": "2026-12-28T05:28",
+   "tone": "Neutral",
+   "topic": "Other"
+  },
+  {
+   "ticker": "STUDDS.NS",
+   "title": "Studds Link Bluetooth helmet headset launched at Rs 2,195",
+   "points": [
+    "Studds Accessories has entered the connected riding ecosystem with Studds Link, a Bluetooth helmet headset, and Sync by Studds, its companion mobile app.",
+    "The headset connects to the rider’s phone, and ..."
+   ],
+   "source": "Motown India",
+   "kind": "Press",
+   "link": "https://www.motownindia.com/Bureau/Auto-Stuff/369/Studds-Link-Bluetooth-helmet-headset-launched-at-Rs-2195-Motown-India-Bureau",
+   "published_at": "2026-12-28T05:14",
    "tone": "Neutral",
    "topic": "Other"
   },
@@ -4222,6 +5808,20 @@
    "topic": "Legal and penalty"
   },
   {
+   "ticker": "BLUSPRING.NS",
+   "title": "Bluspring Enterprises Ltd is Rated Sell",
+   "points": [
+    "Bluspring Enterprises Ltd is rated 'Sell' bOJO, with this rating last updated on 16 November 2026.",
+    "However, the analysis and financial metrics ..."
+   ],
+   "source": "marketsmojo",
+   "kind": "Press",
+   "link": "https://www.marketsmojo.com/news/stock-recommendation/bluspring-enterprises-ltd-is-rated-sell-4307146",
+   "published_at": "2026-12-28T02:11",
+   "tone": "Negative",
+   "topic": "Ratings and targets"
+  },
+  {
    "ticker": "SPARC.NS",
    "title": "Sun Pharma Advanced Research Shareholders Approve Reclassification to Public Category",
    "points": [
@@ -4245,7 +5845,7 @@
    ],
    "source": "Newspoint on MSN",
    "kind": "Press",
-   "link": "https://www.msn.com/en-in/autos/motorcycles/eicher-motors-invests-43-crore-in-bounce-infinity-strengthens-its-presence-in-india-s-electric-two-wheeler-market/ar-AA2kr8pg",
+   "link": "https://www.msn.com/en-in/news/other/eicher-motors-invests-43-crore-in-bounce-infinity-strengthens-its-presence-in-indias-electric-two-wheeler-market/ar-AA2kr8pg",
    "published_at": "2026-12-28T01:15",
    "tone": "Neutral",
    "topic": "Orders and deals"
@@ -4303,21 +5903,6 @@
    "topic": "Other"
   },
   {
-   "ticker": "RRKABEL.NS",
-   "title": "R R Kabel Receives Orders Setting Aside GST Penalties Totaling ₹34,12,542",
-   "points": [
-    "RR Kabel Ltd. (IN:RRKABEL) has provided an update.",
-    "R R Kabel Limited said on Dec.",
-    "28, 2026, that the Commissioner of CGST & Central Excise (Appeals), Surat, allowed its appeals against ex-parte GST ..."
-   ],
-   "source": "The Globe and Mail",
-   "kind": "Press",
-   "link": "https://www.theglobeandmail.com/investing/markets/markets-news/Tipranks/9468933/r-r-kabel-receives-orders-setting-aside-gst-penalties-totaling-rs34-12-542/",
-   "published_at": "2026-12-27T21:30",
-   "tone": "Negative",
-   "topic": "Legal and penalty"
-  },
-  {
    "ticker": "SIYSIL.NS",
    "title": "Siyaram-Silk-Mills-Ltd - Announcement-under-Regulation-30-LODR-Newspaper-Publication",
    "points": [
@@ -4372,19 +5957,6 @@
    "topic": "Price move"
   },
   {
-   "ticker": "BGRENERGY.NS",
-   "title": "BGR-Energy-Systems-Ltd - Receipt-Of-Order-From-GST-Authority-Under-Section-73-Of-The-TNGST-Act-2017-CGST-Act-2017",
-   "points": [
-    "BGR-Energy-Systems-Ltd - Receipt-Of-Order-From-GST-Authority-Under-Section-73-Of-The-TNGST-Act-2017-CGST-Act-2017 ..."
-   ],
-   "source": "Rediff Money",
-   "kind": "Press",
-   "link": "https://money.rediff.com/companies/news/bgr-energy-systems-ltd/532930-1798459381000",
-   "published_at": "2026-12-27T21:30",
-   "tone": "Neutral",
-   "topic": "Legal and penalty"
-  },
-  {
    "ticker": "CONCORDBIO.NS",
    "title": "Concord-Biotech-Ltd - Closure-of-Trading-Window",
    "points": [
@@ -4423,6 +5995,34 @@
    "published_at": "2026-12-27T21:30",
    "tone": "Neutral",
    "topic": "Price move"
+  },
+  {
+   "ticker": "RRKABEL.NS",
+   "title": "R R Kabel Receives Orders Setting Aside GST Penalties Totaling ₹34,12,542",
+   "points": [
+    "RR Kabel Ltd. (IN:RRKABEL) has provided an update.",
+    "R R Kabel Limited said on Dec.",
+    "28, 2026, that the Commissioner of CGST & Central Excise (Appeals), Surat, allowed its appeals against ex-parte GST ..."
+   ],
+   "source": "The Globe and Mail",
+   "kind": "Press",
+   "link": "https://www.theglobeandmail.com/investing/markets/markets-news/Tipranks/9468933/r-r-kabel-receives-orders-setting-aside-gst-penalties-totaling-rs34-12-542/",
+   "published_at": "2026-12-27T21:30",
+   "tone": "Negative",
+   "topic": "Legal and penalty"
+  },
+  {
+   "ticker": "BGRENERGY.NS",
+   "title": "BGR-Energy-Systems-Ltd - Receipt-Of-Order-From-GST-Authority-Under-Section-73-Of-The-TNGST-Act-2017-CGST-Act-2017",
+   "points": [
+    "BGR-Energy-Systems-Ltd - Receipt-Of-Order-From-GST-Authority-Under-Section-73-Of-The-TNGST-Act-2017-CGST-Act-2017 ..."
+   ],
+   "source": "Rediff Money",
+   "kind": "Press",
+   "link": "https://money.rediff.com/companies/news/bgr-energy-systems-ltd/532930-1798459381000",
+   "published_at": "2026-12-27T21:30",
+   "tone": "Neutral",
+   "topic": "Legal and penalty"
   },
   {
    "ticker": "POWERINDIA.NS",
@@ -4546,21 +6146,6 @@
    "topic": "Price move"
   },
   {
-   "ticker": "AUGMONT.NS",
-   "title": "Augmont Enterprises Ltd IPO",
-   "points": [
-    "Get Augmont Enterprises Ltd IPO details, lot size and news on ET Now.",
-    "Find IPO Open Date, Listing Price, Allotment, Live Subscription, Grey Market Premium GMP, Analysis, Review and more.",
-    "Stay Tuned ..."
-   ],
-   "source": "ET Now",
-   "kind": "Press",
-   "link": "https://www.etnownews.com/markets/ipo/augmont-enterprises-ltd-ipodetail-74748",
-   "published_at": "2026-12-27T14:51",
-   "tone": "Neutral",
-   "topic": "Other"
-  },
-  {
    "ticker": "RATEGAIN.NS",
    "title": "What Investors Overlooked Before RateGain Travel Technologies Slid",
    "points": [
@@ -4572,20 +6157,6 @@
    "published_at": "2026-12-27T12:37",
    "tone": "Neutral",
    "topic": "Other"
-  },
-  {
-   "ticker": "INFY.NS",
-   "title": "Nifty losers 2026: Infosys, Tata Motors PV, HDFC Bank among 10 stocks; check full list",
-   "points": [
-    "Despite a late-year rebound and strong foreign fund inflows in November, the Nifty remains in negative territory for 2026.",
-    "Heavyweight stocks across IT, banking, automobiles and other sectors have ..."
-   ],
-   "source": "ET Now",
-   "kind": "Press",
-   "link": "https://www.etnownews.com/markets/nifty-losers-2026-infosys-tata-motors-pv-hdfc-bank-among-10-stocks-check-full-list-article-156730506",
-   "published_at": "2026-12-27T11:39",
-   "tone": "Neutral",
-   "topic": "Price move"
   },
   {
    "ticker": "NMDC.NS",
@@ -4653,19 +6224,6 @@
    "published_at": "2026-12-27T08:00",
    "tone": "Negative",
    "topic": "Price move"
-  },
-  {
-   "ticker": "INFY.NS",
-   "title": "Amazon, Google, Infosys get most H-1B visa approvals in FY 2026: NFAP",
-   "points": [
-    "In fiscal year 2025, the denial rates for initial and continuing employment categories were 2.8% and 1.9%, respectively ..."
-   ],
-   "source": "The Hindu BusinessLine",
-   "kind": "Press",
-   "link": "https://www.thehindubusinessline.com/info-tech/amazon-google-infosys-get-most-h-1b-visa-approvals-in-fy-2026-nfap/article71861298.ece",
-   "published_at": "2026-12-27T07:43",
-   "tone": "Neutral",
-   "topic": "Other"
   },
   {
    "ticker": "COALINDIA.NS",
@@ -4736,19 +6294,6 @@
    "topic": "Price move"
   },
   {
-   "ticker": "INFY.NS",
-   "title": "Amazon, Google, Infosys Got Most H-1B Visa Approvals In Fiscal Year 2026: Report",
-   "points": [
-    "H-1B visas allow American employers to hire foreign workers for specialised jobs, including software engineering, scientific research and other positions."
-   ],
-   "source": "NDTV",
-   "kind": "Press",
-   "link": "https://www.ndtv.com/world-news/amazon-google-infosys-got-most-h-1b-visa-approvals-in-fiscal-year-2026-report-12516803",
-   "published_at": "2026-12-27T06:27",
-   "tone": "Neutral",
-   "topic": "Other"
-  },
-  {
    "ticker": "COALINDIA.NS",
    "title": "10 high dividend yield stocks for 2027: Coal India, REC, PTL Enterprises, Indian Oil and others to watch | List",
    "points": [
@@ -4760,19 +6305,6 @@
    "published_at": "2026-12-27T03:31",
    "tone": "Positive",
    "topic": "Dividend, bonus, split"
-  },
-  {
-   "ticker": "INFY.NS",
-   "title": "Amazon, Google, Infosys get most H-1B visa approvals in FY 2026: report",
-   "points": [
-    "Preferred Source Google Discover Washington, Dec 27 (PTI) Amazon, Google and Infosys were among the top three companies to have secured H-1B visa approvals in fiscal year 2026, while Microsoft and ..."
-   ],
-   "source": "The Print",
-   "kind": "Press",
-   "link": "https://theprint.in/world/amazon-google-infosys-get-most-h-1b-visa-approvals-in-fy-2026-report/3137352/",
-   "published_at": "2026-12-27T01:45",
-   "tone": "Positive",
-   "topic": "Other"
   },
   {
    "ticker": "HAVELLS.NS",
@@ -4882,19 +6414,6 @@
    "published_at": "2026-12-26T21:30",
    "tone": "Positive",
    "topic": "Routine filing"
-  },
-  {
-   "ticker": "INFY.NS",
-   "title": "TCS, Infosys see sharp decline in H-1B visa registrations for FY27",
-   "points": [
-    "Tata Consultancy Services and Infosys saw H-1B visa registrations fall 95 per cent and 91 per cent for FY27 after the US imposed a US$100,000 fee on certain new applications."
-   ],
-   "source": "Telangana Today",
-   "kind": "Press",
-   "link": "https://telanganatoday.com/tcs-infosys-see-sharp-decline-in-h-1b-visa-registrations-for-fy27",
-   "published_at": "2026-12-26T20:31",
-   "tone": "Negative",
-   "topic": "Other"
   },
   {
    "ticker": "BEL.NS",
@@ -5086,20 +6605,6 @@
    "topic": "Other"
   },
   {
-   "ticker": "ONEPOINT.NS",
-   "title": "One Point One Solutions Ltd Gains 1.06%: 3 Key Technical Shifts Shape Weekly Performance",
-   "points": [
-    "One Point One Solutions Ltd closed the week with a modest gain of 1.06%, outperforming the Sensex which declined by 1.86% over the same period.",
-    "The stock ..."
-   ],
-   "source": "marketsmojo",
-   "kind": "Press",
-   "link": "https://www.marketsmojo.com/news/stocks-in-action/one-point-one-solutions-ltd-gains-106-3-key-technical-shifts-shape-weekly-performance-4306081",
-   "published_at": "2026-12-26T05:03",
-   "tone": "Positive",
-   "topic": "Price move"
-  },
-  {
    "ticker": "BECTORFOOD.NS",
    "title": "Mrs. Bectors Food (NSE:BECTORFOOD) Announces Trading Window Closure Ahead of Q3 FY27 Results",
    "points": [
@@ -5125,6 +6630,20 @@
    "published_at": "2026-12-26T05:03",
    "tone": "Neutral",
    "topic": "Routine filing"
+  },
+  {
+   "ticker": "ONEPOINT.NS",
+   "title": "One Point One Solutions Ltd Gains 1.06%: 3 Key Technical Shifts Shape Weekly Performance",
+   "points": [
+    "One Point One Solutions Ltd closed the week with a modest gain of 1.06%, outperforming the Sensex which declined by 1.86% over the same period.",
+    "The stock ..."
+   ],
+   "source": "marketsmojo",
+   "kind": "Press",
+   "link": "https://www.marketsmojo.com/news/stocks-in-action/one-point-one-solutions-ltd-gains-106-3-key-technical-shifts-shape-weekly-performance-4306081",
+   "published_at": "2026-12-26T05:03",
+   "tone": "Positive",
+   "topic": "Price move"
   },
   {
    "ticker": "HAL.NS",
@@ -5229,6 +6748,20 @@
    "link": "https://www.marketsmojo.com/news/stocks-in-action/rishabh-instruments-declines-649-downgrade-and-technical-weakness-shape-week-4305982",
    "published_at": "2026-12-26T03:01",
    "tone": "Negative",
+   "topic": "Ratings and targets"
+  },
+  {
+   "ticker": "SUBROS.NS",
+   "title": "Subros Ltd is Rated Hold by MarketsMOJO",
+   "points": [
+    "Subros Ltd is rated 'Hold' bOJO, with this rating last updated on 14 December 2026.",
+    "However, the analysis and financial metrics discussed below ..."
+   ],
+   "source": "marketsmojo",
+   "kind": "Press",
+   "link": "https://www.marketsmojo.com/news/stock-recommendation/subros-ltd-is-rated-hold-by-marketsmojo-4305762",
+   "published_at": "2026-12-26T02:10",
+   "tone": "Neutral",
    "topic": "Ratings and targets"
   },
   {
@@ -5554,6 +7087,33 @@
   },
   {
    "ticker": "FCL.NS",
+   "title": "Fineotex Chemical (NSE:FCL) Announces Extraordinary General Meeting Scheduled for January 2027",
+   "points": [
+    "Fineotex Chemical Limited has scheduled an Extraordinary General Meeting on Friday, 15 January 2027 at 11:30 A.M.",
+    "IST, to be conducted through Video Conferencing o ..."
+   ],
+   "source": "Kalkine Media",
+   "kind": "Press",
+   "link": "https://kalkinemedia.com/in/news/announcements/fineotex-chemical-nsefcl-announces-extraordinary-general-meeting-scheduled-for-january-2027",
+   "published_at": "2026-12-25T03:53",
+   "tone": "Neutral",
+   "topic": "Other"
+  },
+  {
+   "ticker": "FCL.NS",
+   "title": "Fineotex Chemical (NSE:FCL) Announces Extraordinary General Meeting for January 2027: What Investors Need to Know",
+   "points": [
+    "Fineotex Chemical Limited submitted the disclosure under Regulation 30 and other relevant provisions of the SEBI (Listing Obligations and Disclosure Requirements) Regulations, 2015, alongside ..."
+   ],
+   "source": "Kalkine Media",
+   "kind": "Press",
+   "link": "https://kalkinemedia.com/in/news/announcements/fineotex-chemical-nsefcl-announces-extraordinary-general-meeting-for-january-2027-what-investors-need-to-know",
+   "published_at": "2026-12-25T03:53",
+   "tone": "Neutral",
+   "topic": "Other"
+  },
+  {
+   "ticker": "FCL.NS",
    "title": "Fineotex Chemical (NSE:FCL) Announces Extraordinary General Meeting for January 2027: Key Details and Investor Insights",
    "points": [
     "Fineotex Chemical Limited has scheduled an Extraordinary General Meeting on Friday, 15 January 2027 at 11:30 A.M.",
@@ -5567,6 +7127,20 @@
    "topic": "Other"
   },
   {
+   "ticker": "PRICOLLTD.NS",
+   "title": "Pricol receives revised BSE no adverse observation for Autotech demerger",
+   "points": [
+    "Pricol Limited received a revised observation letter from BSE on December 24, 2026, with no adverse observations on the draft demerger scheme.",
+    "The scheme involves demerging the DICVS Business from ..."
+   ],
+   "source": "scanx",
+   "kind": "Press",
+   "link": "https://scanx.trade/stock-market-news/companies/pricol-receives-revised-bse-no-adverse-observation-autotech-demerger/59723599",
+   "published_at": "2026-12-25T03:23",
+   "tone": "Neutral",
+   "topic": "Orders and deals"
+  },
+  {
    "ticker": "AIAENG.NS",
    "title": "AIA Engineering (NSE:AIAENG) Announces Trading Window Closure Starting January 2027: Key Details Explained",
    "points": [
@@ -5576,6 +7150,33 @@
    "kind": "Press",
    "link": "https://kalkinemedia.com/in/news/announcements/aia-engineering-nseaiaeng-announces-trading-window-closure-starting-january-2027-key-details-explained",
    "published_at": "2026-12-25T03:16",
+   "tone": "Neutral",
+   "topic": "Routine filing"
+  },
+  {
+   "ticker": "PRICOLLTD.NS",
+   "title": "Pricol Limited (NSE:PRICOLLTD) Announces Trading Window Closure Starting 1 January 2027: Key Details Explained",
+   "points": [
+    "Key Highlights.",
+    "The trading window for Designated Persons and their immediate family members will be closed starting Friday, 1 January 2027, in compliance with SEBI (Prohibition o ..."
+   ],
+   "source": "Kalkine Media",
+   "kind": "Press",
+   "link": "https://kalkinemedia.com/in/news/announcements/pricol-limited-nsepricolltd-announces-trading-window-closure-starting-1-january-2027-key-details-explained",
+   "published_at": "2026-12-25T03:08",
+   "tone": "Neutral",
+   "topic": "Routine filing"
+  },
+  {
+   "ticker": "PRICOLLTD.NS",
+   "title": "Pricol Limited (NSE:PRICOLLTD) Announces Trading Window Closure Starting 1 January 2027",
+   "points": [
+    "Trading window for Designated Persons and their immediate family members will be closed starting Friday, 1 January 2027, in compliance with SEBI (Prohibition of In ..."
+   ],
+   "source": "Kalkine Media",
+   "kind": "Press",
+   "link": "https://kalkinemedia.com/in/news/announcements/pricol-limited-nsepricolltd-announces-trading-window-closure-starting-1-january-2027",
+   "published_at": "2026-12-25T03:08",
    "tone": "Neutral",
    "topic": "Routine filing"
   },
@@ -5743,17 +7344,17 @@
    "topic": "Price move"
   },
   {
-   "ticker": "DCXINDIA.NS",
-   "title": "DCX Systems Limited Inducts Dr. Arvind Gopal Joglekar and Re-Appoints Lathika Siddharth Pai",
+   "ticker": "PRICOLLTD.NS",
+   "title": "Pricol-Ltd - Further-Update-In-Connection-With-Scheme-Of-Demerger",
    "points": [
-    "DCX Systems Limited has appointed Dr. Arvind Gopal Joglekar as an Additional Independent Director on its board."
+    "Pricol-Ltd - Further-Update-In-Connection-With-Scheme-Of-Demerger ..."
    ],
-   "source": "psuindia.com",
+   "source": "Rediff Money",
    "kind": "Press",
-   "link": "https://www.psuindia.com/corporate/dcx-systems-limited-inducts-dr-arvind-gopal-joglekar-and-re-appoints-lathika-siddharth-pai-565843",
+   "link": "https://money.rediff.com/companies/news/pricol-ltd/540293-1798177545000",
    "published_at": "2026-12-24T21:30",
    "tone": "Neutral",
-   "topic": "Management and board"
+   "topic": "Orders and deals"
   },
   {
    "ticker": "ACUTAAS.NS",
@@ -5767,6 +7368,19 @@
    "published_at": "2026-12-24T21:30",
    "tone": "Neutral",
    "topic": "Other"
+  },
+  {
+   "ticker": "DCXINDIA.NS",
+   "title": "DCX Systems Limited Inducts Dr. Arvind Gopal Joglekar and Re-Appoints Lathika Siddharth Pai",
+   "points": [
+    "DCX Systems Limited has appointed Dr. Arvind Gopal Joglekar as an Additional Independent Director on its board."
+   ],
+   "source": "psuindia.com",
+   "kind": "Press",
+   "link": "https://www.psuindia.com/corporate/dcx-systems-limited-inducts-dr-arvind-gopal-joglekar-and-re-appoints-lathika-siddharth-pai-565843",
+   "published_at": "2026-12-24T21:30",
+   "tone": "Neutral",
+   "topic": "Management and board"
   },
   {
    "ticker": "LAXMIDENTL.NS",
@@ -6276,6 +7890,19 @@
    "topic": "Price move"
   },
   {
+   "ticker": "LOTUSDEV.NS",
+   "title": "Sri Lotus Developers (NSE:LOTUSDEV) Announces Trading Window Closure Ahead of Q3 FY27 Financial Results",
+   "points": [
+    "Sri Lotus Developers and Realty Limited NSE:LOTUSDEV LOTUSDEV (NSE:LOTUSDEV) announced on 24 December 2026 the closure of its trading window starting 1 January 2027, in anticipation of releasing ..."
+   ],
+   "source": "Kalkine Media",
+   "kind": "Press",
+   "link": "https://kalkinemedia.com/in/news/announcements/sri-lotus-developers-nselotusdev-announces-trading-window-closure-ahead-of-q3-fy27-financial-results",
+   "published_at": "2026-12-24T07:36",
+   "tone": "Neutral",
+   "topic": "Routine filing"
+  },
+  {
    "ticker": "GMRAIRPORT.NS",
    "title": "GMR Airports (NSE:GMRAIRPORT) Shareholders Approve Sanjeev Gupta as Executive Director and Remuneration",
    "points": [
@@ -6302,19 +7929,6 @@
    "published_at": "2026-12-24T07:36",
    "tone": "Positive",
    "topic": "Management and board"
-  },
-  {
-   "ticker": "LOTUSDEV.NS",
-   "title": "Sri Lotus Developers (NSE:LOTUSDEV) Announces Trading Window Closure Ahead of Q3 FY27 Financial Results",
-   "points": [
-    "Sri Lotus Developers and Realty Limited NSE:LOTUSDEV LOTUSDEV (NSE:LOTUSDEV) announced on 24 December 2026 the closure of its trading window starting 1 January 2027, in anticipation of releasing ..."
-   ],
-   "source": "Kalkine Media",
-   "kind": "Press",
-   "link": "https://kalkinemedia.com/in/news/announcements/sri-lotus-developers-nselotusdev-announces-trading-window-closure-ahead-of-q3-fy27-financial-results",
-   "published_at": "2026-12-24T07:36",
-   "tone": "Neutral",
-   "topic": "Routine filing"
   },
   {
    "ticker": "KIOCL.NS",
@@ -6706,6 +8320,19 @@
   },
   {
    "ticker": "MASTEK.NS",
+   "title": "Mastek Limited (NSE:MASTEK) Names Rupa Vora as Independent Woman Director Amid Regulation 17(1) Compliance and Fines",
+   "points": [
+    "On 23 December 2026, Mastek Limited notified BSE and NSE that its board, following the Nomination and Remuneration Committee's recommendation, approved the appointment of Ms. Rupa Vora (DIN: 01831916) ..."
+   ],
+   "source": "Kalkine Media",
+   "kind": "Press",
+   "link": "https://kalkinemedia.com/in/news/announcements/mastek-limited-nsemastek-names-rupa-vora-as-independent-woman-director-amid-regulation-171-compliance-and-fines",
+   "published_at": "2026-12-24T03:30",
+   "tone": "Positive",
+   "topic": "Management and board"
+  },
+  {
+   "ticker": "MASTEK.NS",
    "title": "Mastek Limited (NSE:MASTEK) Names Rupa Vora as Independent Woman Director Amid Regulation 17(1) Penalties",
    "points": [
     "Mastek appoints Rupa Vora as Additional Director and Independent Woman Director for a three-year term starting 23 December 2026.",
@@ -6944,6 +8571,19 @@
    "topic": "Price move"
   },
   {
+   "ticker": "HCLTECH.NS",
+   "title": "HCL Technologies Ltd Sees Technical Momentum Shift Amid Mixed Market Returns",
+   "points": [
+    "HCL Technologies Ltd, a prominent player in the Computers - Software & Consulting sector, has experienced a notable shift in its technical momentum, moving from ..."
+   ],
+   "source": "marketsmojo",
+   "kind": "Press",
+   "link": "https://www.marketsmojo.com/news/stocks-in-action/hcl-technologies-ltd-sees-technical-momentum-shift-amid-mixed-market-returns-4304048",
+   "published_at": "2026-12-24T00:02",
+   "tone": "Neutral",
+   "topic": "Price move"
+  },
+  {
    "ticker": "PARAS.NS",
    "title": "‘It’s a completely homegrown technology’: Paras Defence says submarine periscope it developed with DRDO is being inducted",
    "points": [
@@ -7011,6 +8651,46 @@
    "topic": "Ratings and targets"
   },
   {
+   "ticker": "FCL.NS",
+   "title": "Fineotex-Chemical-Ltd - Extraordinary-General-Meeting-Scheduled-To-Be-Held-On-Friday-January-15-2027",
+   "points": [
+    "Fineotex-Chemical-Ltd - Extraordinary-General-Meeting-Scheduled-To-Be-Held-On-Friday-January-15-2027 ..."
+   ],
+   "source": "Rediff Money",
+   "kind": "Press",
+   "link": "https://money.rediff.com/companies/news/fineotex-chemical-ltd/533333-1798095030000",
+   "published_at": "2026-12-23T21:30",
+   "tone": "Neutral",
+   "topic": "Other"
+  },
+  {
+   "ticker": "HONAUT.NS",
+   "title": "Honeywell-Automation-India-Ltd - Closure-of-Trading-Window",
+   "points": [
+    "Honeywell-Automation-India-Ltd - Closure-of-Trading-Window ..."
+   ],
+   "source": "Rediff Money",
+   "kind": "Press",
+   "link": "https://money.rediff.com/companies/news/honeywell-automation-india-ltd/517174-1798104646000",
+   "published_at": "2026-12-23T21:30",
+   "tone": "Neutral",
+   "topic": "Other"
+  },
+  {
+   "ticker": "MASTEK.NS",
+   "title": "Mastek Limited Appoints Rupa Vora as Independent Woman Director",
+   "points": [
+    "Ms. Rupa Vora has been appointed as an Additional Independent Woman Director on the board of Mastek Limited.",
+    "She brings over four decades of industry expertise across global banking, finance, ..."
+   ],
+   "source": "psuindia.com",
+   "kind": "Press",
+   "link": "https://www.psuindia.com/corporate/mastek-limited-appoints-rupa-vora-as-independent-woman-director-565740",
+   "published_at": "2026-12-23T21:30",
+   "tone": "Neutral",
+   "topic": "Management and board"
+  },
+  {
    "ticker": "MGL.NS",
    "title": "Mahanagar-Gas-Ltd - Announcement-under-Regulation-30-LODR-Joint-Venture",
    "points": [
@@ -7037,19 +8717,6 @@
    "topic": "Other"
   },
   {
-   "ticker": "HONAUT.NS",
-   "title": "Honeywell-Automation-India-Ltd - Closure-of-Trading-Window",
-   "points": [
-    "Honeywell-Automation-India-Ltd - Closure-of-Trading-Window ..."
-   ],
-   "source": "Rediff Money",
-   "kind": "Press",
-   "link": "https://money.rediff.com/companies/news/honeywell-automation-india-ltd/517174-1798104646000",
-   "published_at": "2026-12-23T21:30",
-   "tone": "Neutral",
-   "topic": "Other"
-  },
-  {
    "ticker": "LLOYDSENGG.NS",
    "title": "Lloyds-Engineering-Works-Ltd - Disclosures-under-Reg-29-2-of-SEBI-SAST-Regulations-2011",
    "points": [
@@ -7061,20 +8728,6 @@
    "published_at": "2026-12-23T21:30",
    "tone": "Neutral",
    "topic": "Other"
-  },
-  {
-   "ticker": "MASTEK.NS",
-   "title": "Mastek Limited Appoints Rupa Vora as Independent Woman Director",
-   "points": [
-    "Ms. Rupa Vora has been appointed as an Additional Independent Woman Director on the board of Mastek Limited.",
-    "She brings over four decades of industry expertise across global banking, finance, ..."
-   ],
-   "source": "psuindia.com",
-   "kind": "Press",
-   "link": "https://www.psuindia.com/corporate/mastek-limited-appoints-rupa-vora-as-independent-woman-director-565740",
-   "published_at": "2026-12-23T21:30",
-   "tone": "Neutral",
-   "topic": "Management and board"
   },
   {
    "ticker": "NEPHROPLUS.NS",
@@ -7113,19 +8766,6 @@
    "source": "cxodigitalpulse",
    "kind": "Press",
    "link": "https://www.cxodigitalpulse.com/mazagon-dock-advances-ai-driven-shipbuilding-with-robotic-inspection-and-simulation-technologies/",
-   "published_at": "2026-12-23T21:30",
-   "tone": "Neutral",
-   "topic": "Other"
-  },
-  {
-   "ticker": "FCL.NS",
-   "title": "Fineotex-Chemical-Ltd - Extraordinary-General-Meeting-Scheduled-To-Be-Held-On-Friday-January-15-2027",
-   "points": [
-    "Fineotex-Chemical-Ltd - Extraordinary-General-Meeting-Scheduled-To-Be-Held-On-Friday-January-15-2027 ..."
-   ],
-   "source": "Rediff Money",
-   "kind": "Press",
-   "link": "https://money.rediff.com/companies/news/fineotex-chemical-ltd/533333-1798095030000",
    "published_at": "2026-12-23T21:30",
    "tone": "Neutral",
    "topic": "Other"
@@ -7555,6 +9195,19 @@
    "topic": "Price move"
   },
   {
+   "ticker": "HCLTECH.NS",
+   "title": "HCL Technologies Sees Sharp Open Interest Surge Amid Mixed Price Action",
+   "points": [
+    "HCL Technologies Ltd has witnessed a notable 11.3% increase in open interest in its derivatives segment, signalling heightened market activity despite the ..."
+   ],
+   "source": "marketsmojo",
+   "kind": "Press",
+   "link": "https://www.marketsmojo.com/news/stocks-in-action/hcl-technologies-sees-sharp-open-interest-surge-amid-mixed-price-action-4303822",
+   "published_at": "2026-12-23T07:01",
+   "tone": "Positive",
+   "topic": "Price move"
+  },
+  {
    "ticker": "AUROPHARMA.NS",
    "title": "Aurobindo Pharma Sees Sharp Open Interest Surge Amid Mixed Market Signals",
    "points": [
@@ -7579,6 +9232,20 @@
    "published_at": "2026-12-23T05:51",
    "tone": "Neutral",
    "topic": "Other"
+  },
+  {
+   "ticker": "ANTHEM.NS",
+   "title": "Anthem Biosciences expects mid-teens revenue growth in FY27 as new projects advance",
+   "points": [
+    "Anthem Biosciences CEO Ajay Bhardwaj said the company expects mid-teens revenue growth in FY27, supported by new pharma projects, China Plus One opportunities and supply chain diversification.",
+    "He said ..."
+   ],
+   "source": "CNBCTV18",
+   "kind": "Press",
+   "link": "https://www.cnbctv18.com/business/companies/anthem-biosciences-eyes-fy27-revenue-growth-new-pharma-projects-development-pipeline-global-pharmaceutical-companies-china-plus-one-cdmo-biotech-alpha-article-20059350.htm",
+   "published_at": "2026-12-23T05:01",
+   "tone": "Neutral",
+   "topic": "Results"
   },
   {
    "ticker": "GNFC.NS",
@@ -7633,6 +9300,33 @@
    "published_at": "2026-12-23T04:30",
    "tone": "Neutral",
    "topic": "Other"
+  },
+  {
+   "ticker": "ANTHEM.NS",
+   "title": "Anthem Biosciences CEO Ajay Bhardwaj says supply chain shifts to drive long-term growth",
+   "points": [
+    "Anthem Biosciences CEO Ajay Bhardwaj expects mid-teens revenue growth in FY27 as global pharma companies diversify supply chains and increase CDMO partnerships.",
+    "He also discusses margins, promoter ..."
+   ],
+   "source": "CNBCTV18",
+   "kind": "Press",
+   "link": "https://www.cnbctv18.com/videos/business/anthem-biosciences-ajay-bhardwaj-china-plus-one-cdmo-growth-outlook-fy27-20059471.htm",
+   "published_at": "2026-12-23T04:23",
+   "tone": "Neutral",
+   "topic": "Management and board"
+  },
+  {
+   "ticker": "VIKRAMSOLR.NS",
+   "title": "IREDA, Premier Energies and other solar stocks rebound up to 11% after weeks of losses. What sparked the rally?",
+   "points": [
+    "Solar and renewable energy stocks including IREDA, Premier Energies, Emmvee Photovoltaic, Waaree Energies and Vikram Solar rallied up to 11% on Wednesday after the government announced the reopening ..."
+   ],
+   "source": "The Economic Times",
+   "kind": "Press",
+   "link": "https://economictimes.indiatimes.com/markets/stocks/news/ireda-premier-energies-and-other-solar-stocks-rebound-up-to-11-after-weeks-of-losses-what-sparked-the-rally/articleshow/136972779.cms",
+   "published_at": "2026-12-23T04:23",
+   "tone": "Positive",
+   "topic": "Price move"
   },
   {
    "ticker": "COALINDIA.NS",
@@ -7744,6 +9438,20 @@
    "topic": "Ratings and targets"
   },
   {
+   "ticker": "ANTHEM.NS",
+   "title": "Anthem vs Sai Life vs Syngene: Which CRDMO wins on margin and scale?",
+   "points": [
+    "Anthem Biosciences leads on profitability, Sai Life Sciences on manufacturing capacity and earnings growth, while Syngene has India's largest CRDMO revenue base.",
+    "Jefferies compares the four pharma ..."
+   ],
+   "source": "The Financial Express",
+   "kind": "Press",
+   "link": "https://www.financialexpress.com/market/anthem-vs-sai-life-vs-syngene-which-crdmo-wins-on-margin-and-scale-4417412/",
+   "published_at": "2026-12-23T01:55",
+   "tone": "Positive",
+   "topic": "Results"
+  },
+  {
    "ticker": "PARAS.NS",
    "title": "Trade Spotlight: How should you trade Engineers India, Titan Company, Acutaas Chemicals, Paras Defence, L&T Technology, and others on December 23?",
    "points": [
@@ -7784,6 +9492,19 @@
    "published_at": "2026-12-23T00:53",
    "tone": "Positive",
    "topic": "Price move"
+  },
+  {
+   "ticker": "ANTHEM.NS",
+   "title": "Anthem Biosciences Upgraded to Buy on Strong Technical and Financial Performance",
+   "points": [
+    "Anthem Biosciences Ltd has seen its investment rating upgraded from Hold to Buy, reflecting a marked improvement across technical indicators, financial trends ..."
+   ],
+   "source": "marketsmojo",
+   "kind": "Press",
+   "link": "https://www.marketsmojo.com/news/stock-recommendation/anthem-biosciences-upgraded-to-buy-on-strong-technical-and-financial-performance-4302912",
+   "published_at": "2026-12-23T00:43",
+   "tone": "Positive",
+   "topic": "Ratings and targets"
   },
   {
    "ticker": "RISHABH.NS",
@@ -7879,6 +9600,32 @@
    "topic": "Orders and deals"
   },
   {
+   "ticker": "KPITTECH.NS",
+   "title": "KPIT-Technologies-Ltd - Closure-of-Trading-Window",
+   "points": [
+    "KPIT-Technologies-Ltd - Closure-of-Trading-Window ..."
+   ],
+   "source": "Rediff Money",
+   "kind": "Press",
+   "link": "https://money.rediff.com/companies/news/kpit-technologies-ltd/542651-1798025371000",
+   "published_at": "2026-12-22T21:31",
+   "tone": "Neutral",
+   "topic": "Other"
+  },
+  {
+   "ticker": "TATVA.NS",
+   "title": "Tatva-Chintan-Pharma-Chem-Ltd - Announcement-under-Regulation-30-LODR-Analyst-Investor-Meet-Intimation",
+   "points": [
+    "Tatva-Chintan-Pharma-Chem-Ltd - Announcement-under-Regulation-30-LODR-Analyst-Investor-Meet-Intimation ..."
+   ],
+   "source": "Rediff Money",
+   "kind": "Press",
+   "link": "https://money.rediff.com/companies/news/tatva-chintan-pharma-chem-ltd/543321-1798026264000",
+   "published_at": "2026-12-22T21:31",
+   "tone": "Neutral",
+   "topic": "Routine filing"
+  },
+  {
    "ticker": "CAMS.NS",
    "title": "Computer-Age-Management-Services-Ltd - Board-Meeting-Intimation-for-Consideration-Of-Unaudited-Financial-Results-For-The-Quarter-Ended-31St-December-2026-And-Declaration-Of ...",
    "points": [
@@ -7903,19 +9650,6 @@
    "published_at": "2026-12-22T21:31",
    "tone": "Neutral",
    "topic": "Results"
-  },
-  {
-   "ticker": "TATVA.NS",
-   "title": "Tatva-Chintan-Pharma-Chem-Ltd - Announcement-under-Regulation-30-LODR-Analyst-Investor-Meet-Intimation",
-   "points": [
-    "Tatva-Chintan-Pharma-Chem-Ltd - Announcement-under-Regulation-30-LODR-Analyst-Investor-Meet-Intimation ..."
-   ],
-   "source": "Rediff Money",
-   "kind": "Press",
-   "link": "https://money.rediff.com/companies/news/tatva-chintan-pharma-chem-ltd/543321-1798026264000",
-   "published_at": "2026-12-22T21:31",
-   "tone": "Neutral",
-   "topic": "Routine filing"
   },
   {
    "ticker": "NEPHROPLUS.NS",
@@ -8131,6 +9865,19 @@
    "topic": "Other"
   },
   {
+   "ticker": "GMRAIRPORT.NS",
+   "title": "GMR Airports (NSE:GMRAIRPORT) Seeks Central Government Approval for New Executive Director Appointment",
+   "points": [
+    "On 22 December 2026, GMR Airports Limited NSE:GMRAIRPORT GMRAIRPORT (NSE:GMRAIRPORT) issued a general notice in Hindu Business Line and Punjab Kesari announcing its plan to apply for Central ..."
+   ],
+   "source": "Kalkine Media",
+   "kind": "Press",
+   "link": "https://kalkinemedia.com/in/news/announcements/gmr-airports-nsegmrairport-seeks-central-government-approval-for-new-executive-director-appointment",
+   "published_at": "2026-12-22T10:22",
+   "tone": "Positive",
+   "topic": "Management and board"
+  },
+  {
    "ticker": "APARINDS.NS",
    "title": "APAR INDUSTRIES Plunges 6%; BSE CAPITAL GOODS Index Down 2.0%",
    "points": [
@@ -8159,6 +9906,20 @@
    "topic": "Ratings and targets"
   },
   {
+   "ticker": "BALUFORGE.NS",
+   "title": "BALU FORGE Plunges 6%; BSE CAPITAL GOODS Index Down 1.9%",
+   "points": [
+    "Real-time updates on BALU FORGE share price.",
+    "Check out the detailed analysis of the company in this live blog."
+   ],
+   "source": "equitymaster.com",
+   "kind": "Press",
+   "link": "https://www.equitymaster.com/indian-share-markets/indian-share-markets-updates.asp?ID=10885",
+   "published_at": "2026-12-22T09:47",
+   "tone": "Negative",
+   "topic": "Price move"
+  },
+  {
    "ticker": "COALINDIA.NS",
    "title": "Coal India appoints Sanoj Kumar Jha (IAS) as Part-Time official director on board",
    "points": [
@@ -8184,6 +9945,20 @@
    "published_at": "2026-12-22T08:57",
    "tone": "Neutral",
    "topic": "Ratings and targets"
+  },
+  {
+   "ticker": "VIKRAMSOLR.NS",
+   "title": "Vikram Solar (NSE:VIKRAMSOLR) Issues Postal Ballot Notice: Key Details for Shareholders",
+   "points": [
+    "Postal ballot notice was published on 22 December 2026 in Financial Express (English) and Dainik Statesman (Bengali).",
+    "Electronic dispatch of the postal ballot notice was completed on 21 December 2026 ..."
+   ],
+   "source": "Kalkine Media",
+   "kind": "Press",
+   "link": "https://kalkinemedia.com/in/news/announcements/vikram-solar-nsevikramsolr-issues-postal-ballot-notice-key-details-for-shareholders",
+   "published_at": "2026-12-22T08:55",
+   "tone": "Neutral",
+   "topic": "Routine filing"
   },
   {
    "ticker": "GMRAIRPORT.NS",
@@ -8399,6 +10174,19 @@
    "topic": "Price move"
   },
   {
+   "ticker": "VIKRAMSOLR.NS",
+   "title": "Acme Solar, Premier Energies, Waaree Energies to Vikram: Solar stocks dip up to 3%! Time for best solar stock to buy?",
+   "points": [
+    "Stocks of the solar manufacturing companies are under pressure from a temporary freeze on new PM Surya Ghar rooftop solar applications, say experts ..."
+   ],
+   "source": "Mint",
+   "kind": "Press",
+   "link": "https://www.livemint.com/market/stock-market-news/acme-solar-premier-energies-waaree-energies-to-vikram-solar-stocks-dip-up-to-3-time-for-best-solar-stock-to-buy-11797913755264.html",
+   "published_at": "2026-12-22T03:16",
+   "tone": "Neutral",
+   "topic": "Price move"
+  },
+  {
    "ticker": "VOLTAMP.NS",
    "title": "Voltamp Transformers (NSE:VOLTAMP) Announces Trading Window Closure Starting January 1, 2027",
    "points": [
@@ -8601,44 +10389,17 @@
    "topic": "Price move"
   },
   {
-   "ticker": "LLOYDSENGG.NS",
-   "title": "Lloyds-Engineering-Works-Ltd - Disclosures-under-Reg-31-1-and-31-2-of-SEBI-SAST-Regulations-2011",
+   "ticker": "SKFINDUS.NS",
+   "title": "SKF-India-Industrial-Ltd - Closure-of-Trading-Window",
    "points": [
-    "Lloyds-Engineering-Works-Ltd - Disclosures-under-Reg-31-1-and-31-2-of-SEBI-SAST-Regulations-2011 ..."
+    "SKF-India-Industrial-Ltd - Closure-of-Trading-Window ..."
    ],
    "source": "Rediff Money",
    "kind": "Press",
-   "link": "https://money.rediff.com/companies/news/lloyds-engineering-works-ltd/539992-1797938402000",
+   "link": "https://money.rediff.com/companies/news/skf-india-industrial-ltd/544572-1797944898000",
    "published_at": "2026-12-21T21:30",
    "tone": "Neutral",
    "topic": "Other"
-  },
-  {
-   "ticker": "ADFFOODS.NS",
-   "title": "Adf-Foods-Ltd - Announcement-under-Regulation-30-LODR-Updates-on-Acquisition",
-   "points": [
-    "Adf-Foods-Ltd - Announcement-under-Regulation-30-LODR-Updates-on-Acquisition ..."
-   ],
-   "source": "Rediff Money",
-   "kind": "Press",
-   "link": "https://money.rediff.com/companies/news/adf-foods-ltd/519183-1797946518000",
-   "published_at": "2026-12-21T21:30",
-   "tone": "Neutral",
-   "topic": "Orders and deals"
-  },
-  {
-   "ticker": "ADFFOODS.NS",
-   "title": "Announcements for Adf-Foods-Ltd",
-   "points": [
-    "Get all latest Adf-Foods-Ltd news on Rediff Money - stock movement updates, UK operations, earnings announcements, analyst upgrades and corporate actions.",
-    "Updated in real time."
-   ],
-   "source": "Rediff Money",
-   "kind": "Press",
-   "link": "https://money.rediff.com/companies/news/All/ADF-Foods-Ltd/11050075",
-   "published_at": "2026-12-21T21:30",
-   "tone": "Neutral",
-   "topic": "Results"
   },
   {
    "ticker": "AUGMONT.NS",
@@ -8678,6 +10439,46 @@
    "published_at": "2026-12-21T21:30",
    "tone": "Neutral",
    "topic": "Other"
+  },
+  {
+   "ticker": "LLOYDSENGG.NS",
+   "title": "Lloyds-Engineering-Works-Ltd - Disclosures-under-Reg-31-1-and-31-2-of-SEBI-SAST-Regulations-2011",
+   "points": [
+    "Lloyds-Engineering-Works-Ltd - Disclosures-under-Reg-31-1-and-31-2-of-SEBI-SAST-Regulations-2011 ..."
+   ],
+   "source": "Rediff Money",
+   "kind": "Press",
+   "link": "https://money.rediff.com/companies/news/lloyds-engineering-works-ltd/539992-1797938402000",
+   "published_at": "2026-12-21T21:30",
+   "tone": "Neutral",
+   "topic": "Other"
+  },
+  {
+   "ticker": "ADFFOODS.NS",
+   "title": "Adf-Foods-Ltd - Announcement-under-Regulation-30-LODR-Updates-on-Acquisition",
+   "points": [
+    "Adf-Foods-Ltd - Announcement-under-Regulation-30-LODR-Updates-on-Acquisition ..."
+   ],
+   "source": "Rediff Money",
+   "kind": "Press",
+   "link": "https://money.rediff.com/companies/news/adf-foods-ltd/519183-1797946518000",
+   "published_at": "2026-12-21T21:30",
+   "tone": "Neutral",
+   "topic": "Orders and deals"
+  },
+  {
+   "ticker": "ADFFOODS.NS",
+   "title": "Announcements for Adf-Foods-Ltd",
+   "points": [
+    "Get all latest Adf-Foods-Ltd news on Rediff Money - stock movement updates, UK operations, earnings announcements, analyst upgrades and corporate actions.",
+    "Updated in real time."
+   ],
+   "source": "Rediff Money",
+   "kind": "Press",
+   "link": "https://money.rediff.com/companies/news/All/ADF-Foods-Ltd/11050075",
+   "published_at": "2026-12-21T21:30",
+   "tone": "Neutral",
+   "topic": "Results"
   },
   {
    "ticker": "KRBL.NS",
@@ -8812,6 +10613,19 @@
    "published_at": "2026-12-21T10:57",
    "tone": "Neutral",
    "topic": "Orders and deals"
+  },
+  {
+   "ticker": "NESTLEIND.NS",
+   "title": "Stocks to buy in 2027: HDFC Bank, Nestle India among Nirmal Bang’s top six bets for New Year; sees up to 36% upside",
+   "points": [
+    "The brokerage sees potential upside of with potential upside ranging from 18 percent to 36 percent, with GNG Electronics emerging as its top pick."
+   ],
+   "source": "Moneycontrol",
+   "kind": "Press",
+   "link": "https://www.moneycontrol.com/news/business/markets/stocks-to-buy-in-2027-hdfc-bank-nestle-india-among-nirmal-bang-s-top-six-bets-for-new-year-sees-up-to-36-upside-14108612.html",
+   "published_at": "2026-12-21T10:25",
+   "tone": "Neutral",
+   "topic": "Price move"
   },
   {
    "ticker": "POLYCAB.NS",
@@ -8959,6 +10773,20 @@
    "topic": "Management and board"
   },
   {
+   "ticker": "VIKRAMSOLR.NS",
+   "title": "Waaree Energies, Premier Energies, Vikram Solar, other solar stocks tank up to 9%. What’s triggering the decline?",
+   "points": [
+    "Shares of Premier Energies, Waaree Energies and Vikram Solar fell sharply after PM Surya Ghar scheme registrations were suspended.",
+    "Analysts flagged rising solar manufacturing capacity, falling module ..."
+   ],
+   "source": "The Economic Times",
+   "kind": "Press",
+   "link": "https://economictimes.indiatimes.com/markets/stocks/news/waaree-energies-premier-energies-vikram-solar-other-solar-stocks-tank-up-to-9-whats-triggering-the-decline/articleshow/136913830.cms",
+   "published_at": "2026-12-21T04:37",
+   "tone": "Negative",
+   "topic": "Price move"
+  },
+  {
    "ticker": "SBCL.NS",
    "title": "Shivalik Bimetal Controls Ltd Hits Intraday Low Amid Price Pressure",
    "points": [
@@ -9010,6 +10838,19 @@
    "published_at": "2026-12-21T03:08",
    "tone": "Positive",
    "topic": "Orders and deals"
+  },
+  {
+   "ticker": "VIKRAMSOLR.NS",
+   "title": "Vikram Solar Ltd Hits Intraday Low Amid Price Pressure on 21 Dec 2026",
+   "points": [
+    "Vikram Solar Ltd experienced a significant intraday decline on 21 Dec 2026, touching a low of Rs 150.3 as the stock faced notable price pressure and heightened ..."
+   ],
+   "source": "marketsmojo",
+   "kind": "Press",
+   "link": "https://www.marketsmojo.com/news/stocks-in-action/vikram-solar-ltd-hits-intraday-low-amid-price-pressure-on-21-dec-2026-4300600",
+   "published_at": "2026-12-21T02:48",
+   "tone": "Negative",
+   "topic": "Price move"
   },
   {
    "ticker": "PARAS.NS",
@@ -9107,20 +10948,6 @@
    "topic": "Price move"
   },
   {
-   "ticker": "PARAS.NS",
-   "title": "Defence Smallcaps: Rossell Techsys and Paras Defence - Growth or Speculation?",
-   "points": [
-    "Rossell Techsys and Paras Defence trade at 210x and 120x earnings, far above Bharat Electronics and Hindustan Aeronautics.",
-    "Can order execution and diversification justify the premium, or are ..."
-   ],
-   "source": "askfuzz.ai",
-   "kind": "Press",
-   "link": "https://askfuzz.ai/discover/news/connect-the-dots/defence-smallcaps-rossell-techsys-and-paras-defence-growth-or-speculation",
-   "published_at": "2026-12-20T21:30",
-   "tone": "Neutral",
-   "topic": "Results"
-  },
-  {
    "ticker": "PIDILITIND.NS",
    "title": "Pidilite Industries Promotes Shashi Suvarna to General Manager",
    "points": [
@@ -9133,6 +10960,20 @@
    "published_at": "2026-12-20T21:30",
    "tone": "Neutral",
    "topic": "Other"
+  },
+  {
+   "ticker": "PARAS.NS",
+   "title": "Defence Smallcaps: Rossell Techsys and Paras Defence - Growth or Speculation?",
+   "points": [
+    "Rossell Techsys and Paras Defence trade at 210x and 120x earnings, far above Bharat Electronics and Hindustan Aeronautics.",
+    "Can order execution and diversification justify the premium, or are ..."
+   ],
+   "source": "askfuzz.ai",
+   "kind": "Press",
+   "link": "https://askfuzz.ai/discover/news/connect-the-dots/defence-smallcaps-rossell-techsys-and-paras-defence-growth-or-speculation",
+   "published_at": "2026-12-20T21:30",
+   "tone": "Neutral",
+   "topic": "Results"
   },
   {
    "ticker": "VOLTAMP.NS",
@@ -9499,19 +11340,6 @@
    "topic": "Other"
   },
   {
-   "ticker": "RRKABEL.NS",
-   "title": "R R Kabel Ltd Declines 1.81% Amid Bearish Technical Signals and Valuation Shifts",
-   "points": [
-    "R R Kabel Ltd closed the week at ₹1,608.80, down 1.81% from the previous Friday’s close of ₹1,638.45, underperforming the Sensex which declined 0.46% over the ..."
-   ],
-   "source": "marketsmojo",
-   "kind": "Press",
-   "link": "https://www.marketsmojo.com/news/stocks-in-action/r-r-kabel-ltd-declines-181-amid-bearish-technical-signals-and-valuation-shifts-4298816",
-   "published_at": "2026-12-19T03:03",
-   "tone": "Negative",
-   "topic": "Price move"
-  },
-  {
    "ticker": "GHCLTEXTIL.NS",
    "title": "GHCL Textiles Ltd Falls 10.65%: 4 Key Factors Driving the Weekly Decline",
    "points": [
@@ -9524,6 +11352,19 @@
    "published_at": "2026-12-19T03:03",
    "tone": "Negative",
    "topic": "Other"
+  },
+  {
+   "ticker": "RRKABEL.NS",
+   "title": "R R Kabel Ltd Declines 1.81% Amid Bearish Technical Signals and Valuation Shifts",
+   "points": [
+    "R R Kabel Ltd closed the week at ₹1,608.80, down 1.81% from the previous Friday’s close of ₹1,638.45, underperforming the Sensex which declined 0.46% over the ..."
+   ],
+   "source": "marketsmojo",
+   "kind": "Press",
+   "link": "https://www.marketsmojo.com/news/stocks-in-action/r-r-kabel-ltd-declines-181-amid-bearish-technical-signals-and-valuation-shifts-4298816",
+   "published_at": "2026-12-19T03:03",
+   "tone": "Negative",
+   "topic": "Price move"
   },
   {
    "ticker": "TATVA.NS",
@@ -9912,6 +11753,19 @@
    "topic": "Routine filing"
   },
   {
+   "ticker": "BLUSPRING.NS",
+   "title": "Bluspring Enterprises (NSE:BLUSPRING) Receives Regional Director’s Approval for Subsidiary Amalgamation",
+   "points": [
+    "Post-amalgamation, STEAG Energy Services (India) Private Limited will become a direct wholly-owned subsidiary of Bluspring Enterprises Limited, removing one intermediate holding company layer."
+   ],
+   "source": "Kalkine Media",
+   "kind": "Press",
+   "link": "https://kalkinemedia.com/in/news/announcements/bluspring-enterprises-nsebluspring-receives-regional-directors-approval-for-subsidiary-amalgamation",
+   "published_at": "2026-12-18T08:37",
+   "tone": "Positive",
+   "topic": "Orders and deals"
+  },
+  {
    "ticker": "IXIGO.NS",
    "title": "Resolüt Partners, AZB & Partners Act On ixigo’s USD 150 Million Acquisition of Controlling Stake in Yatra Online",
    "points": [
@@ -10130,6 +11984,21 @@
    "published_at": "2026-12-18T01:22",
    "tone": "Neutral",
    "topic": "Other"
+  },
+  {
+   "ticker": "BLUSPRING.NS",
+   "title": "Bluspring Enterprises gets RD order for subsidiary amalgamation",
+   "points": [
+    "Regional Director confirmed amalgamation of Bluspring New Horizon One with STEAG Energy Services.",
+    "Order dated December 8, 2026, received on December 17, 2026.",
+    "STEAG Energy Services becomes direct ..."
+   ],
+   "source": "scanx",
+   "kind": "Press",
+   "link": "https://scanx.trade/stock-market-news/companies/bluspring-enterprises-gets-rd-order-subsidiary-amalgamation/59138037",
+   "published_at": "2026-12-18T00:44",
+   "tone": "Neutral",
+   "topic": "Orders and deals"
   },
   {
    "ticker": "IXIGO.NS",
@@ -10568,19 +12437,6 @@
    "topic": "Price move"
   },
   {
-   "ticker": "BAJAJCON.NS",
-   "title": "Bajaj-Consumer-Care-Ltd - Announcement-Under-Regulation-30",
-   "points": [
-    "Bajaj-Consumer-Care-Ltd - Announcement-Under-Regulation-30 ..."
-   ],
-   "source": "Rediff Money",
-   "kind": "Press",
-   "link": "https://money.rediff.com/companies/news/bajaj-consumer-care-ltd/533229-1797501138000",
-   "published_at": "2026-12-16T21:30",
-   "tone": "Neutral",
-   "topic": "Other"
-  },
-  {
    "ticker": "63MOONS.NS",
    "title": "63-Moons-Technologies-Ltd - Distribution-Of-Pending-Dividends-Declared-By-The-Company-From-FY-2014-15-To-FY-2025-26-Revised",
    "points": [
@@ -10592,6 +12448,19 @@
    "published_at": "2026-12-16T21:30",
    "tone": "Neutral",
    "topic": "Dividend, bonus, split"
+  },
+  {
+   "ticker": "BAJAJCON.NS",
+   "title": "Bajaj-Consumer-Care-Ltd - Announcement-Under-Regulation-30",
+   "points": [
+    "Bajaj-Consumer-Care-Ltd - Announcement-Under-Regulation-30 ..."
+   ],
+   "source": "Rediff Money",
+   "kind": "Press",
+   "link": "https://money.rediff.com/companies/news/bajaj-consumer-care-ltd/533229-1797501138000",
+   "published_at": "2026-12-16T21:30",
+   "tone": "Neutral",
+   "topic": "Other"
   },
   {
    "ticker": "AIAENG.NS",
@@ -11133,18 +13002,17 @@
    "topic": "Price move"
   },
   {
-   "ticker": "PRINCEPIPE.NS",
-   "title": "Prince Pipes Credit Outlook Revised From Negative to Stable on Rs. 768 Crore Facilities",
+   "ticker": "BALUFORGE.NS",
+   "title": "NAM-India, Balu Forge among top 3 stock ideas by Anand James this week",
    "points": [
-    "The latest update is out from Prince Pipes And Fittings Ltd ( (IN:PRINCEPIPE)).",
-    "CRISIL on December 15, 2026, revised the long-term outlook on the company’s total bank loan facilities rated at Rs. 768 ..."
+    "Anand James of Geojit Investments says NAM-India is showing signs of a bullish reversal after breaking above the resistance of a falling wedge pattern developed in November."
    ],
-   "source": "The Globe and Mail",
+   "source": "Business Standard",
    "kind": "Press",
-   "link": "https://www.theglobeandmail.com/investing/markets/markets-news/Tipranks/9332729/prince-pipes-credit-outlook-revised-from-negative-to-stable-on-rs-768-crore-facilities/",
-   "published_at": "2026-12-14T21:30",
-   "tone": "Neutral",
-   "topic": "Ratings and targets"
+   "link": "https://www.business-standard.com/markets/news/stocks-to-buy-nam-india-balu-forge-among-top-3-stock-ideas-by-anand-james-this-week-126121500115_1.html",
+   "published_at": "2026-12-14T23:35",
+   "tone": "Positive",
+   "topic": "Price move"
   },
   {
    "ticker": "JUSTDIAL.NS",
@@ -11158,6 +13026,20 @@
    "published_at": "2026-12-14T21:30",
    "tone": "Neutral",
    "topic": "Other"
+  },
+  {
+   "ticker": "PRINCEPIPE.NS",
+   "title": "Prince Pipes Credit Outlook Revised From Negative to Stable on Rs. 768 Crore Facilities",
+   "points": [
+    "The latest update is out from Prince Pipes And Fittings Ltd ( (IN:PRINCEPIPE)).",
+    "CRISIL on December 15, 2026, revised the long-term outlook on the company’s total bank loan facilities rated at Rs. 768 ..."
+   ],
+   "source": "The Globe and Mail",
+   "kind": "Press",
+   "link": "https://www.theglobeandmail.com/investing/markets/markets-news/Tipranks/9332729/prince-pipes-credit-outlook-revised-from-negative-to-stable-on-rs-768-crore-facilities/",
+   "published_at": "2026-12-14T21:30",
+   "tone": "Neutral",
+   "topic": "Ratings and targets"
   },
   {
    "ticker": "LAXMIDENTL.NS",
@@ -11224,6 +13106,19 @@
    "published_at": "2026-12-14T13:32",
    "tone": "Positive",
    "topic": "Price move"
+  },
+  {
+   "ticker": "TIMETECHNO.NS",
+   "title": "Time Technoplast (NSE:TIMETECHNO) Responds to Government's New LPG Composite Cylinder Policy",
+   "points": [
+    "The Ministry of Petroleum and Natural Gas ’s 12 December 2026 communication permits IOCL, BPCL, and HPCL to resume issuance of new domestic LPG connections exclusively through 10 kg composite LPG ..."
+   ],
+   "source": "Kalkine Media",
+   "kind": "Press",
+   "link": "https://kalkinemedia.com/in/news/announcements/time-technoplast-nsetimetechno-responds-to-governments-new-lpg-composite-cylinder-policy",
+   "published_at": "2026-12-14T12:17",
+   "tone": "Neutral",
+   "topic": "Other"
   },
   {
    "ticker": "CAPILLARY.NS",
@@ -11385,6 +13280,19 @@
    "topic": "Ratings and targets"
   },
   {
+   "ticker": "ANTHEM.NS",
+   "title": "SBI Mutual Fund invests ₹911 cr in Anthem Biosciences, ups stake",
+   "points": [
+    "Institutional appetite for Indian pharmaceutical and life-sciences stocks remained firmly in focus this week after SBI Mutual Fund acquired over 90.18 lakh equity shares of Bengaluru-based Anthem ..."
+   ],
+   "source": "Newspoint on MSN",
+   "kind": "Press",
+   "link": "https://www.msn.com/en-in/money/top-stocks/sbi-mutual-fund-invests-911-cr-in-anthem-biosciences-ups-stake/ar-AA2jm9n8",
+   "published_at": "2026-12-11T11:27",
+   "tone": "Neutral",
+   "topic": "Orders and deals"
+  },
+  {
    "ticker": "CONCORDBIO.NS",
    "title": "Concord Biotech's Dholka API Facility Successfully Completes Japan PMDA Inspection",
    "points": [
@@ -11409,6 +13317,19 @@
    "published_at": "2026-12-11T09:30",
    "tone": "Neutral",
    "topic": "Other"
+  },
+  {
+   "ticker": "HERITGFOOD.NS",
+   "title": "Stocks to watch, Dec 11: CUMI, MTAR Tech, Praj, Milky Mist, Walchandnagar, NLC India, Gland Pharma, Lupin",
+   "points": [
+    "Nearly two dozen stocks, including CUMI, MTAR Tech, Praj, Milky Mist, Walchandnagar, NLC India, Gland Pharma, Lupin, Minda Corp, Global Defence, Heritage Foods, India Glycols will remain in focus on ..."
+   ],
+   "source": "The Hindu BusinessLine",
+   "kind": "Press",
+   "link": "https://www.thehindubusinessline.com/markets/stocks-in-focus-dec-11-cumi-mtar-tech-praj-milky-mist-walchandnagar-nlc-india-gland-pharma-lupin-minda-corp-global-defence-heritage-foods-and-india-glycols-among-others/article71802530.ece",
+   "published_at": "2026-12-11T04:51",
+   "tone": "Neutral",
+   "topic": "Price move"
   },
   {
    "ticker": "POLYCAB.NS",
@@ -11560,6 +13481,19 @@
    "published_at": "2026-12-10T02:45",
    "tone": "Neutral",
    "topic": "Other"
+  },
+  {
+   "ticker": "VIYASH.NS",
+   "title": "Viyash Scientific Board Update: Implications of Director Resignation and Appointment",
+   "points": [
+    "Carlyle's nominee director, stepped down from Viyash Scientific Limited's board on 10 December 2026 due to other professional enga ..."
+   ],
+   "source": "Kalkine Media",
+   "kind": "Press",
+   "link": "https://kalkinemedia.com/in/news/announcements/viyash-scientific-board-update-implications-of-director-resignation-and-appointment",
+   "published_at": "2026-12-10T01:52",
+   "tone": "Negative",
+   "topic": "Management and board"
   },
   {
    "ticker": "VIYASH.NS",
@@ -11736,6 +13670,19 @@
    "topic": "Other"
   },
   {
+   "ticker": "VIYASH.NS",
+   "title": "Viyash Scientific (NSE:VIYASH) to Participate in DAM Capital Healthcare Conference 2026 Investor Sessions",
+   "points": [
+    "Viyash Scientific Limited NSE:VIYASH VIYASH (NSE:VIYASH) , formerly Sequent Scientific Limited, announced on 03 December 2026 that its executives will attend the DAM Capital Healthcare Conference 2026 ..."
+   ],
+   "source": "Kalkine Media",
+   "kind": "Press",
+   "link": "https://kalkinemedia.com/in/news/announcements/viyash-scientific-nseviyash-to-participate-in-dam-capital-healthcare-conference-2026-investor-sessions",
+   "published_at": "2026-12-03T06:57",
+   "tone": "Neutral",
+   "topic": "Other"
+  },
+  {
    "ticker": "RAMCOSYS.NS",
    "title": "Ramco Systems Earns Frost & Sullivan’s 2026 Asia-Pacific Technology Innovation Leadership Recognition for Payroll Solutions Innovation",
    "points": [
@@ -11866,48 +13813,6 @@
    "published_at": "2026-12-02T08:29",
    "tone": "Neutral",
    "topic": "Price move"
-  },
-  {
-   "ticker": "GCSL.NS",
-   "title": "Money-Masters-Leasing-Finance-Ltd - Draft-Letter-of-Offer",
-   "points": [
-    "Gretex-Corporate-Services-Ltd-Manager-to-the-Offer-has-submitted-to-BSE-a-copy-of-Draft-Letter-of-Offer-to-the-eligible-Public-Shareholders-of-Money-Masters-Leasing-Finance-Ltd-Target-Company ..."
-   ],
-   "source": "Rediff Money",
-   "kind": "Press",
-   "link": "https://money.rediff.com/companies/news/money-masters-leasing-and-finance-ltd/535910-1796094269000",
-   "published_at": "2026-12-01T06:04",
-   "tone": "Neutral",
-   "topic": "Price move"
-  },
-  {
-   "ticker": "ROTO.NS",
-   "title": "Roto Pumps Limited gibt Änderungen im Management bekannt",
-   "points": [
-    "Roto Pumps Limited gab am 30.",
-    "November 2026 das Ende der verlängerten Amtszeit von Pradeep Jain als Key Managerial Personnel des Unternehmens bekannt.",
-    "Roto Pumps Limited teilte mit, dass Sachin Kumar."
-   ],
-   "source": "MarketScreener",
-   "kind": "Press",
-   "link": "https://de.marketscreener.com/boerse-nachrichten/roto-pumps-limited-gibt-aenderungen-im-management-bekannt-ce7851dcda8ef726",
-   "published_at": "2026-12-01T04:58",
-   "tone": "Neutral",
-   "topic": "Management and board"
-  },
-  {
-   "ticker": "CONCORDBIO.NS",
-   "title": "Concord Biotech: A Strong Core Business Is Carrying Several Unproven Growth Bets",
-   "points": [
-    "Azad Engineering Limited (Azad), a manufacturer of highly engineered, complex, mission-critical and high-precision components, delivered strong performance in Q2FY26-27.",
-    "Headquartered in Hyderabad ..."
-   ],
-   "source": "Moneylife",
-   "kind": "Press",
-   "link": "https://www.moneylife.in/article/concord-biotech-a-strong-core-business-is-carrying-several-unproven-growth-bets/82322.html",
-   "published_at": "2026-11-30T21:30",
-   "tone": "Neutral",
-   "topic": "Results"
   }
  ]
 }
