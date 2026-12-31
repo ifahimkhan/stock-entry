@@ -99,11 +99,17 @@ test("the daily lists have a Fake column for their own zone, the weekly ones non
 });
 
 test("the chart writes FAKE on a fake zone and keeps drawing it after price went through", async () => {
-  const { shownZones, zoneLabel } = await import("../../web/chart.js");
+  const { inWindow, shownZones, zoneLabel } = await import("../../web/chart.js");
   const zone = { kind: "SPV", bullish: true, low: 95, high: 98, end: null, fake: false };
   assert.match(zoneLabel({ ...zone, fake: true }), /^SPV - FAKE .*95.*98/);
   assert.match(zoneLabel(zone), /^SPV .*95/);
   assert.ok(!zoneLabel(zone).includes("FAKE"));
   const zones = [zone, { ...zone, end: "2026-12-30" }, { ...zone, end: "2026-12-30", fake: true }, { ...zone, bullish: false }];
   assert.deepEqual(shownZones(zones), [zones[0], zones[2]]);
+  const past = { ...zone, end: "2026-12-22", was_fake: true };   // broke while marked, that fall is over
+  assert.deepEqual(shownZones([past]), [past]);
+  assert.match(zoneLabel(past), /^SPV - FAKE /);
+  const from = (Date) => [{ Date }, { Date: "2026-12-31" }];
+  assert.ok(inWindow(past, from("2026-12-22T00:00:00")) && inWindow(zone, from("2026-12-23")));
+  assert.ok(!inWindow(past, from("2026-12-23")));
 });

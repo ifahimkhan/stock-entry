@@ -82,6 +82,7 @@ body.sheet-open .detail { transform: none; visibility: visible; transition: tran
 .legend .line { width: 16px; height: 2px; background: var(--series); display: inline-block; }
 .legend .line.channel { background: var(--channel, #7c5cff); }
 .legend .line.future { background: var(--ink); }
+.legend .line.fake-reach { height: 0; background: none; border-top: 2px dashed var(--series); }
 .legend .zone-swatch { display: inline-block; width: 14px; height: 10px; border: 1px solid; opacity: 0.7; }
 .legend .zone-swatch.spv { background: var(--good); border-color: var(--good); }
 .legend .zone-swatch.fake { background: var(--bad-tint); border: 1px dashed var(--critical); opacity: 1; }

@@ -1,6 +1,7 @@
 // Daily price chart (candlesticks or close line) with breakout / wait / entry marks, crosshair and tooltip.
 
 import { el, formatBarTime, formatDate, formatPercent, formatPrice, isNumber, signClass, statusKind } from "./format.js";
+import { drawFakePlot, fakePlotFuture, fakePlotLayout, fakePlotPrices, shownPlot, zoneNameFits } from "./fakeplot.js";
 import { linePoints } from "./futureline.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -158,31 +159,42 @@ function drawFutureLine(root, points, scales) {
   draw(points.ahead, true);
 }
 
+/** Marked fake now, or marked when price went through it (was_fake: that fall is over). */
+export const isFakeZone = (zone) => Boolean(zone.fake || zone.was_fake);
 /** The zones the chart draws: active bullish ones, and fake ones even after price went through them. */
-export const shownZones = (zones) => zones.filter((zone) => zone.bullish && (!zone.end || zone.fake));
+export const shownZones = (zones) => zones.filter((zone) => zone.bullish && (!zone.end || isFakeZone(zone)));
+/** Whether a zone reaches the bars shown: it had not broken before the first of them. */
+export const inWindow = (zone, bars) => !zone.end || (bars.length > 0 && zone.end >= String(bars[0].Date).slice(0, 10));
 /** Text on a zone's box: "SPV - FAKE 306.70 - 309.40", or without the word for a zone that is not fake. */
-export const zoneLabel = (zone) => `${zone.kind}${zone.fake ? " - FAKE" : ""} ${formatPrice(zone.low)} - ${formatPrice(zone.high)}`;
+export const zoneLabel = (zone) => `${zone.kind}${isFakeZone(zone) ? " - FAKE" : ""} ${formatPrice(zone.low)} - ${formatPrice(zone.high)}`;
 
 /** Bullish SPV / PV zones (shownZones) as boxes: from the zone candle (or the left edge, when that is before the
- *  first bar shown) to the right edge of the plot. `zones`: stock_entry/mri_zones.py chart_zones. */
-function drawZones(root, bars, scales, zones) {
+ *  first bar shown) to the right edge of the plot; one that broke ends on that day. `zones`: stock_entry/mri_zones.py chart_zones.
+ *  `explained`: the fake calculation is drawn too; the name of a fake zone moves to the left when it would cover the sums.
+ *  @returns {SVGElement[]} the names, to be put over the candles */
+function drawZones(root, bars, scales, zones, explained = false) {
   const day = (bar) => String(bar.Date).slice(0, 10);
   const right = MARGIN.left + scales.plotWidth;
   const top = MARGIN.top;
   const bottom = MARGIN.top + scales.plotHeight;
-  shownZones(zones).filter((zone) => isNumber(zone.high) && isNumber(zone.low)).forEach((zone) => {
-    if (zone.high < scales.yMin || zone.low > scales.yMax) return;   // outside the prices shown
+  return shownZones(zones).filter((zone) => isNumber(zone.high) && isNumber(zone.low)).flatMap((zone) => {
+    if (zone.high < scales.yMin || zone.low > scales.yMax) return [];   // outside the prices shown
     const first = bars.findIndex((bar) => day(bar) >= zone.date);
-    if (first < 0) return;
+    if (first < 0) return [];
+    if (!inWindow(zone, bars)) return [];
+    const brokeAt = zone.end ? bars.findIndex((bar) => day(bar) >= zone.end) : -1;
+    const boxRight = brokeAt < 0 ? right : scales.x(brokeAt) + scales.slot / 2;
+    const fake = isFakeZone(zone);
     const x = day(bars[first]) === zone.date ? scales.x(first) - scales.slot / 2 : MARGIN.left;
     const y1 = Math.max(top, scales.y(zone.high));
     const y2 = Math.min(bottom, scales.y(zone.low));
-    const fill = zone.fake ? FAKE_ZONE_FILL : ZONE_FILL[zone.kind] || ZONE_FILL.PV;
-    root.append(svg("rect", { x, y: y1, width: Math.max(0, right - x), height: Math.max(1, y2 - y1), class: "zone-box" },
-      `fill: ${fill}; fill-opacity: ${ZONE_OPACITY}; stroke: ${fill}; stroke-opacity: 0.6; stroke-width: 1${zone.fake ? "; stroke-dasharray: 5 3" : ""}`));
-    const label = svg("text", { x: right - 4, y: Math.min(bottom - 2, (y1 + y2) / 2 + 4), "text-anchor": "end", class: "label" }, `fill: ${fill}${zone.fake ? "; font-weight: 700" : ""}`);
+    const fill = fake ? FAKE_ZONE_FILL : ZONE_FILL[zone.kind] || ZONE_FILL.PV;
+    root.append(svg("rect", { x, y: y1, width: Math.max(0, boxRight - x), height: Math.max(1, y2 - y1), class: "zone-box" },
+      `fill: ${fill}; fill-opacity: ${ZONE_OPACITY}; stroke: ${fill}; stroke-opacity: 0.6; stroke-width: 1${fake ? "; stroke-dasharray: 5 3" : ""}`));
+    const leftName = brokeAt >= 0 || (explained && zone.fake && !zoneNameFits(scales.future * scales.slot));
+    const label = svg("text", { x: leftName ? x + 4 : right - 4, y: Math.min(bottom - 2, (y1 + y2) / 2 + 4), "text-anchor": leftName ? "start" : "end", class: "label" }, `fill: ${fill}${fake ? "; font-weight: 700" : ""}${leftName ? "; paint-order: stroke; stroke: var(--surface); stroke-width: 3" : ""}`);
     label.textContent = zoneLabel(zone);
-    root.append(label);
+    return [label];
   });
 }
 
@@ -369,9 +381,10 @@ function addHover(container, root, bars, scales, width, candles) {
  *                pct_change: number|null, valid: boolean|null, entry_status: string}>} history
  * @param {"candles"|"line"} mode  candles fall back to the line when open/high/low are missing
  * @param {number} [height]  chart height in px (default 320); the full view passes the room it has
- * @param {{future?: number, zones?: object[], futureLine?: number[]}} [extras]  future: sessions the channel lines are drawn on
+ * @param {{future?: number, zones?: object[], futureLine?: number[], fakePlot?: object|null}} [extras]  future: sessions the channel lines are drawn on
  *   after the latest bar (only when that bar is in the channel); zones: the SPV / PV zones (chart_zones);
- *   futureLine: values of the future line on the sessions after the latest bar (its past ones are bar.future_line)
+ *   futureLine: values of the future line on the sessions after the latest bar (its past ones are bar.future_line);
+ *   fakePlot: the calculation behind the Fake marks (stock_entry/fake_plot.py), drawn when its crossover is not after the bars shown
  * @returns {"candles"|"line"|null} the mode actually drawn, or null when there are too few bars
  */
 export function renderChart(container, history, mode = "candles", height = HEIGHT, extras = {}) {
@@ -386,8 +399,10 @@ export function renderChart(container, history, mode = "candles", height = HEIGH
   const inChannel = isNumber(bars[bars.length - 1].channel_lower) && isNumber(bars[bars.length - 1].channel_upper);
   const channelAhead = inChannel ? Math.max(0, Math.round(extras.future || 0)) : 0;
   const futureLine = linePoints(bars, extras.futureLine || []);
-  const scales = buildScales(bars, width, candles, height, Math.max(channelAhead, (extras.futureLine || []).length),
-    [...futureLine.past, ...futureLine.ahead].map(([, value]) => value));
+  const fakePlot = candles ? shownPlot(bars, extras.fakePlot || null) : null;
+  const scales = buildScales(bars, width, candles, height,
+    Math.max(channelAhead, (extras.futureLine || []).length, fakePlotFuture(fakePlot, bars.length, width - MARGIN.left - MARGIN.right)),
+    [...[...futureLine.past, ...futureLine.ahead].map(([, value]) => value), ...fakePlotPrices(fakePlot)]);
   const kind = candles ? "Daily candlestick chart" : "Closing price";
   const root = svg("svg", {
     viewBox: `0 0 ${width} ${height}`, height, role: "img",
@@ -395,14 +410,17 @@ export function renderChart(container, history, mode = "candles", height = HEIGH
   });
   drawMoon(root, bars, scales, candles);   // behind everything else
   drawAxes(root, bars, scales, width);
-  drawZones(root, bars, scales, extras.zones || []);   // behind the candles
+  const zoneNames = drawZones(root, bars, scales, extras.zones || [], fakePlot !== null);   // behind the candles
   if (candles) drawCandles(root, bars, scales);
   else drawLine(root, bars, scales);
+  root.append(...zoneNames);
   drawFutureLine(root, futureLine, scales);
   drawChannel(root, bars, scales, channelAhead);
   // On candles the marks sit above the day's high so they never cover the candle.
   if (SHOW_CYCLE_MARKS) drawMarks(root, bars, scales, width, (bar) => (candles ? scales.y(bar.High) - MARK_GAP : scales.y(bar.Close)));
   drawBarTexts(root, bars, scales, candles, width);
+  drawFakePlot(root, svg, fakePlotLayout(bars, fakePlot, scales,
+    { left: MARGIN.left, right: MARGIN.left + scales.plotWidth, top: MARGIN.top, bottom: MARGIN.top + scales.plotHeight }));
   container.append(root);
   addHover(container, root, bars, scales, width, candles);
   return candles ? "candles" : "line";

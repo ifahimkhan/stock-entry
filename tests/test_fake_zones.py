@@ -5,7 +5,7 @@ import pandas as pd
 import pytest
 
 from stock_entry import fake_zones
-from stock_entry.fake_zones import FAKE, empty_fake_fields, fake_fields, mark_chart_zones, open_fall, safe_open_fall
+from stock_entry.fake_zones import FAKE, empty_fake_fields, fake_fields, mark_chart_zones, mark_past_fakes, open_fall, safe_open_fall
 from stock_entry.future_line import MOVE_DAYS, PERIOD
 
 FLAT = (101.0, 99.0, 100.5)        # high, low, close: the line made of these bars is 100, the close is above it
@@ -115,3 +115,30 @@ def test_too_few_bars_missing_columns_or_a_failure_give_no_fall(monkeypatch: pyt
     assert safe_open_fall(None, "A.NS") is None
     monkeypatch.setattr(fake_zones, "open_fall", lambda frame: 1 / 0)
     assert safe_open_fall(bars(CROSS, CONFIRM), "A.NS") is None
+
+
+def past(frame: pd.DataFrame, **changes: object) -> bool:
+    zones = mark_chart_zones([{**ZONE, "low": 96.1, **changes}], open_fall(frame))
+    return mark_past_fakes(zones, frame, "X.NS")[0]["was_fake"]
+
+
+def test_a_zone_that_broke_while_marked_is_kept_after_the_fall_is_over() -> None:
+    frame = bars(CROSS, CONFIRM, (97.0, 95.0, 96.4))                      # goes through the zone and touches the target 96
+    broke = frame["Date"].iloc[-1].strftime("%Y-%m-%d")
+    assert open_fall(frame) is None                                       # the fall is over: no mark any more
+    assert past(frame, end=broke)
+    assert not past(frame, end=None)                                      # still active: a normal zone again
+    assert not past(frame, end=frame["Date"].iloc[-2].strftime("%Y-%m-%d"))   # broke before it was marked
+    assert not past(frame, end=broke, bullish=False)
+
+
+def test_a_zone_marked_now_is_not_a_past_one_and_failures_keep_the_zones(monkeypatch: pytest.MonkeyPatch) -> None:
+    frame = bars(CROSS, CONFIRM, (97.0, 96.05, 96.4))
+    zones = mark_chart_zones([{**ZONE, "low": 96.1, "end": frame["Date"].iloc[-1].strftime("%Y-%m-%d")}], open_fall(frame))
+    assert zones[0]["fake"] and mark_past_fakes(zones, frame, "X.NS") == [{**zones[0], "was_fake": False}]
+    assert mark_past_fakes(zones, None, "X.NS")[0]["was_fake"] is False
+
+    def broken(*_: object) -> None:
+        raise ValueError("bad bars")
+    monkeypatch.setattr(fake_zones, "with_special_sessions", broken)
+    assert mark_past_fakes(zones, frame, "X.NS") == [{**zones[0], "was_fake": False}]

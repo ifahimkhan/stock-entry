@@ -14,6 +14,15 @@
 //            candle's range. A bullish zone is active until a later bar trades below its low (bearish: above
 //            its high). The candle that made a drawn zone also carries an "SPV" / "PV" label, like Entry1:
 //            under the bar for a bullish zone, above it for a bearish one.
+//   Fake     a bullish zone the price is expected to fall through (stock_entry/fake_zones.py), daily charts only:
+//            the close crosses under the future line (the middle of the bar 30 bars earlier) and the next candle
+//            closes under the low of that crossover candle; the fall before it (highest high of the 10 bars before
+//            the crossover candle to the low of the candle just before it), taken down from the crossover close,
+//            ends under the zone; and a close came within 1 ATR(14) of the zone's low. While the zone holds, the
+//            mark goes when the fall is over: target touched, a high over the start of the fall, or a close back
+//            above the future line. A zone that broke while it was marked stays drawn in the fake colour.
+//            The steps are drawn as the app draws them (web/fakeplot.js): the fall before and the same fall down to
+//            the target as two arrows on the right, a label on each candle that counts, 1 ATR above the zone's low.
 //   Channel  two parallel lines through swing points (stock_entry/channel.py): Ascending / Horizontal /
 //            Descending. A channel is kept once it is found: later swing points do not redraw it. It ends on
 //            a "Breakout up" (a close above the upper line) or a "Breakdown" (a close more than 2% below the
@@ -37,7 +46,7 @@
 // The scanner analyses 500 daily bars; with another number of bars the oldest labels can differ.
 //
 // Not investment advice.
-indicator("KZF: Swings, Final, PV / SPV, Channel, Moon", shorttitle = "KZF", overlay = true, max_labels_count = 500, max_lines_count = 100, max_boxes_count = 200, max_bars_back = 1100)
+indicator("KZF: Swings, Final, PV / SPV, Channel, Moon", shorttitle = "KZF", overlay = true, max_labels_count = 500, max_lines_count = 100, max_boxes_count = 500, max_bars_back = 1100)
 
 // ================================================================ inputs
 string G_MAIN = "General"
@@ -66,6 +75,13 @@ color spvBullColor = input.color(color.new(#089981, 75), "SPV bullish", inline =
 color pvBullColor  = input.color(color.new(#2962ff, 80), "PV bullish", inline = "zb", group = G_ZONE)
 color spvBearColor = input.color(color.new(#f23645, 75), "SPV bearish", inline = "zr", group = G_ZONE)
 color pvBearColor  = input.color(color.new(#ff9800, 80), "PV bearish", inline = "zr", group = G_ZONE)
+bool showFake      = input.bool(true, "Mark fake bullish zones (daily chart)", inline = "zf", group = G_ZONE, tooltip = "FAKE: the open fall under the future line is expected to go through the zone, and a close came within 1 ATR of its low. In past daily bars 81% of the marked zones broke within 20 sessions and 19% held; a zone without the mark can break too. A zone that broke while it was marked stays drawn in this colour, up to the candle that broke it. The mark can change until the day's bar has closed.")
+color fakeColor    = input.color(color.new(#f23645, 80), "", inline = "zf", group = G_ZONE)
+bool showFakeSteps = input.bool(true, "Draw how a fake zone was calculated", group = G_ZONE, tooltip = "Drawn only while a zone is marked FAKE. Arrow 1: the fall before the crossover candle. Arrow 2: the same fall down from the crossover close = target. Dashed line: 1 ATR above the zone's low. The arrows stand to the right of the latest bar: scroll the chart left to see them.")
+bool showFutureLine = input.bool(true, "Show the future line (daily chart)", inline = "fl", group = G_ZONE, tooltip = "The middle of each candle, (high + low) / 2, drawn 30 bars to the right.")
+color futureLineColor = input.color(color.new(#787b86, 0), "", inline = "fl", group = G_ZONE)
+color fallColor    = input.color(color.new(#2a78d6, 0), "Fall before", inline = "fs", group = G_ZONE)
+color targetColor  = input.color(color.new(#7c5cff, 0), "Same fall down", inline = "fs", group = G_ZONE)
 
 string G_FVG = "Fair value gaps (FVG)"
 bool showBullFvg   = input.bool(true, "Show bullish FVG", group = G_FVG)
@@ -137,6 +153,12 @@ int   DESC_MAX_SPAN     = 300     // most bars between swing A and swing B
 float DESC_ZONE_PCT     = 10.0    // entry zone: this % of the channel width, from the lower line up
 float DESC_BREAK_PCT    = 2.0     // Breakdown: a close this % below the lower line
 float DESC_UP_PCT       = 2.0     // cancelled: a close this % above the upper line
+int   FUTURE_LINE_BARS  = 30      // fake zones: the future line is the middle of the bar this many bars earlier
+int   FALL_BARS         = 10      // the fall starts at the highest high of this many bars before the crossover candle
+int   FALL_SEARCH_BARS  = 500     // how far back the crossover candle of an open fall is looked for
+float FAKE_NEAR_ATR     = 1.0     // a zone is marked once a close is this many ATRs above its low, or less
+int   STEPS_GAP         = 4       // bars between the latest bar (or the end of the channel lines) and the first arrow
+int   PRICE_ROUNDING    = 4       // prices are compared at this many decimals, as the scanner does
 
 // ================================================================ moon phase (every bar)
 moonPhaseTime(float k) =>
@@ -186,6 +208,7 @@ float fastEma = ta.ema(close, fastEmaLen)
 float slowEma = ta.ema(close, slowEmaLen)
 plot(showFastEma ? fastEma : na, title = "Fast EMA (9)", color = fastEmaColor, linewidth = 1)
 plot(showSlowEma ? slowEma : na, title = "Slow EMA (200)", color = slowEmaColor, linewidth = 2)
+plot(showFutureLine and timeframe.isdaily and timeframe.multiplier == 1 ? hl2 : na, title = "Future line", color = futureLineColor, linewidth = 1, offset = FUTURE_LINE_BARS)
 
 // ================================================================ swing labels (stock_entry/swings.py)
 // Raw HH / HL / LH / LL of every bar, written on the pivot bar ("" elsewhere).
@@ -434,6 +457,73 @@ structureLevels(array<float> H, array<float> L, int length) =>
             array.set(lowBar, i, curLowBar)
             legBefore := leg
     [highLevel, highBar, lowLevel, lowBar]
+
+// ================================================================ fake zones (stock_entry/fake_zones.py)
+// These read the chart's own bars, weekend sessions included: the future line counts every candle.
+float futureLine = hl2[FUTURE_LINE_BARS]
+float fakeAtr = ta.atr(14)
+
+// The confirmed fall under the future line that was still open `now` bars ago (0 = the latest bar):
+// [bars back to its crossover candle (-1 when there is none), target]. All lists newest bar first.
+openFall(array<float> highs, array<float> lows, array<float> closes, array<float> middles, int now) =>
+    int crossBack = -1
+    float target = 0.0
+    int oldest = array.size(closes) - 1 - FALL_BARS
+    if oldest > now
+        float lowest = array.get(lows, now)
+        float highest = array.get(highs, now)
+        for k = now + 1 to oldest
+            int after = k - 1
+            // a close back above the line ends this fall and every older one
+            if array.get(closes, after) > array.get(middles, after)
+                break
+            lowest := math.min(lowest, array.get(lows, after))
+            highest := math.max(highest, array.get(highs, after))
+            bool under = array.get(closes, k) < array.get(middles, k)
+            bool overBefore = array.get(closes, k + 1) >= array.get(middles, k + 1)
+            bool confirmed = array.get(closes, after) < array.get(lows, k)
+            if under and overBefore and confirmed
+                float start = array.get(highs, k + 1)
+                for j = k + 1 to k + FALL_BARS
+                    start := math.max(start, array.get(highs, j))
+                float goal = math.round(array.get(closes, k) - (start - array.get(lows, k + 1)), PRICE_ROUNDING)
+                if lowest > goal and highest <= start
+                    crossBack := k
+                    target := goal
+                    break
+    [crossBack, target]
+
+// Whether the bullish zone with this low is fake. `reach`: for each bar, newest first, the lowest zone low that is
+// near its close. Only bars count on which the zone was confirmed (`confirmBack` bars ago or later) and not yet
+// traded through (`usedBack` bars ago, -1 while active).
+zoneIsFake(int crossBack, float target, array<float> reach, float zoneLow, int confirmBack, int usedBack) =>
+    bool fake = false
+    float edge = math.round(zoneLow, PRICE_ROUNDING)
+    if crossBack >= 1 and target < edge
+        for k = 0 to crossBack - 1
+            if k <= confirmBack and k > usedBack and array.get(reach, k) <= edge
+                fake := true
+                break
+    fake
+
+// Bars back to the candle where the fall before the crossover candle started: the highest high of the FALL_BARS bars
+// before it, the oldest one when two are equal.
+fallStart(array<float> highs, int crossBack) =>
+    int startBack = crossBack + 1
+    for j = crossBack + 1 to crossBack + FALL_BARS
+        if array.get(highs, j) >= array.get(highs, startBack)
+            startBack := j
+    startBack
+
+// Bars back to the first bar on which a fake zone was marked, by the same rule as zoneIsFake; -1 when there is none.
+fakeSince(int crossBack, array<float> reach, float zoneLow, int confirmBack, int usedBack) =>
+    int since = -1
+    float edge = math.round(zoneLow, PRICE_ROUNDING)
+    if crossBack >= 1
+        for k = 0 to crossBack - 1
+            if k <= confirmBack and k > usedBack and array.get(reach, k) <= edge
+                since := k
+    since
 
 // ================================================================ parallel channel (stock_entry/channel.py)
 // Indexes of the swing highs (or lows): the single extreme of `bars` bars on each side.
@@ -967,6 +1057,25 @@ if barstate.islast
         array<int> seen = array.new<int>()
         float closeNow = array.get(C, n - 1)
         float nearDistance = na
+        bool findFakes = showFake and timeframe.isdaily and timeframe.multiplier == 1
+        array<float> fallHigh = array.new<float>()
+        array<float> fallLow = array.new<float>()
+        array<float> fallClose = array.new<float>()
+        array<float> fallLine = array.new<float>()
+        array<float> fallReach = array.new<float>()
+        if findFakes
+            for k = 0 to math.min(bar_index, math.max(FALL_SEARCH_BARS, barsInput) + FALL_BARS)
+                array.push(fallHigh, math.round(high[k], PRICE_ROUNDING))
+                array.push(fallLow, math.round(low[k], PRICE_ROUNDING))
+                array.push(fallClose, math.round(close[k], PRICE_ROUNDING))
+                array.push(fallLine, math.round(futureLine[k], PRICE_ROUNDING))
+                array.push(fallReach, math.round(close[k] - FAKE_NEAR_ATR * fakeAtr[k], PRICE_ROUNDING))
+        [fallBack, fallTarget] = openFall(fallHigh, fallLow, fallClose, fallLine, 0)
+        // the fake zones, for the drawing of their calculation below
+        array<string> stepNames = array.new<string>()
+        array<float> stepLows = array.new<float>()
+        array<int> stepMarks = array.new<int>()   // bars back to the bar it was marked on
+        array<int> stepEnds = array.new<int>()    // bars back to the bar it broke on, -1 while it holds
         int breaks = array.size(breakBars)
         if breaks > 0
             for k = breaks - 1 to 0
@@ -1005,24 +1114,39 @@ if barstate.islast
                             usedBar := j
                             break
                 bool active = usedBar < 0
+                bool fake = bias == 1 and zoneIsFake(fallBack, fallTarget, fallReach, zoneLow, bar_index - array.get(X, confirm), active ? -1 : bar_index - array.get(X, usedBar))
+                // it broke while it was marked by a fall that is over now: it keeps the fake colour
+                bool wasFake = false
+                if findFakes and bias == 1 and not active and not fake
+                    int brokeBack = bar_index - array.get(X, usedBar)
+                    [pastBack, pastTarget] = openFall(fallHigh, fallLow, fallClose, fallLine, brokeBack + 1)
+                    wasFake := zoneIsFake(pastBack, pastTarget, fallReach, zoneLow, bar_index - array.get(X, confirm), brokeBack)
+                bool marked = fake or wasFake
                 // the nearest active bullish zone under or around the price, for the table
                 if active and bias == 1 and closeNow >= zoneLow
                     float distance = math.max(0.0, (closeNow - zoneHigh) / closeNow * 100)
                     if na(nearDistance) or distance < nearDistance
                         nearDistance := distance
-                        nearZone := (isSpv ? "SPV " : "PV ") + str.tostring(zoneLow, format.mintick) + " - " + str.tostring(zoneHigh, format.mintick) + (distance == 0 ? " (inside)" : " (" + str.tostring(distance, "#.##") + "% above)")
-                bool wanted = (bias == 1 ? showBullZones : showBearZones) and (active or showUsedZones)
-                if wanted and zonesDrawn < maxZones
-                    color tint = bias == 1 ? (isSpv ? spvBullColor : pvBullColor) : (isSpv ? spvBearColor : pvBearColor)
-                    color edge = color.new(tint, active ? 20 : 70)
-                    string name = (isSpv ? "SPV" : "PV") + (bias == 1 ? "" : " bear") + (active ? "" : " (used)")
-                    box zone = box.new(array.get(X, startBar), zoneHigh, array.get(X, active ? n - 1 : usedBar), zoneLow, border_color = edge, border_width = 1, bgcolor = active ? tint : color.new(tint, 92), extend = active ? extend.right : extend.none, text = name, text_size = size.small, text_color = edge, text_halign = zoneTextAlign, text_valign = text.align_center)
+                        nearZone := (isSpv ? "SPV " : "PV ") + (fake ? "FAKE " : "") + str.tostring(zoneLow, format.mintick) + " - " + str.tostring(zoneHigh, format.mintick) + (distance == 0 ? " (inside)" : " (" + str.tostring(distance, "#.##") + "% above)")
+                bool wanted = (bias == 1 ? showBullZones : showBearZones) and (active or showUsedZones or marked)
+                if wanted and (zonesDrawn < maxZones or marked)
+                    if fake
+                        int endBack = active ? -1 : bar_index - array.get(X, usedBar)
+                        array.push(stepNames, isSpv ? "SPV" : "PV")
+                        array.push(stepLows, zoneLow)
+                        array.push(stepMarks, fakeSince(fallBack, fallReach, zoneLow, bar_index - array.get(X, confirm), endBack))
+                        array.push(stepEnds, endBack)
+                    color tint = marked ? fakeColor : bias == 1 ? (isSpv ? spvBullColor : pvBullColor) : (isSpv ? spvBearColor : pvBearColor)
+                    color edge = color.new(tint, active or marked ? 20 : 70)
+                    string name = (isSpv ? "SPV" : "PV") + (bias == 1 ? "" : " bear") + (marked ? " - FAKE" : "") + (active ? "" : " (used)")
+                    box zone = box.new(array.get(X, startBar), zoneHigh, array.get(X, active ? n - 1 : usedBar), zoneLow, border_color = edge, border_width = 1, border_style = marked ? line.style_dashed : line.style_solid, bgcolor = active or marked ? tint : color.new(tint, 92), extend = active ? extend.right : extend.none, text = name, text_size = size.small, text_color = edge, text_halign = zoneTextAlign, text_valign = text.align_center)
                     array.push(drawnBoxes, zone)
-                    zonesDrawn += 1
+                    // a used zone that is only drawn because it is fake takes no place from the others
+                    zonesDrawn += active or showUsedZones ? 1 : 0
                     if showZoneLabels
                         // a bar that already has a coloured label (Entry1, ...) keeps that colour
-                        string zoneWord = (isSpv ? "SPV" : "PV") + (active ? "" : " (used)")
-                        color zonePill = color.new(tint, active ? 0 : 50)
+                        string zoneWord = (isSpv ? "SPV" : "PV") + (marked ? " FAKE" : "") + (active ? "" : " (used)")
+                        color zonePill = color.new(tint, active or marked ? 0 : 50)
                         if bias == 1
                             addWords(lowWords, startBar, zoneWord)
                             if na(array.get(lowColor, startBar))
@@ -1031,6 +1155,64 @@ if barstate.islast
                             addWords(topWords, startBar, zoneWord)
                             if na(array.get(topColor, startBar))
                                 array.set(topColor, startBar, zonePill)
+
+        // the calculation behind the fake marks, as web/fakeplot.js draws it
+        int fakes = array.size(stepLows)
+        if showFakeSteps and fakes > 0
+            int startBack = fallStart(fallHigh, fallBack)
+            float fallFrom = array.get(fallHigh, startBack)
+            float fallTo = array.get(fallLow, fallBack + 1)
+            float crossClose = array.get(fallClose, fallBack)
+            int fallX = bar_index + (showChannel or showDesc ? extendSessions * 2 : 0) + STEPS_GAP
+            int targetX = fallX + STEPS_GAP
+            color levelColor = color.new(chart.fg_color, 40)
+            array.push(drawnLines, line.new(bar_index - startBack, fallFrom, fallX, fallFrom, color = levelColor, style = line.style_dotted))
+            array.push(drawnLines, line.new(bar_index - fallBack - 1, fallTo, fallX, fallTo, color = levelColor, style = line.style_dotted))
+            array.push(drawnLines, line.new(bar_index - fallBack, crossClose, targetX, crossClose, color = levelColor, style = line.style_dotted))
+            array.push(drawnLines, line.new(bar_index - fallBack + 1, fallTarget, targetX, fallTarget, color = levelColor, style = line.style_dotted))
+            array.push(drawnLines, line.new(fallX, fallFrom, fallX, fallTo, color = fallColor, width = 3, style = line.style_arrow_right))
+            array.push(drawnLines, line.new(targetX, crossClose, targetX, fallTarget, color = targetColor, width = 3, style = line.style_arrow_right))
+            string moved = str.tostring(fallFrom - fallTo, format.mintick)
+            string sumOne = "1. Fall before\n" + str.tostring(fallFrom, format.mintick) + " - " + str.tostring(fallTo, format.mintick) + "\n= " + moved
+            string sumTwo = "2. Same fall down\n" + str.tostring(crossClose, format.mintick) + " - " + moved + "\n= target " + str.tostring(fallTarget, format.mintick)
+            array.push(drawnLabels, label.new(targetX, (fallFrom + fallTo) / 2, sumOne, style = label.style_label_left, color = color.new(fallColor, 100), textcolor = fallColor, size = size.normal, textalign = text.align_left))
+            array.push(drawnLabels, label.new(targetX, (crossClose + fallTarget) / 2, sumTwo, style = label.style_label_left, color = color.new(targetColor, 100), textcolor = targetColor, size = size.normal, textalign = text.align_left))
+            // the words of each candle go into its one label, so they never cover its other names
+            array<int> wordBars = array.new<int>()
+            array<string> wordTexts = array.new<string>()
+            array.push(wordBars, bar_index - fallBack + 1)
+            array.push(wordTexts, "Confirmed: closes " + str.tostring(array.get(fallClose, fallBack - 1), format.mintick) + ", under " + str.tostring(array.get(fallLow, fallBack), format.mintick))
+            for z = 0 to fakes - 1
+                int markBack = array.get(stepMarks, z)
+                int endBack = array.get(stepEnds, z)
+                float low1 = array.get(stepLows, z)
+                float atr1 = fakeAtr[markBack]
+                string zoneName = array.get(stepNames, z) + " " + str.tostring(low1, format.mintick)
+                int reachEnd = endBack < 0 ? bar_index : bar_index - endBack
+                array.push(drawnLines, line.new(bar_index - markBack, low1 + atr1, math.max(reachEnd, bar_index - markBack + 1), low1 + atr1, color = fallColor, width = 2, style = line.style_dashed))
+                array.push(drawnLabels, label.new(bar_index - markBack, close[markBack], "", style = label.style_circle, color = color.new(fakeColor, 0), size = size.tiny))
+                array.push(wordBars, bar_index - markBack)
+                array.push(wordTexts, "Marked FAKE: " + str.tostring(close[markBack] - low1, format.mintick) + " above " + zoneName + "\n1 ATR = " + str.tostring(atr1, format.mintick))
+                if endBack >= 0
+                    array.push(wordBars, bar_index - endBack)
+                    array.push(wordTexts, zoneName + " broke: low " + str.tostring(low[endBack], format.mintick))
+            for w = 0 to array.size(wordBars) - 1
+                int at = array.indexof(X, array.get(wordBars, w))
+                if at >= 0
+                    addWords(lowWords, at, array.get(wordTexts, w))
+                    if na(array.get(lowColor, at))
+                        array.set(lowColor, at, color.new(fakeColor, 0))
+                else
+                    // a weekend session that is left out of the analysis has no label of its own
+                    array.push(drawnLabels, label.new(array.get(wordBars, w), low[bar_index - array.get(wordBars, w)], array.get(wordTexts, w), style = label.style_label_up, color = color.new(fakeColor, 0), textcolor = color.white, size = size.small))
+            int crossAt = array.indexof(X, bar_index - fallBack)
+            string crossWords = "Crossover: closes " + str.tostring(crossClose, format.mintick) + "\nfuture line " + str.tostring(array.get(fallLine, fallBack), format.mintick)
+            if crossAt >= 0
+                addWords(topWords, crossAt, crossWords)
+                if na(array.get(topColor, crossAt))
+                    array.set(topColor, crossAt, fallColor)
+            else
+                array.push(drawnLabels, label.new(bar_index - fallBack, high[fallBack], crossWords, style = label.style_label_down, color = fallColor, textcolor = color.white, size = size.small))
 
     // ---- fair value gaps: three candles whose first and third do not overlap, the middle one closing through
     //      the first one's edge (the same rule the SPV / PV zones use). The box is the gap itself.

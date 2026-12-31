@@ -107,6 +107,27 @@ def mark_chart_zones(zones: list[dict[str, Any]], fall: dict[str, Any] | None) -
     return [{**zone, "fake": is_fake(zone, fall)} for zone in zones]
 
 
+def _was_fake(zone: dict[str, Any], bars: pd.DataFrame, days: pd.Series) -> bool:
+    if zone.get("fake") or not zone["bullish"] or zone["end"] is None:
+        return False
+    return is_fake(zone, open_fall(bars[days < zone["end"]]))
+
+
+def mark_past_fakes(zones: list[dict[str, Any]], bars: pd.DataFrame | None, symbol: str) -> list[dict[str, Any]]:
+    """`zones` (mark_chart_zones), each with `was_fake`: it carried the mark on the day before it broke, by a fall
+    that is over now. For the chart only, so that a broken fake zone does not disappear from it. False on any failure."""
+    unmarked = [{**zone, "was_fake": False} for zone in zones]
+    if bars is None or bars.empty:
+        return unmarked
+    try:
+        full = with_special_sessions(symbol, bars)
+        days = pd.to_datetime(full["Date"]).dt.strftime("%Y-%m-%d")
+        return [{**zone, "was_fake": _was_fake(zone, full, days)} for zone in zones]
+    except Exception:
+        logger.exception("Past fake zones of %s failed", symbol)
+        return unmarked
+
+
 def fake_fields(row: dict[str, Any], chart: list[dict[str, Any]], fall: dict[str, Any] | None) -> dict[str, Any]:
     """Scan fields: <zone>_fake ("Fake" or None) for each daily zone of `row` (zone_fields), taken from the same zone
     in `chart` (mark_chart_zones), and the fall."""

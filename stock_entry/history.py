@@ -10,7 +10,8 @@ import pandas as pd
 
 from stock_entry.analysis import analyze, build_row, daily_swings
 from stock_entry.channel_2h import entry_marks
-from stock_entry.fake_zones import mark_chart_zones, safe_open_fall
+from stock_entry.fake_plot import safe_chart_plot
+from stock_entry.fake_zones import mark_chart_zones, mark_past_fakes, safe_open_fall
 from stock_entry.future_line import safe_chart_line
 from stock_entry.intraday import analyze_swings
 from stock_entry.market_data import MarketDataError
@@ -81,11 +82,14 @@ class HistoryService:
         swings = self._swings(symbol)
         daily = daily_swings(analyzed)
         future_line = safe_chart_line(analyzed, symbol)
+        fall = safe_open_fall(analyzed, symbol)
+        zones = mark_chart_zones(safe_chart_zones(analyzed), fall)
         detail = {
             "summary": build_row(ticker, analyzed, swings, daily),
             "history": with_moon(history_records(analyzed.assign(future_line=future_line["values"]), self._detail_rows), "Date"),   # daily chart: moon marks
             "future_line_ahead": future_line["ahead"],   # its values on the next sessions
-            "zones": mark_chart_zones(safe_chart_zones(analyzed), safe_open_fall(analyzed, symbol)),   # SPV / PV zones drawn on the daily chart
+            "zones": mark_past_fakes(zones, analyzed, symbol),   # SPV / PV zones drawn on the daily chart
+            "fake_plot": safe_chart_plot(analyzed, symbol, zones, fall),   # the calculation behind their Fake marks
             "swings": [] if swings is None else swing_points(swings, self._swing_points),
             "bars_2h": [] if swings is None else _with_p_final(
                 swing_points(swings, self._two_hour_rows, every_bar=True), entry_marks(swings)),
