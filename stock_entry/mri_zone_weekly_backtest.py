@@ -2,9 +2,9 @@
 
 The zones are those of the weekly bars (stock_entry/mri_zones.weekly_bars). A signal is the week a stock
 enters a list: the close of the week is inside an active bullish weekly zone, or above its high by NEAR_PCT
-or less, and the stock was not listed at the close of the week before. The trade is bought at that close
-and scored on the DAILY bars after it, with the rules of the daily lists (stock_entry/mri_zone_backtest.py):
-the same target, the stop under the low of the (weekly) zone, the same number of sessions.
+or less, and the stock was not listed at the close of the week before. The trade is bought and
+scored on the DAILY bars after that close, with the rules of the daily lists (stock_entry/zone_entries.py): half at
+the high and half at the middle of the (weekly) zone, the same target and stop, the same number of sessions.
 
 Not the same as the live Weekly tab in one point: the live tab also looks at the running week, so a stock
 can come into it in the middle of a week. Here only closed weeks give a signal: replaying every day's
@@ -20,26 +20,23 @@ from typing import Any
 
 import pandas as pd
 
-from stock_entry.mri_zone_backtest import (KINDS, KINDS_OF, MAX_SESSIONS, OUTCOME_KEYS, PRICE_DECIMALS, STOP, TARGET, TRADE_COLUMNS,
-                                           WEEKLY_COLUMNS, _nearest_by_day, _priced, merge_trades, read_trades, score, summarize,
+from stock_entry.mri_zone_backtest import (ENTRY_COLUMNS, ENTRY_RULES, KINDS, KINDS_OF, OUTCOME_KEYS, PRICE_DECIMALS, TRADE_COLUMNS,
+                                           WEEKLY_COLUMNS, _nearest_by_day, _priced, merge_trades, read_trades, summarize,
                                            write_trades)
 from stock_entry.mri_zone_backtest import results as trade_results
 from stock_entry.mri_zones import ABOVE, EMA_DAYS, INSIDE, NEAR_PCT, weekly_bars
-from stock_entry.zone_backtest import FINISHED
+from stock_entry.zone_entries import score_entries
 from stock_entry.zone_flags import FLAG_COLUMNS, add_trade_flags
 
 logger = logging.getLogger(__name__)
 
 WARMUP_WEEKS = 26                 # weeks before the first signal: the marks of the first weeks are unreliable
 
-RULES = (f"Weekly zones. A trade starts the week a stock enters the list: the close of the week (its last trading day) is "
+RULES = (f"Weekly zones. A signal is the week a stock enters the list: the close of the week (its last trading day) is "
          f"inside an active bullish weekly zone, or {NEAR_PCT:g}% or less above its high, and the stock was not listed at the "
-         f"close of the week before. Entry at that close; the days after it are watched. Win = a later daily high reaches "
-         f"the target, {TARGET:.0%} above that close. Loss = a later daily low reaches the stop, {STOP:.0%} below the low of "
-         f"the weekly zone: weekly zones are wide, so a loss is usually much larger than a win. A gap through a level fills at "
-         f"the open; both in one candle counts as a loss. Timeout = neither within {MAX_SESSIONS} sessions. Win rate = wins / "
-         f"(wins + losses). One trade at a time per stock and list. Only closed weeks give a signal, while the Weekly tab "
-         f"also looks at the running week, so a stock can show there some days before its trade here starts. The first "
+         f"close of the week before. {ENTRY_RULES}The zone is the weekly one, the days after the signal are daily bars. "
+         f"One trade at a time per stock and list. Only closed weeks give a signal, while the Weekly tab "
+         f"also looks at the running week, so a stock can show there some days before its signal here. The first "
          f"{WARMUP_WEEKS} weeks of a stock are warm-up. Replayed without hindsight on the current stock list, so stocks that "
          "were dropped are missing. No costs or slippage. Past results, not a forecast; not investment advice.")
 
@@ -90,7 +87,7 @@ def stock_trades(ticker: str, analysed: pd.DataFrame, warmup: int = WARMUP_WEEKS
             if not (entered or waiting):
                 continue
             waiting = False
-            outcome = score(daily, day, zone["low"])
+            outcome = score_entries(daily, day, zone["high"], zone["low"])
             trades.append({
                 **WEEKLY_COLUMNS, **dict.fromkeys(FLAG_COLUMNS), "kind": kind, "ticker": ticker, "signal_at": week_dates[week], "zone_kind": zone["kind"],
                 "zone_at": week_dates[zone["candle"]], "zone_high": round(zone["high"], PRICE_DECIMALS),
@@ -99,8 +96,8 @@ def stock_trades(ticker: str, analysed: pd.DataFrame, warmup: int = WARMUP_WEEKS
                 "distance_pct": round(zone["distance"], PRICE_DECIMALS),
                 # as the page's checkbox: the zone's low against the 200-day EMA of the signal day
                 "zone_above_ema": bool(zone["low"] > average[day]) if day + 1 >= EMA_DAYS else None,
-                **{key: outcome[key] for key in OUTCOME_KEYS}})
-            busy_until = len(daily) if outcome["outcome"] not in FINISHED else day + outcome["sessions"]
+                **{key: outcome[key] for key in (*OUTCOME_KEYS, *ENTRY_COLUMNS)}})
+            busy_until = outcome["closed_on"]
     return trades
 
 
@@ -131,11 +128,17 @@ def results(path: Path) -> dict[str, Any]:
     return {**trade_results(path), "rules": RULES}
 
 
-def main() -> int:
-    """python -m stock_entry.mri_zone_weekly_backtest"""
+def main(arguments: list[str] | None = None) -> int:
+    """python -m stock_entry.mri_zone_weekly_backtest [--rebuild]"""
+    import argparse
+
     from stock_entry.config import Settings
     from stock_entry.daily_store import read_store
 
+    parser = argparse.ArgumentParser(description="Replay the weekly Near PV / SPV Zone lists and save their trades.")
+    parser.add_argument("--rebuild", action="store_true",
+                        help="drop the saved trades and keep only what the stored bars give: after a change of the rules")
+    options = parser.parse_args(arguments)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     settings = Settings()
     frames = read_store(settings.daily_bars_path)
@@ -143,11 +146,12 @@ def main() -> int:
         logger.error("No daily bars in %s: run the scan first", settings.daily_bars_path)
         return 1
     fresh, starts = replay(frames)
-    trades = add_trade_flags(merge_trades(read_trades(settings.mri_zone_weekly_trades_path), fresh, starts), frames, weekly=True)
+    saved = pd.DataFrame(columns=TRADE_COLUMNS) if options.rebuild else read_trades(settings.mri_zone_weekly_trades_path)
+    trades = add_trade_flags(merge_trades(saved, fresh, starts), frames, weekly=True)
     write_trades(trades, settings.mri_zone_weekly_trades_path)
     for row in summarize(trades):
-        logger.info("Weekly %s: %d trades, %d wins, %d losses, %d timeouts, %d open, win rate %s%%, avg return %s%%",
-                    row["kind"], row["trades"], row["wins"], row["losses"], row["timeouts"], row["open"],
+        logger.info("Weekly %s: %d trades, %d wins, %d losses, %d timeouts, %d open, %d not bought, win rate %s%%, avg return %s%%",
+                    row["kind"], row["trades"], row["wins"], row["losses"], row["timeouts"], row["open"], row["unfilled"],
                     row["win_rate"], row["avg_return"])
     return 0
 

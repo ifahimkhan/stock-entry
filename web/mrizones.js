@@ -18,7 +18,7 @@ const aboveEma = (prefix) => ({
 // Lowest price-to-book a stock of each cap group may have to be listed here; a stock without a P/B stays.
 const MIN_PB = { Small: 4, Mid: 2, Large: 2 };
 export const pbOk = (row) => !(isNumber(row.pb_ratio) && isNumber(MIN_PB[row.cap_category]) && row.pb_ratio < MIN_PB[row.cap_category]);
-// These lists open with Small unticked in the filter of the CAP column; a stock without a known cap stays.
+// The Daily lists open with Small unticked in the filter of the CAP column; a stock without a known cap stays.
 const OPENING_FILTERS = { cap_category: { picked: ["Large", "Mid", BLANKS], from: null, to: null, label: "without Small" } };
 const MOVE_KINDS = { Approaching: "wait", Inside: "entry", Leaving: "breakout" };
 const FAKE_KINDS = { Fake: "exit" };
@@ -28,7 +28,7 @@ const RULES = [
   `Near: the latest close is inside the zone, or above its high by ${NEAR_PCT}% of the price or less. Of all active zones of a kind, the one nearest to the price is used.`,
   "Move: Approaching = the price is closer to the zone than 5 sessions ago; Leaving = it has moved away; Inside = it is in the zone.",
   "Notice On: the day the stock got near this zone (the first day of the latest unbroken run of near days). The list is sorted by it, newest first.",
-  "CAP filter: Small is unticked when the page opens. Tick it in the filter of the CAP column to list the Small caps as well.",
+  "CAP filter: on the Daily tab Small is unticked when the page opens; tick it in the filter of the CAP column to list the Small caps as well. The Weekly and Daily in Weekly tabs open with every cap.",
   "Not listed: Small caps with a P/B under 4, Mid and Large caps with a P/B under 2.",
   `Zone above ${EMA_DAYS} EMA only (checkbox): keeps the stocks whose listed zone lies above the ${EMA_DAYS}-day exponential average of the close, that is, the zone's low is above the latest value of the average. A stock with fewer than ${EMA_DAYS} days of prices has no such average and is left out while the box is ticked.`,
   "AI Flag: green = no warning, yellow = 1 or 2, red = 3 or more. One warning each for Market not down (the median stock's 5-session return is above -1.8%), Slow stock (average daily range, ATR 14, under 3.1% of the price), No pullback (the stock's own 5-session return is above -2.2%) and Fresh zone (the zone candle is 7 sessions old or less; daily zones only). They are worked out on the latest close, so they can change while a stock stays listed; the win rates use the flags of the day it came into the list. Past trades with more warnings lost more often; a stock with a green flag can still lose.",
@@ -107,7 +107,7 @@ export function mriZoneViews(shared) {
     const nested = (row) => (pbOk(row) ? nestedRow(row, any ? ["SPV", "PV"] : [kind], prefix) : null);   // the row with its weekly zone, or null
     const listColumns = columns(shared, prefix, any, tf);
     return {
-      mark: null, needsKey: tf.nested ? "wk_zone_near" : `${tf.fields}zone_near`, chip: "Near PV / SPV Zone", tabGroup: "mrizone", columnFilters: true, defaultColumnFilters: OPENING_FILTERS,
+      mark: null, needsKey: tf.nested ? "wk_zone_near" : `${tf.fields}zone_near`, chip: "Near PV / SPV Zone", tabGroup: "mrizone", columnFilters: true, defaultColumnFilters: tf.id === "daily" ? OPENING_FILTERS : {},
       rules: weekly ? [...RULES, WEEKLY_RULE] : tf.nested ? [...RULES, NESTED_RULE] : RULES,
       id, ...(id === "mrizone" ? {} : { tabOf: "mrizone" }), tabSet: kind, zoneKind: kind, zoneTf: tf.id, kinds: ZONE_KINDS,
       label: `Near ${name} Zone${weekly ? " · Weekly" : tf.nested ? " · Daily in Weekly" : ""}`, tabLabel: tf.label,

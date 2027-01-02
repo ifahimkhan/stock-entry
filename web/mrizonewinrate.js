@@ -12,9 +12,11 @@ const SUMMARY_COLUMNS = [
   { key: "wins", label: "Wins", type: "int" },
   { key: "losses", label: "Losses", type: "int" },
   { key: "timeouts", label: "Timeouts", type: "int" },
-  { key: "open", label: "Open", type: "int", title: "Still running: not in the win rate" },
+  { key: "open", label: "Open", type: "int", title: "Bought and still running: not in the win rate" },
+  { key: "unfilled", label: "Not bought", type: "int", title: "No daily low reached the zone's high within 20 sessions: no trade, not in the win rate" },
+  { key: "waiting", label: "Waiting", type: "int", title: "The order at the zone's high still stands: not bought yet" },
   { key: "win_rate", label: "Win rate", type: "pctplain", title: "wins / (wins + losses)" },
-  { key: "avg_return", label: "Avg return", type: "pct", title: "Average return of the finished trades" },
+  { key: "avg_return", label: "Avg return", type: "pct", title: "Average return of the finished trades, on the full planned money: a win with entry 1 only earns half" },
 ];
 const FLAG_COLUMNS = [
   { key: "flag", label: "Flag", type: "text" },
@@ -55,13 +57,16 @@ const TRADE_COLUMNS = [
   { key: "zone_at", label: "Zone candle", type: "dateyear" },
   { key: "position", label: "Close was", type: "text", title: "The close of that day against the zone: Inside it, or Above its high" },
   { key: "distance_pct", label: "Distance %", type: "num2", title: "Close above the zone's high, as % of the price (0 inside the zone)" },
-  { key: "entry", label: "Entry", type: "price", title: "Close of the day the stock came into the list" },
-  { key: "target", label: "Target", type: "price", title: "Entry + 3%: a win when a later daily high reaches it" },
+  { key: "entry_at", label: "Bought", type: "dateyear", title: "Day entry 1 was bought" },
+  { key: "entry_1", label: "Entry 1", type: "price", title: "Half the money at the zone's high (or at the open of a day that opened lower)" },
+  { key: "entry_2", label: "Entry 2", type: "price", title: "The other half at the middle of the zone. Dash: price did not get there before the trade ended" },
+  { key: "entry", label: "Avg price", type: "price", title: "Average price paid" },
+  { key: "target", label: "Target", type: "price", title: "Average price + 3%: a win when a later daily high reaches it" },
   { key: "stop", label: "Stop", type: "price", title: "2% below the zone's low: a loss when a later daily low reaches it" },
   { key: "outcome", label: "Result", type: "outcome" },
   { key: "exit", label: "Exit", type: "price" },
-  { key: "return_pct", label: "Return", type: "pct" },
-  { key: "sessions", label: "Sessions", type: "int", title: "Sessions held after the entry day" },
+  { key: "return_pct", label: "Return", type: "pct", title: "On the full planned money: with entry 1 only, the other half earned nothing" },
+  { key: "sessions", label: "Sessions", type: "int", title: "Sessions held after entry 1" },
 ];
 const WEEKLY_COLUMNS = [
   { key: "weekly_kind", label: "Weekly zone", type: "text", title: "Kind of the weekly zone the daily zone sat in that day" },
@@ -71,20 +76,20 @@ const WEEKLY_COLUMNS = [
 const LIST_NAME = { Any: "Near PV / SPV Zone", SPV: "Near SPV Zone", PV: "Near PV Zone" };
 const IN_WEEKLY = " · Daily in Weekly";
 const WEEKLY = " · Weekly";
-const WEEKLY_TITLES = { signal_at: "Last trading day of the week the stock came near the weekly zone", entry: "Close of that week",
+const WEEKLY_TITLES = { signal_at: "Last trading day of the week the stock came near the weekly zone", entry_1: "Half the money at the weekly zone's high (or at the open of a day that opened lower)", entry_2: "The other half at the middle of the weekly zone. Dash: price did not get there before the trade ended",
   stop: "2% below the weekly zone's low: a loss when a later daily low reaches it" };
 const panelState = { open: false, sort: { key: "signal_at", dir: "desc" } };
 
 function headline(all, kind, results, trades, inWeekly, weekly) {
   const name = `${LIST_NAME[kind]}${inWeekly ? IN_WEEKLY : weekly ? WEEKLY : ""}`;
   if (!all || !isNumber(all.win_rate)) return `No finished ${name} trades yet.`;
-  const target = `+${Math.round(results.target * 100)}% from the close`;
+  const target = `+${Math.round(results.target * 100)}% from the average price`;
   const stop = `${Math.round(results.stop * 100)}% below the zone's low`;
   const needed = breakEven(trades);
   const verdict = needed === null ? "" : ` ${needed.toFixed(1)}% is needed to break even at the average win and loss of these trades: `
     + `this is ${all.win_rate >= needed ? "above" : "below"} it.`;
-  return `${name}: win rate ${all.win_rate.toFixed(1)}% (${target} before ${stop}): ${all.wins} wins, ${all.losses} losses, `
-    + `${all.timeouts} timeouts, ${all.open} open · avg return ${formatPercent(all.avg_return)} per trade.${verdict}`;
+  return `${name}: half bought at the zone's high, half at its middle: win rate ${all.win_rate.toFixed(1)}% (${target} before ${stop}): ${all.wins} wins, ${all.losses} losses, `
+    + `${all.timeouts} timeouts, ${all.open} open, ${all.unfilled} not bought, ${all.waiting} waiting · avg return ${formatPercent(all.avg_return)} per trade.${verdict}`;
 }
 
 /** Fill `container` with the win rate of the list `kind` ("Any" = the All tab, "SPV", "PV").
@@ -149,8 +154,8 @@ export function renderMriZoneWinRate(container, results, kind, onOpen, capOf, sh
   }
   const note = ` "${ALL_LISTED}" leaves out the stocks the list hides with its P/B filter (by today's P/B and cap, not those of the day);`
     + ` "${BEFORE_PB}" counts every trade. The cap is today's. The "Zone above 200 EMA" rows need 200 days of prices before the day,`
-    + " so they cover fewer trades."
-    + (inWeekly ? " This tab: the trades of the Daily in Weekly list. A trade that started near the weekly zone only began further above its stop, so its loss can be larger: look at the break-even win rate too." : "");
+    + " so they cover fewer trades. \"Only entry 1 bought\" is nearly all wins because a price that falls to the stop passes entry 2 on the way: it is known only after the trade, so it is no reason to skip entry 2."
+    + (inWeekly ? " This tab: the trades of the Daily in Weekly list. Many of its signals start near the weekly zone only, above the daily one, so more of them are never bought." : "");
   container.replaceChildren(...[
     el("p", { class: "win-rate-head", text: headline(summary[0], kind, results, trades, inWeekly, weekly) }),
     el("div", { class: "table-wrap" }, [table]),
@@ -158,7 +163,7 @@ export function renderMriZoneWinRate(container, results, kind, onOpen, capOf, sh
     ...flagParts,
     compare ? el("p", { class: "win-rate-head", text: "Daily, Weekly and Daily in Weekly: every saved trade" }) : null,
     compare ? el("div", { class: "table-wrap" }, [compare]) : null,
-    compare ? el("p", { class: "dim win-rate-rules", text: "The same trade rules in every row; the weekly rows start at a week's close and their stop sits under the weekly zone, so their losses are larger: compare the win rate with the break-even column. The saved prices go back about 20 months." }) : null,
+    compare ? el("p", { class: "dim win-rate-rules", text: "The same trade rules in every row; the weekly rows use the weekly zone for the entries and the stop, so their losses are larger: compare the win rate with the break-even column. The saved prices go back about 20 months." }) : null,
     toggle,
     tradeTable ? el("div", { class: "table-wrap win-rate-trades" }, [tradeTable]) : null,
   ].filter(Boolean));   // replaceChildren would print a null as the text "null"

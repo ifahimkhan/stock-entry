@@ -153,13 +153,14 @@ test("the columns come in the asked order, in every list", () => {
   assert.deepEqual(labels(lists[6]), [...order, "Weekly zone", "Weekly candle", "Weekly high", "Weekly low", "Weekly distance", "Overlap %"]);
 });
 
-test("the lists open with Small unticked in the CAP filter, until the filter is changed", () => {
+test("the Daily lists open with Small unticked in the CAP filter, the Weekly and Daily in Weekly lists with every cap", () => {
   const rows = ["Small", "Mid", "Large", null].map((cap_category) => ({ cap_category }));
   for (const view of mriZoneViews({ TICKER, CLOSE, RSI, CAP, PB })) {
     const shown = (chosen, capPicked = false) => filterRows(rows, view.columns, activeColumnFilters(chosen, view.defaultColumnFilters, capPicked)).map((row) => row.cap_category);
-    assert.deepEqual(shown(undefined), ["Mid", "Large", null]);
+    const daily = view.zoneTf === "daily";
+    assert.deepEqual(shown(undefined), daily ? ["Mid", "Large", null] : ["Small", "Mid", "Large", null]);
     assert.deepEqual(shown({}), ["Small", "Mid", "Large", null]);                  // ticked again, or the pill taken off
     assert.deepEqual(shown(undefined, true), ["Small", "Mid", "Large", null]);     // the Filters panel picks the cap itself
-    assert.deepEqual(filterLabels(view.columns, view.defaultColumnFilters), [{ key: "cap_category", label: "CAP: without Small" }]);
+    assert.deepEqual(filterLabels(view.columns, view.defaultColumnFilters), daily ? [{ key: "cap_category", label: "CAP: without Small" }] : []);
   }
 });

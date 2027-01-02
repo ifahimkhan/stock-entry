@@ -4,7 +4,7 @@ import { infoButton } from "./infotip.js";
 import { DASH, el, flagTone, formatAngle, formatBarTime, formatDate, formatDateTime, formatPercent, formatPrice, isNumber, signClass, statusBadge } from "./format.js";
 
 const NUMERIC_TYPES = new Set(["price", "pricetrend", "pct", "int", "num2", "crore", "angle", "pctplain"]);
-const OUTCOME_LABEL = { win: "Win", loss: "Loss", timeout: "Timeout", open: "Open" };
+const OUTCOME_LABEL = { win: "Win", loss: "Loss", timeout: "Timeout", open: "Open", unfilled: "Not bought", waiting: "Waiting" };
 const OUTCOME_CLASS = { win: "up", loss: "down", timeout: "", open: "dim" };
 const CRORE = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 });
 

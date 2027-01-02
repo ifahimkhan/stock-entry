@@ -69,3 +69,17 @@ def test_replay_merge_and_the_page_payload(tmp_path) -> None:
         raise AssertionError("a file that is not a trades file must be refused")
     except ValueError as error:
         assert "lacks the columns" in str(error)
+
+
+def test_the_trade_bought_at_the_close_is_scored_on_its_levels() -> None:
+    def brief(*after: tuple[float, float, float, float]) -> tuple:      # bought at 103, stop 2% under 99, target 106.09
+        rows = [(103.0, 103.5, 102.5, 103.0), (103.0, 103.5, 102.5, 103.0), *after]
+        bars = pd.DataFrame(rows, columns=["Open", "High", "Low", "Close"]).assign(Date=pd.bdate_range("2026-01-01", periods=len(rows)))
+        trade = score(bars, 0, 99.0)
+        return trade["outcome"], trade["exit"], trade["sessions"]
+
+    assert brief((103, 109, 102.5, 103)) == ("win", 106.09, 2)
+    assert brief((103, 103.5, 98, 103))[0] == "open"                    # under the zone, not under the stop
+    assert brief((103, 103.5, 97, 103)) == ("loss", 97.02, 2)
+    assert brief((103, 109, 97, 103))[0] == "loss"                      # both in one candle
+    assert brief((108, 108.5, 107.5, 108)) == ("win", 108.0, 2)         # opens above the target

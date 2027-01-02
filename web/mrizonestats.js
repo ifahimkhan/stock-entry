@@ -6,6 +6,10 @@ export const ALL_LISTED = "All listed stocks";
 export const BEFORE_PB = "Before the P/B filter";
 const CAPS = ["Large", "Mid", "Small"];
 const PERCENT = 100;
+
+/** tradeStats, plus the signals without a trade: never bought (no low reached the zone's high in time), or the order still stands. */
+const zoneStats = (group, trades) => ({ ...tradeStats(group, trades),
+  unfilled: trades.filter((trade) => trade.outcome === "unfilled").length, waiting: trades.filter((trade) => trade.outcome === "waiting").length });
 const NESTED = "DW ";   // same text as NESTED in stock_entry/mri_zone_backtest.py
 
 /** The trades of one list ("Any" = the All tab, "SPV", "PV"), each with its stock's cap. `inWeekly`: those
@@ -14,17 +18,20 @@ export const tradesOf = (results, kind, capOf, inWeekly = false) => results.trad
   .filter((trade) => trade.kind === `${inWeekly ? NESTED : ""}${kind}`)
   .map((trade) => ({ ...trade, cap: capOf(trade.ticker) }));
 
+const isPrice = (value) => Number.isFinite(value);
 /** Summary rows. `trades`: the ones the list would have shown; `unfiltered`: every trade of the list. */
 export function summaryRows(trades, unfiltered) {
-  const where = (name, test) => tradeStats(name, trades.filter(test));
+  const where = (name, test) => zoneStats(name, trades.filter(test));
   return [
-    tradeStats(ALL_LISTED, trades),
+    zoneStats(ALL_LISTED, trades),
+    where("Only entry 1 bought", (trade) => isPrice(trade.entry_1) && !isPrice(trade.entry_2)),
+    where("Entry 1 and 2 bought", (trade) => isPrice(trade.entry_2)),
     where("Close inside the zone", (trade) => trade.position === "Inside"),
     where("Close above the zone", (trade) => trade.position === "Above"),
     where("Zone above the 200 EMA", (trade) => trade.zone_above_ema === true),
     where("Zone not above the 200 EMA", (trade) => trade.zone_above_ema === false),
     ...CAPS.map((cap) => where(`${cap} cap`, (trade) => trade.cap === cap)),
-    tradeStats(BEFORE_PB, unfiltered),
+    zoneStats(BEFORE_PB, unfiltered),
   ];
 }
 
@@ -36,8 +43,8 @@ const MAX_KEPT_FLAGS = 1;
 /** Per flag: the win rate of the trades that had it and of the ones left when they are skipped. A trade whose flag is not known is in neither. */
 export function flagRows(trades, flags = FLAGS) {
   return flags.map(([key, flag]) => {
-    const flagged = tradeStats(flag, trades.filter((trade) => trade[key] === true));
-    const kept = tradeStats(flag, trades.filter((trade) => trade[key] === false));
+    const flagged = zoneStats(flag, trades.filter((trade) => trade[key] === true));
+    const kept = zoneStats(flag, trades.filter((trade) => trade[key] === false));
     return { flag, trades: flagged.trades, win_rate: flagged.win_rate, avg_return: flagged.avg_return,
       kept_trades: kept.trades, kept_win_rate: kept.win_rate, kept_avg_return: kept.avg_return };
   });
@@ -48,8 +55,8 @@ export function flagCountRows(trades, flags = FLAGS) {
   const known = trades.filter((trade) => Number.isFinite(trade.flag_count));
   if (!known.length) return [];
   return [
-    ...[0, ...flags.map((_, index) => index + 1)].map((count) => tradeStats(`${count} flag${count === 1 ? "" : "s"}`, known.filter((trade) => trade.flag_count === count))),
-    tradeStats(`0 or ${MAX_KEPT_FLAGS} flags (skip the rest)`, known.filter((trade) => trade.flag_count <= MAX_KEPT_FLAGS)),
+    ...[0, ...flags.map((_, index) => index + 1)].map((count) => zoneStats(`${count} flag${count === 1 ? "" : "s"}`, known.filter((trade) => trade.flag_count === count))),
+    zoneStats(`0 or ${MAX_KEPT_FLAGS} flags (skip the rest)`, known.filter((trade) => trade.flag_count <= MAX_KEPT_FLAGS)),
   ];
 }
 
@@ -93,9 +100,9 @@ export function comparisonRows(daily, weekly, shownOf) {
   return lists.filter((list) => list.results).flatMap((list) => kinds.map(([kind, zone]) => {
     const every = tradesOf(list.results, kind, () => "", list.inWeekly);
     const listed = every.filter((trade) => shownOf(trade.ticker));
-    const all = tradeStats("", every);
+    const all = zoneStats("", every);
     return {
-      ...tradeStats(list.name, listed), zone, break_even: breakEven(listed), from: firstDay(every), to: lastDay(every),
+      ...zoneStats(list.name, listed), zone, break_even: breakEven(listed), from: firstDay(every), to: lastDay(every),
       all_trades: all.trades, all_win_rate: all.win_rate, all_avg_return: all.avg_return,
     };
   }));

@@ -4,7 +4,7 @@ A signal is a L.E day of a falling channel (stock_entry/desc_channel.py): a day 
 zone. Without hindsight: a channel is only known RIGHT_BARS sessions after its swing high B, so the L.E
 days before that are left out (nobody could have seen them that day).
 
-Trade rules, those of the Near PV / SPV Zone win rate (stock_entry/mri_zone_backtest.score):
+Trade rules (stock_entry/mri_zone_backtest.score):
 - Entry: the close of the L.E day.
 - Win: a later daily high reaches close x (1 + TARGET).
 - Loss: a later daily low reaches the channel's lower line of the L.E day x (1 - STOP): the level under

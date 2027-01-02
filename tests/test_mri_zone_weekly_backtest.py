@@ -2,10 +2,12 @@
 from __future__ import annotations
 
 import pandas as pd
+import pytest
 
 from stock_entry import mri_zone_weekly_backtest as weekly
 from stock_entry.analysis import analyze
-from stock_entry.mri_zone_backtest import TRADE_COLUMNS, _nearest_by_day, _priced, score
+from stock_entry.mri_zone_backtest import TRADE_COLUMNS, _nearest_by_day, _priced
+from stock_entry.zone_entries import score_entries
 from tests.test_mri_zones_weekly import daily
 
 
@@ -17,7 +19,7 @@ def test_only_closed_weeks_give_a_signal() -> None:
     assert len(running) == 79 and pd.Timestamp(running["Date"].iloc[-1]).day_of_week == 4
 
 
-def test_a_weekly_trade_is_bought_at_the_weeks_close_and_scored_on_the_days_after() -> None:
+def test_a_weekly_signal_is_bought_in_the_weekly_zone_on_the_days_after() -> None:
     analysed = analyze(daily(400))
     trades = weekly.stock_trades("A.NS", analysed, warmup=10)
     assert trades and all(set(trade) == set(TRADE_COLUMNS) for trade in trades)
@@ -27,16 +29,16 @@ def test_a_weekly_trade_is_bought_at_the_weeks_close_and_scored_on_the_days_afte
     for trade in trades:
         assert trade["signal_at"] in week_ends and trade["in_weekly"] is None
         day = position[trade["signal_at"]]
-        assert trade["entry"] == round(float(days["Close"].iloc[day]), 2)
-        expected = score(days, day, trade["zone_low"])           # the daily bars, the daily rules
-        assert (trade["outcome"], trade["exit"], trade["sessions"]) == (expected["outcome"], expected["exit"], expected["sessions"])
+        expected = score_entries(days, day, trade["zone_high"], trade["zone_low"])     # the daily bars, the daily rules
+        assert all(trade[key] == pytest.approx(expected[key], abs=0.02) for key in ("entry_1", "entry_2", "exit", "sessions"))
+        assert trade["outcome"] == expected["outcome"]
     listed = _nearest_by_day(weeks, ("SPV", "PV"))               # each trade's week was listed, with that zone
     week_at = {pd.Timestamp(date): at for at, date in enumerate(pd.to_datetime(weeks["Date"]))}
     for trade in (item for item in trades if item["kind"] == "Any"):
         assert round(listed[week_at[trade["signal_at"]]]["low"], 2) == trade["zone_low"]
     first = [trade for trade in trades if trade["kind"] == "Any"]
     for earlier, later in zip(first, first[1:]):                 # one trade at a time
-        assert earlier["outcome"] != "open" and later["signal_at"] >= earlier["exit_at"]
+        assert earlier["outcome"] not in ("open", "waiting") and later["signal_at"] >= (earlier["exit_at"] or earlier["signal_at"])
 
 
 def test_too_few_weeks_give_no_trades_and_the_replay_skips_the_stock() -> None:

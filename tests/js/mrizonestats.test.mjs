@@ -96,3 +96,11 @@ test("the weekly trades have three flags: no Fresh zone", async () => {
   assert.deepEqual(flagRows(trades, WEEKLY_FLAGS).map((item) => item.flag), ["Market not down", "Slow stock", "No pullback"]);
   assert.deepEqual(flagCountRows(trades, WEEKLY_FLAGS).map((item) => item.trades), [0, 1, 0, 0, 1]);
 });
+
+test("trades are split by the entries bought, and signals never bought are counted apart", () => {
+  const bought = (entry_1, entry_2, outcome, return_pct) => trade({ entry_1, entry_2, outcome, return_pct });
+  const rows = summaryRows([bought(104, null, "win", 1.5), bought(104, 102, "loss", -4.85), bought(null, null, "unfilled", null), bought(null, null, "waiting", null)], []);
+  const all = row(rows, ALL_LISTED);
+  assert.deepEqual([all.trades, all.win_rate, all.avg_return, all.unfilled, all.waiting, all.open], [2, 50, -1.67, 1, 1, 0]);
+  assert.deepEqual([row(rows, "Only entry 1 bought").wins, row(rows, "Entry 1 and 2 bought").losses], [1, 1]);
+});

@@ -11,13 +11,10 @@ The zone marks do not repaint (a mark is written on the bar that confirms it and
 bars), so one analysis of all bars gives what each past day saw. A zone is active on a day while no day
 after its confirmation, up to that day, has traded below its low.
 
-Trade rules:
-- Entry: the close of the signal day. The sessions after it are watched.
-- Win: a daily high reaches close x (1 + TARGET), the target. Loss: a daily low reaches
-  zone low x (1 - STOP), the stop: STOP below the low of the zone, so the loss of a trade depends on how
-  far its close was above that low. A session that opens beyond a level fills at that open. Both levels
-  inside one candle count as a loss.
-- Timeout: neither level within MAX_SESSIONS sessions; return at that close. Open: still running.
+Trade rules (stock_entry/zone_entries.py): half the money is bought at the high of the zone and half at its
+middle, from the session after the signal; everything is sold TARGET above the average price paid (win), STOP
+below the low of the zone (loss), or after MAX_SESSIONS sessions (timeout).
+- A signal whose zone high is not reached within MAX_SESSIONS sessions is "unfilled": no trade, no win rate.
 - One trade at a time per stock and list: a stock that comes into the list while its trade is still
   running starts no second one; if it is still listed on the day that trade ends, the next trade starts
   from that day.
@@ -38,6 +35,7 @@ from stock_entry.mri_zones import ABOVE, EMA_DAYS, INSIDE, LABEL_OF, NEAR_PCT, P
 from stock_entry.nested_zones import MIN_OVERLAP, nested_zone
 from stock_entry.weekly_zone_days import weekly_zones_by_day
 from stock_entry.zone_backtest import FINISHED, MAX_SESSIONS, WARMUP_BARS
+from stock_entry.zone_entries import STOP, TARGET, UNFILLED, WAITING, score_entries
 from stock_entry.zone_flags import FLAG_COLUMNS, add_trade_flags
 
 logger = logging.getLogger(__name__)
@@ -47,17 +45,16 @@ KINDS = (ANY, SPV, PV)
 KINDS_OF = {ANY: (SPV, PV), SPV: (SPV,), PV: (PV,)}
 NESTED = "DW "                    # in front of the kind: the lists of the Daily in Weekly tab (also in web/mrizonestats.js)
 NESTED_KINDS = {f"{NESTED}{kind}": kinds for kind, kinds in KINDS_OF.items()}
-TARGET = 0.03                     # win: a daily high this far above the close of the signal day
-STOP = 0.02                       # loss: a daily low this far below the low of the zone
 PRICE_DECIMALS = 2
 CHUNK = 10                        # stocks handed to a worker process at a time
+ENTRY_COLUMNS = ("entry_1", "entry_2")     # the prices paid at the two entries; "entry" is their average
 OUTCOME_KEYS = ("entry_at", "entry", "target", "stop", "outcome", "exit_at", "exit", "return_pct", "sessions")
 # Trades of the Daily in Weekly lists: the weekly zone the daily one sat in on the signal day; None for the others.
 # Columns added later: a trades file without them is read with these values. (In files from before the lists had
 # trades of their own, in_weekly marks the daily trades whose zone lay wholly inside a weekly one.)
 WEEKLY_COLUMNS = {"in_weekly": None, "weekly_kind": None, "weekly_high": None, "weekly_low": None}
 TRADE_COLUMNS = ["kind", "ticker", "signal_at", "zone_kind", "zone_at", "zone_high", "zone_low", "position",
-                 "distance_pct", "zone_above_ema", *OUTCOME_KEYS, *WEEKLY_COLUMNS, *FLAG_COLUMNS]
+                 "distance_pct", "zone_above_ema", *OUTCOME_KEYS, *WEEKLY_COLUMNS, *FLAG_COLUMNS, *ENTRY_COLUMNS]
 TIME_COLUMNS = ("signal_at", "zone_at", "entry_at", "exit_at")
 KEY = ["kind", "ticker", "signal_at"]
 
@@ -98,7 +95,8 @@ def _nearest_by_day(frame: pd.DataFrame, kinds: tuple[str, ...], limit: float = 
 
 def score(bars: pd.DataFrame, day: int, zone_low: float, target: float = TARGET, stop: float = STOP,
           max_sessions: int = MAX_SESSIONS) -> dict[str, Any]:
-    """The trade of the signal on bar `day` of `bars` (Date, Open, High, Low, Close; oldest first, no gaps):
+    """The trade of a signal bought at the close (High Liquidity, stock_entry/desc_channel_backtest.py; the zone
+    lists use zone_entries.score_entries): the signal on bar `day` of `bars` (Date, Open, High, Low, Close; oldest first, no gaps):
     bought at that close, sold at close x (1 + target) or at `zone_low` x (1 - stop)."""
     entry = float(bars["Close"].iloc[day])
     up, down = entry * (1 + target), zone_low * (1 - stop)
@@ -159,7 +157,7 @@ def _list_trades(ticker: str, kind: str, clean: pd.DataFrame, listed: list[dict[
         if not (entered or waiting):
             continue
         waiting = False
-        outcome = score(clean, day, zone["low"])
+        outcome = score_entries(clean, day, zone["high"], zone["low"])
         trades.append({
             "kind": kind, "ticker": ticker, "signal_at": dates.iloc[day], "zone_kind": zone["kind"],
             "zone_at": dates.iloc[zone["candle"]], "zone_high": round(zone["high"], PRICE_DECIMALS),
@@ -168,9 +166,9 @@ def _list_trades(ticker: str, kind: str, clean: pd.DataFrame, listed: list[dict[
             "distance_pct": round(zone["distance"], PRICE_DECIMALS),
             # as the page's checkbox: the zone's low is above the 200-day EMA of the signal day
             "zone_above_ema": bool(zone["low"] > average[day]) if day + 1 >= EMA_DAYS else None,
-            **{key: outcome[key] for key in OUTCOME_KEYS}, **WEEKLY_COLUMNS, **zone.get("weekly", {})})
-        # a trade still open blocks the rest of the bars; a finished one frees the stock after its exit
-        busy_until = len(clean) if outcome["outcome"] not in FINISHED else day + outcome["sessions"]
+            **{key: outcome[key] for key in (*OUTCOME_KEYS, *ENTRY_COLUMNS)}, **WEEKLY_COLUMNS, **zone.get("weekly", {})})
+        # a trade still open blocks the rest of the bars; a finished one, or an order that ran out, frees the stock
+        busy_until = outcome["closed_on"]
     return trades
 
 
@@ -263,7 +261,7 @@ def read_trades(path: Path) -> pd.DataFrame:
     if not path.is_file():
         return pd.DataFrame(columns=TRADE_COLUMNS)
     trades = pd.read_csv(path)
-    added = {**WEEKLY_COLUMNS, **dict.fromkeys(FLAG_COLUMNS)}
+    added = {**WEEKLY_COLUMNS, **dict.fromkeys((*FLAG_COLUMNS, *ENTRY_COLUMNS))}
     trades = trades.assign(**{column: value for column, value in added.items() if column not in trades.columns})
     missing = [column for column in TRADE_COLUMNS if column not in trades.columns]
     if missing:
@@ -289,22 +287,28 @@ def summarize(trades: pd.DataFrame, kinds: tuple[str, ...] = KINDS) -> list[dict
         wins, losses = int(counts.get("win", 0)), int(counts.get("loss", 0))
         done = part[part["outcome"].isin(FINISHED)]
         out.append({"kind": kind, "trades": int(len(done)), "wins": wins, "losses": losses,
-                    "timeouts": int(counts.get("timeout", 0)), "open": int(counts.get("open", 0)),
+                    "timeouts": int(counts.get("timeout", 0)), "open": int(counts.get("open", 0)), "unfilled": int(counts.get(UNFILLED, 0)), "waiting": int(counts.get(WAITING, 0)),
                     "win_rate": round(wins / (wins + losses) * PERCENT, 1) if wins + losses else None,
                     "avg_return": round(float(done["return_pct"].mean()), 2) if len(done) else None})
     return out
 
 
-RULES = (f"A trade starts the day a stock enters the list (close inside an active bullish zone, or {NEAR_PCT:g}% or less "
-         f"above its high, and not listed the day before). Entry at the close of that day. Win = a later daily high "
-         f"reaches the target, {TARGET:.0%} above that close. Loss = a later daily low reaches the stop, {STOP:.0%} below "
-         f"the low of the zone, so the size of a loss depends on how far the close was above that low. A gap through a "
-         f"level fills at the open; both in one candle counts as a loss. Timeout = neither within {MAX_SESSIONS} sessions. Win rate = wins / (wins + losses). One trade at a "
+ENTRY_RULES = (f"Two entries: half the money is bought at the high of the zone (entry 1), the other half at the middle of the zone "
+               f"(entry 2), from the session after the signal. An order fills on a day whose low reaches its price; "
+               f"entry 1 waits {MAX_SESSIONS} sessions, entry 2 until the trade ends. Win = a daily high "
+               f"reaches the target, {TARGET:.0%} above the average price paid. Loss = a daily low reaches the stop, {STOP:.0%} below the low of the "
+               f"zone. A gap through a level fills at the open; target and stop in one candle count as a loss; a day that buys below its "
+               f"open cannot win on that day; a first buy day that opens under the stop counts as a loss from the two order prices. Timeout = neither within {MAX_SESSIONS} sessions after entry 1. Not bought = no low reached the "
+               f"zone's high within {MAX_SESSIONS} sessions: not in the win rate. Win rate = wins / (wins + losses). Returns are on the full "
+               "planned money, so a win with entry 1 only earns half. ")
+RULES = (f"A signal is the day a stock enters the list (close inside an active bullish zone, or {NEAR_PCT:g}% or less "
+         f"above its high, and not listed the day before). {ENTRY_RULES}One trade at a "
          "time per stock and list; a stock that came into the list during its trade and is still listed when the "
-         "trade ends starts the next one that day. Replayed without hindsight on the current stock list, so stocks that were dropped "
-         "are missing. Daily in Weekly has trades of its own: a trade starts the day a stock enters that list ("
+         "trade ends gives the next signal that day. Replayed without hindsight on the current stock list, so stocks that were dropped "
+         "are missing. Daily in Weekly has trades of its own: its signal is the day a stock enters that list ("
          f"{MIN_OVERLAP:.0%} or more of the daily zone inside an active weekly SPV or PV zone, and the close near the daily zone or near that "
-         "weekly zone), with the weekly bars built from the days up to that day only; the stop is under the daily zone. No costs or slippage. Past results, not a forecast; not investment advice.")
+         "weekly zone), with the weekly bars built from the days up to that day only; the entries and the stop are those of the daily zone. "
+         "No costs or slippage. Past results, not a forecast; not investment advice.")
 
 
 def results(path: Path) -> dict[str, Any]:
@@ -349,8 +353,8 @@ def main(arguments: list[str] | None = None) -> int:
     trades = add_trade_flags(merge_trades(saved, fresh, starts), frames)
     write_trades(trades, settings.mri_zone_trades_path)
     for row in summarize(trades, (*KINDS, *NESTED_KINDS)):
-        logger.info("%s: %d trades, %d wins, %d losses, %d timeouts, %d open, win rate %s%%, avg return %s%%",
-                    row["kind"], row["trades"], row["wins"], row["losses"], row["timeouts"], row["open"],
+        logger.info("%s: %d trades, %d wins, %d losses, %d timeouts, %d open, %d not bought, win rate %s%%, avg return %s%%",
+                    row["kind"], row["trades"], row["wins"], row["losses"], row["timeouts"], row["open"], row["unfilled"],
                     row["win_rate"], row["avg_return"])
     return 0
 
