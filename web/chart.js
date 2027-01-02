@@ -3,6 +3,7 @@
 import { el, formatBarTime, formatDate, formatPercent, formatPrice, isNumber, signClass, statusKind } from "./format.js";
 import { drawFakePlot, fakePlotFuture, fakePlotLayout, fakePlotPrices, shownPlot, zoneNameFits } from "./fakeplot.js";
 import { linePoints } from "./futureline.js";
+import { drawProfiles, profileSlots } from "./volumeprofile.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const HEIGHT = 320;   // default chart height; the full view passes its own
@@ -11,6 +12,7 @@ export const PLOT_MARGIN = MARGIN;   // where the plot sits inside the chart, fo
 const Y_TICKS = 4;            // price lines of the default height; a taller chart (full view) gets more
 const Y_TICK_SPACING = 80;    // px of plot height per price line
 const X_TICKS = 5;
+const X_TICK_WIDTH = 48;       // px one date needs: bars squeezed beside a volume profile get fewer dates
 const LABEL_HALF_WIDTH = 44;   // keeps the "Entry 1,234.50" label inside the plot
 const LABEL_CHAR_WIDTH = 6.4;  // approximate width of one 11px bold character
 const CANDLE_MAX_WIDTH = 14;
@@ -92,7 +94,7 @@ function drawAxes(root, bars, scales, width) {
   }
   const baseline = scales.height - MARGIN.bottom;
   root.append(svg("line", { x1: MARGIN.left, x2: width - MARGIN.right, y1: baseline, y2: baseline }, "stroke: var(--axis); stroke-width: 1"));
-  const count = Math.min(X_TICKS, bars.length);
+  const count = Math.min(X_TICKS, bars.length, Math.max(2, Math.floor((bars.length * scales.slot) / X_TICK_WIDTH)));
   for (let i = 0; i < count; i += 1) {
     const index = count === 1 ? 0 : Math.round((i / (count - 1)) * (bars.length - 1));
     const anchor = i === 0 ? "start" : i === count - 1 ? "end" : "middle";
@@ -381,9 +383,11 @@ function addHover(container, root, bars, scales, width, candles) {
  *                pct_change: number|null, valid: boolean|null, entry_status: string}>} history
  * @param {"candles"|"line"} mode  candles fall back to the line when open/high/low are missing
  * @param {number} [height]  chart height in px (default 320); the full view passes the room it has
- * @param {{future?: number, zones?: object[], futureLine?: number[], fakePlot?: object|null}} [extras]  future: sessions the channel lines are drawn on
+ * @param {{future?: number, zones?: object[], futureLine?: number[], fakePlot?: object|null, profiles?: object[], kind?: string, dataNote?: string}} [extras]  future: sessions the channel lines are drawn on
  *   after the latest bar (only when that bar is in the channel); zones: the SPV / PV zones (chart_zones);
  *   futureLine: values of the future line on the sessions after the latest bar (its past ones are bar.future_line);
+ *   profiles: volume profiles (stock_entry/volume_profile.py), drawn in empty room kept right of the latest bar;
+ *   kind: what the chart is, for screen readers (default "Daily candlestick chart"); dataNote: where they find the numbers;
  *   fakePlot: the calculation behind the Fake marks (stock_entry/fake_plot.py), drawn when its crossover is not after the bars shown
  * @returns {"candles"|"line"|null} the mode actually drawn, or null when there are too few bars
  */
@@ -401,12 +405,12 @@ export function renderChart(container, history, mode = "candles", height = HEIGH
   const futureLine = linePoints(bars, extras.futureLine || []);
   const fakePlot = candles ? shownPlot(bars, extras.fakePlot || null) : null;
   const scales = buildScales(bars, width, candles, height,
-    Math.max(channelAhead, (extras.futureLine || []).length, fakePlotFuture(fakePlot, bars.length, width - MARGIN.left - MARGIN.right)),
+    Math.max(profileSlots(extras.profiles, bars.length), channelAhead, (extras.futureLine || []).length, fakePlotFuture(fakePlot, bars.length, width - MARGIN.left - MARGIN.right)),
     [...[...futureLine.past, ...futureLine.ahead].map(([, value]) => value), ...fakePlotPrices(fakePlot)]);
-  const kind = candles ? "Daily candlestick chart" : "Closing price";
+  const kind = candles ? extras.kind || "Daily candlestick chart" : "Closing price";
   const root = svg("svg", {
     viewBox: `0 0 ${width} ${height}`, height, role: "img",
-    "aria-label": `${kind} from ${formatDate(bars[0].Date, true)} to ${formatDate(bars[bars.length - 1].Date, true)} ${SHOW_CYCLE_MARKS ? " with breakout, wait and entry marks" : ""}. The same data is in the table below.`,
+    "aria-label": `${kind} from ${formatDate(bars[0].Date, true)} to ${formatDate(bars[bars.length - 1].Date, true)} ${SHOW_CYCLE_MARKS ? " with breakout, wait and entry marks" : ""}. ${extras.dataNote || "The same data is in the table below."}`,
   });
   drawMoon(root, bars, scales, candles);   // behind everything else
   drawAxes(root, bars, scales, width);
@@ -423,5 +427,6 @@ export function renderChart(container, history, mode = "candles", height = HEIGH
     { left: MARGIN.left, right: MARGIN.left + scales.plotWidth, top: MARGIN.top, bottom: MARGIN.top + scales.plotHeight }));
   container.append(root);
   addHover(container, root, bars, scales, width, candles);
+  drawProfiles(root, svg, extras.profiles, scales, bars.length, MARGIN.left);   // last: its rows answer the pointer themselves
   return candles ? "candles" : "line";
 }

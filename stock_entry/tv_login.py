@@ -59,6 +59,12 @@ class TradingViewLogin:
             feed = self._feed
         return feed(symbols) if feed is not None else {}
 
+    def hourly(self, symbol: str, n_bars: int) -> pd.DataFrame | None:
+        """1-hour bars of one symbol through the current login; None when there is none or nothing came back."""
+        with self._lock:
+            feed = self._feed
+        return feed.fetch_hourly(symbol, n_bars) if feed is not None else None
+
     def sign_in(self, username: Any, password: Any) -> dict[str, Any]:
         """Sign in now; on success every later scan and stock detail uses this login."""
         username, password = _clean(username, password)

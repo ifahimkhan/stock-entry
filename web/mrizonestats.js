@@ -6,11 +6,12 @@ export const ALL_LISTED = "All listed stocks";
 export const BEFORE_PB = "Before the P/B filter";
 const CAPS = ["Large", "Mid", "Small"];
 const PERCENT = 100;
+const NESTED = "DW ";   // same text as NESTED in stock_entry/mri_zone_backtest.py
 
-/** The trades of one list ("Any" = the All tab, "SPV", "PV"), each with its stock's cap. `inWeekly`: only
- *  those whose daily zone lay inside an active weekly zone on the day of the signal (the Daily in Weekly tab). */
+/** The trades of one list ("Any" = the All tab, "SPV", "PV"), each with its stock's cap. `inWeekly`: those
+ *  of the Daily in Weekly tab, which are replayed apart from the daily ones and saved as "DW Any", "DW SPV", "DW PV". */
 export const tradesOf = (results, kind, capOf, inWeekly = false) => results.trades
-  .filter((trade) => trade.kind === kind && (!inWeekly || trade.in_weekly === true))
+  .filter((trade) => trade.kind === `${inWeekly ? NESTED : ""}${kind}`)
   .map((trade) => ({ ...trade, cap: capOf(trade.ticker) }));
 
 /** Summary rows. `trades`: the ones the list would have shown; `unfiltered`: every trade of the list. */

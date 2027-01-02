@@ -2,7 +2,10 @@
 
 A signal is the day a stock enters a list: its close is inside an active bullish zone, or above the zone's
 high by NEAR_PCT or less (stock_entry/mri_zones.py), and it was not listed the day before. Three lists are
-replayed, as on the page: "SPV", "PV" and "Any" (the "All" tab: near either kind).
+replayed, as on the page: "SPV", "PV" and "Any" (the "All" tab: near either kind). The Daily in Weekly tab has
+three lists of its own, "DW Any", "DW SPV" and "DW PV" (stock_entry/nested_zones.py): the daily zone sits in an
+active weekly zone and the close is near either of them. Their trades are replayed apart from the daily lists,
+with the same rules and the stop under the daily zone, because a stock can enter them on another day.
 
 The zone marks do not repaint (a mark is written on the bar that confirms it and never changes with later
 bars), so one analysis of all bars gives what each past day saw. A zone is active on a day while no day
@@ -24,14 +27,16 @@ Run `python -m stock_entry.mri_zone_backtest` to replay every stock of the daily
 from __future__ import annotations
 
 import logging
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pandas as pd
 
-from stock_entry.mri_zones import (ABOVE, EMA_DAYS, INSIDE, LABEL_OF, NEAR_PCT, PERCENT, PV, SPV, safe_weekly_zone_fields,
-                                   weekly_zone_around)
+from stock_entry.mri_zones import ABOVE, EMA_DAYS, INSIDE, LABEL_OF, NEAR_PCT, PERCENT, PREFIX_OF, PV, SPV
+from stock_entry.nested_zones import MIN_OVERLAP, nested_zone
+from stock_entry.weekly_zone_days import weekly_zones_by_day
 from stock_entry.zone_backtest import FINISHED, MAX_SESSIONS, WARMUP_BARS
 from stock_entry.zone_flags import FLAG_COLUMNS, add_trade_flags
 
@@ -40,12 +45,16 @@ logger = logging.getLogger(__name__)
 ANY = "Any"                       # the "All" tab: near an SPV or a PV zone
 KINDS = (ANY, SPV, PV)
 KINDS_OF = {ANY: (SPV, PV), SPV: (SPV,), PV: (PV,)}
+NESTED = "DW "                    # in front of the kind: the lists of the Daily in Weekly tab (also in web/mrizonestats.js)
+NESTED_KINDS = {f"{NESTED}{kind}": kinds for kind, kinds in KINDS_OF.items()}
 TARGET = 0.03                     # win: a daily high this far above the close of the signal day
 STOP = 0.02                       # loss: a daily low this far below the low of the zone
 PRICE_DECIMALS = 2
+CHUNK = 10                        # stocks handed to a worker process at a time
 OUTCOME_KEYS = ("entry_at", "entry", "target", "stop", "outcome", "exit_at", "exit", "return_pct", "sessions")
-# The "Daily in Weekly" tab: was the daily zone inside an active weekly zone on the signal day, and which one.
-# Columns added later: a trades file without them is read with these values (None = not known).
+# Trades of the Daily in Weekly lists: the weekly zone the daily one sat in on the signal day; None for the others.
+# Columns added later: a trades file without them is read with these values. (In files from before the lists had
+# trades of their own, in_weekly marks the daily trades whose zone lay wholly inside a weekly one.)
 WEEKLY_COLUMNS = {"in_weekly": None, "weekly_kind": None, "weekly_high": None, "weekly_low": None}
 TRADE_COLUMNS = ["kind", "ticker", "signal_at", "zone_kind", "zone_at", "zone_high", "zone_low", "position",
                  "distance_pct", "zone_above_ema", *OUTCOME_KEYS, *WEEKLY_COLUMNS, *FLAG_COLUMNS]
@@ -68,8 +77,8 @@ def _zones(frame: pd.DataFrame, kind: str) -> list[dict[str, Any]]:
     return zones
 
 
-def _nearest_by_day(frame: pd.DataFrame, kinds: tuple[str, ...]) -> list[dict[str, Any] | None]:
-    """For each day, the zone the list shows: the nearest active zone of `kinds` within NEAR_PCT of the
+def _nearest_by_day(frame: pd.DataFrame, kinds: tuple[str, ...], limit: float = NEAR_PCT) -> list[dict[str, Any] | None]:
+    """For each day, the zone the list shows: the nearest active zone of `kinds` within `limit` % of the
     close, with its distance; None on a day the stock is not listed. As near: the newer zone of a kind,
     and PV before SPV, as the live list picks (mri_zones.zone_fields)."""
     close = frame["Close"].to_numpy(dtype=float)
@@ -81,7 +90,7 @@ def _nearest_by_day(frame: pd.DataFrame, kinds: tuple[str, ...]) -> list[dict[st
                     continue
                 distance = max(0.0, (close[day] - zone["high"]) / close[day] * PERCENT)
                 held = best[day]
-                if distance <= NEAR_PCT and (held is None or distance < held["distance"] or (
+                if distance <= limit and (held is None or distance < held["distance"] or (
                         distance == held["distance"] and (held["kind"] != kind or zone["at"] > held["at"]))):
                     best[day] = {**zone, "distance": distance}
     return best
@@ -130,81 +139,111 @@ def first_signal_day(frame: pd.DataFrame, warmup: int = WARMUP_BARS) -> pd.Times
     return pd.Timestamp(clean["Date"].iloc[warmup]) if len(clean) > warmup else None
 
 
-def stock_trades(ticker: str, frame: pd.DataFrame, warmup: int = WARMUP_BARS) -> list[dict[str, Any]]:
-    """The scored trades of one stock. `frame`: its analysed daily bars (Date, Open, High, Low, Close and
-    the mri_ columns), oldest first."""
-    clean = _priced(frame)
-    if len(clean) <= warmup:
-        return []
-    dates = pd.to_datetime(clean["Date"]).reset_index(drop=True)
-    close = clean["Close"].astype(float)
-    average = close.ewm(span=EMA_DAYS, adjust=False).mean().to_numpy()
+def _list_trades(ticker: str, kind: str, clean: pd.DataFrame, listed: list[dict[str, Any] | None], average: np.ndarray,
+                 warmup: int) -> list[dict[str, Any]]:
+    """The scored trades of one list. `listed`: per bar of `clean` the zone the list shows, None on a day the
+    stock is not in it; `average`: the long EMA of the close."""
+    close, dates = clean["Close"].astype(float), pd.to_datetime(clean["Date"])
     trades = []
-    weekly_of: dict[int, dict[str, Any]] = {}                # per signal day: the weekly zones that day saw
-
-    def weekly_columns(day: int, zone: dict[str, Any]) -> dict[str, Any]:
-        """Without hindsight: the weekly bars are built from the days up to the signal day only, the
-        running week as far as it had got, as the live list does."""
-        if day not in weekly_of:
-            weekly_of[day] = safe_weekly_zone_fields(clean.iloc[:day + 1])
-        around = weekly_zone_around(zone["low"], zone["high"], weekly_of[day])
-        return {"in_weekly": around is not None, "weekly_kind": around["kind"] if around else None,
-                "weekly_high": around["high"] if around else None, "weekly_low": around["low"] if around else None}
-
-    for kind in KINDS:
-        listed = _nearest_by_day(clean, KINDS_OF[kind])
-        busy_until = -1                                      # position of the running trade's exit bar
-        waiting = False                                      # came into the list during a trade, still listed
-        for day in range(warmup, len(clean)):
-            zone = listed[day]
-            if zone is None:
-                waiting = False
-                continue
-            entered = listed[day - 1] is None
-            if day < busy_until:                             # a signal on the exit day enters after the exit
-                waiting = waiting or entered
-                continue
-            if not (entered or waiting):
-                continue
+    busy_until = -1                                          # position of the running trade's exit bar
+    waiting = False                                          # came into the list during a trade, still listed
+    for day in range(warmup, len(clean)):
+        zone = listed[day]
+        if zone is None:
             waiting = False
-            outcome = score(clean, day, zone["low"])
-            trades.append({
-                "kind": kind, "ticker": ticker, "signal_at": dates[day], "zone_kind": zone["kind"],
-                "zone_at": dates[zone["candle"]], "zone_high": round(zone["high"], PRICE_DECIMALS),
-                "zone_low": round(zone["low"], PRICE_DECIMALS),
-                "position": INSIDE if close.iloc[day] <= zone["high"] else ABOVE,
-                "distance_pct": round(zone["distance"], PRICE_DECIMALS),
-                # as the page's checkbox: the zone's low is above the 200-day EMA of the signal day
-                "zone_above_ema": bool(zone["low"] > average[day]) if day + 1 >= EMA_DAYS else None,
-                **{key: outcome[key] for key in OUTCOME_KEYS}, **weekly_columns(day, zone)})
-            # a trade still open blocks the rest of the bars; a finished one frees the stock after its exit
-            busy_until = len(clean) if outcome["outcome"] not in FINISHED else day + outcome["sessions"]
+            continue
+        entered = listed[day - 1] is None
+        if day < busy_until:                                 # a signal on the exit day enters after the exit
+            waiting = waiting or entered
+            continue
+        if not (entered or waiting):
+            continue
+        waiting = False
+        outcome = score(clean, day, zone["low"])
+        trades.append({
+            "kind": kind, "ticker": ticker, "signal_at": dates.iloc[day], "zone_kind": zone["kind"],
+            "zone_at": dates.iloc[zone["candle"]], "zone_high": round(zone["high"], PRICE_DECIMALS),
+            "zone_low": round(zone["low"], PRICE_DECIMALS),
+            "position": INSIDE if close.iloc[day] <= zone["high"] else ABOVE,
+            "distance_pct": round(zone["distance"], PRICE_DECIMALS),
+            # as the page's checkbox: the zone's low is above the 200-day EMA of the signal day
+            "zone_above_ema": bool(zone["low"] > average[day]) if day + 1 >= EMA_DAYS else None,
+            **{key: outcome[key] for key in OUTCOME_KEYS}, **WEEKLY_COLUMNS, **zone.get("weekly", {})})
+        # a trade still open blocks the rest of the bars; a finished one frees the stock after its exit
+        busy_until = len(clean) if outcome["outcome"] not in FINISHED else day + outcome["sessions"]
     return trades
 
 
-def replay(frames: dict[str, pd.DataFrame]) -> tuple[pd.DataFrame, dict[str, pd.Timestamp]]:
+def _nested_by_day(clean: pd.DataFrame) -> dict[str, list[dict[str, Any] | None]]:
+    """Per Daily in Weekly list, for each day the daily zone it shows (nested_zones.nested_zone), with the
+    weekly zone it sits in as the WEEKLY_COLUMNS of a trade."""
+    daily = {kind: _nearest_by_day(clean, (kind,), limit=float("inf")) for kind in (SPV, PV)}
+    if not any(zone for zones in daily.values() for zone in zones):
+        return {name: [None] * len(clean) for name in NESTED_KINDS}
+    listed: dict[str, list[dict[str, Any] | None]] = {name: [] for name in NESTED_KINDS}
+    for day, weekly in enumerate(weekly_zones_by_day(clean)):
+        zones = {kind: daily[kind][day] for kind in (SPV, PV) if daily[kind][day] is not None}
+        # the numbers as the scan saves them: rounded
+        fields = {**weekly, **{f"{PREFIX_OF[kind]}_{key}": round(zone[name], PRICE_DECIMALS) for kind, zone in zones.items()
+                               for key, name in (("low", "low"), ("high", "high"), ("distance_pct", "distance"))}}
+        for name, kinds in NESTED_KINDS.items():
+            found = nested_zone(fields, kinds)
+            around = found["around"] if found else None
+            listed[name].append({**zones[found["kind"]], "weekly": {
+                "in_weekly": True, "weekly_kind": around["kind"], "weekly_high": around["high"],
+                "weekly_low": around["low"]}} if found else None)
+    return listed
+
+
+def _safe_nested_by_day(ticker: str, clean: pd.DataFrame) -> dict[str, list[dict[str, Any] | None]]:
+    """_nested_by_day, or no lists on any failure: a weekly problem never costs the stock its daily trades."""
+    try:
+        return _nested_by_day(clean)
+    except Exception:
+        logger.exception("Daily in Weekly replay failed for %s", ticker)
+        return {}
+
+
+def stock_trades(ticker: str, frame: pd.DataFrame, warmup: int = WARMUP_BARS) -> list[dict[str, Any]]:
+    """The scored trades of one stock, of the daily lists and of the Daily in Weekly ones. `frame`: its analysed
+    daily bars (Date, Open, High, Low, Close and the mri_ columns), oldest first."""
+    clean = _priced(frame)
+    if len(clean) <= warmup:
+        return []
+    average = clean["Close"].astype(float).ewm(span=EMA_DAYS, adjust=False).mean().to_numpy()
+    lists = {**{kind: _nearest_by_day(clean, KINDS_OF[kind]) for kind in KINDS}, **_safe_nested_by_day(ticker, clean)}
+    return [trade for kind, listed in lists.items() for trade in _list_trades(ticker, kind, clean, listed, average, warmup)]
+
+
+def _replay_stock(item: tuple[str, pd.DataFrame]) -> tuple[str, pd.Timestamp | None, list[dict[str, Any]]]:
+    """(ticker, first day it could give a signal for, its trades); no day when it has too few bars or failed.
+    Top level, so that a worker process can run it."""
+    from stock_entry.analysis import analyze   # here, not at the top: analysis imports mri_zones
+
+    ticker, bars = item
+    try:
+        analysed = analyze(bars.sort_values("Date"))
+        start = first_signal_day(analysed)
+        return ticker, start, stock_trades(ticker, analysed) if start is not None else []
+    except Exception:  # one bad stock must not stop the replay: its saved trades are kept as they are
+        logger.exception("PV / SPV zone replay failed for %s", ticker)
+        return ticker, None, []
+
+
+def replay(frames: dict[str, pd.DataFrame], workers: int = 1) -> tuple[pd.DataFrame, dict[str, pd.Timestamp]]:
     """(trades of every stock, per replayed stock the first day it could give a signal for).
     `frames`: daily bars per ticker as the daily store keeps them. The first days come from the analysed
     bars the trades are found on (the analysis drops filler bars), so that merge_trades keeps exactly the
-    saved trades this replay could not see."""
-    from stock_entry.analysis import analyze   # here, not at the top: analysis imports mri_zones
-
-    rows: list[dict[str, Any]] = []
-    starts: dict[str, pd.Timestamp] = {}
-    for ticker in sorted(frames):
-        bars = frames[ticker]
-        if bars is None or len(bars) <= WARMUP_BARS:
-            continue
-        try:
-            analysed = analyze(bars.sort_values("Date"))
-            start = first_signal_day(analysed)
-            if start is None:
-                continue
-            rows += stock_trades(ticker, analysed)
-            starts[ticker] = start
-        except Exception:  # one bad stock must not stop the replay: its saved trades are kept as they are
-            logger.exception("PV / SPV zone replay failed for %s", ticker)
-    return pd.DataFrame(rows, columns=TRADE_COLUMNS), starts
+    saved trades this replay could not see. `workers`: processes to spread the stocks over."""
+    items = [(ticker, frames[ticker]) for ticker in sorted(frames)
+             if frames[ticker] is not None and len(frames[ticker]) > WARMUP_BARS]
+    if workers > 1:
+        with ProcessPoolExecutor(workers) as pool:
+            done = list(pool.map(_replay_stock, items, chunksize=CHUNK))
+    else:
+        done = [_replay_stock(item) for item in items]
+    rows = [trade for _, _, trades in done for trade in trades]
+    return pd.DataFrame(rows, columns=TRADE_COLUMNS), {ticker: start for ticker, start, _ in done if start is not None}
 
 
 def merge_trades(saved: pd.DataFrame, fresh: pd.DataFrame, starts: dict[str, pd.Timestamp]) -> pd.DataFrame:
@@ -241,10 +280,10 @@ def write_trades(trades: pd.DataFrame, path: Path) -> None:
     temp.replace(path)
 
 
-def summarize(trades: pd.DataFrame) -> list[dict[str, Any]]:
+def summarize(trades: pd.DataFrame, kinds: tuple[str, ...] = KINDS) -> list[dict[str, Any]]:
     """Per list: finished trades, wins, losses, timeouts, open, win % (wins / (wins + losses)), avg return."""
     out = []
-    for kind in KINDS:
+    for kind in kinds:
         part = trades[trades["kind"] == kind]
         counts = part["outcome"].value_counts()
         wins, losses = int(counts.get("win", 0)), int(counts.get("loss", 0))
@@ -263,8 +302,9 @@ RULES = (f"A trade starts the day a stock enters the list (close inside an activ
          f"level fills at the open; both in one candle counts as a loss. Timeout = neither within {MAX_SESSIONS} sessions. Win rate = wins / (wins + losses). One trade at a "
          "time per stock and list; a stock that came into the list during its trade and is still listed when the "
          "trade ends starts the next one that day. Replayed without hindsight on the current stock list, so stocks that were dropped "
-         "are missing. Daily in Weekly: only the trades whose daily zone lay inside an active weekly SPV or PV zone on the "
-         "day of the signal, with the weekly bars built from the days up to that day only. No costs or slippage. Past results, not a forecast; not investment advice.")
+         "are missing. Daily in Weekly has trades of its own: a trade starts the day a stock enters that list ("
+         f"{MIN_OVERLAP:.0%} or more of the daily zone inside an active weekly SPV or PV zone, and the close near the daily zone or near that "
+         "weekly zone), with the weekly bars built from the days up to that day only; the stop is under the daily zone. No costs or slippage. Past results, not a forecast; not investment advice.")
 
 
 def results(path: Path) -> dict[str, Any]:
@@ -287,7 +327,7 @@ def results(path: Path) -> dict[str, Any]:
 
 
 def main(arguments: list[str] | None = None) -> int:
-    """python -m stock_entry.mri_zone_backtest [--rebuild]"""
+    """python -m stock_entry.mri_zone_backtest [--rebuild] [--workers N]"""
     import argparse
 
     from stock_entry.config import Settings
@@ -296,6 +336,7 @@ def main(arguments: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Replay the Near PV / SPV Zone lists and save their trades.")
     parser.add_argument("--rebuild", action="store_true",
                         help="drop the saved trades and keep only what the stored bars give: after a change of the rules")
+    parser.add_argument("--workers", type=int, default=1, help="processes to spread the stocks over")
     options = parser.parse_args(arguments)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     settings = Settings()
@@ -303,11 +344,11 @@ def main(arguments: list[str] | None = None) -> int:
     if not frames:
         logger.error("No daily bars in %s: run the scan first", settings.daily_bars_path)
         return 1
-    fresh, starts = replay(frames)
+    fresh, starts = replay(frames, options.workers)
     saved = pd.DataFrame(columns=TRADE_COLUMNS) if options.rebuild else read_trades(settings.mri_zone_trades_path)
     trades = add_trade_flags(merge_trades(saved, fresh, starts), frames)
     write_trades(trades, settings.mri_zone_trades_path)
-    for row in summarize(trades):
+    for row in summarize(trades, (*KINDS, *NESTED_KINDS)):
         logger.info("%s: %d trades, %d wins, %d losses, %d timeouts, %d open, win rate %s%%, avg return %s%%",
                     row["kind"], row["trades"], row["wins"], row["losses"], row["timeouts"], row["open"],
                     row["win_rate"], row["avg_return"])

@@ -26,6 +26,7 @@ from stock_entry.ml.store import read_predictions
 from stock_entry.desc_channel_backtest import results as desc_channel_results
 from stock_entry.mri_zone_backtest import results as mri_zone_results
 from stock_entry.mri_zone_weekly_backtest import results as mri_zone_weekly_results
+from stock_entry.volume_profile import DEFAULT_RANGE, FetchHourly, VolumeProfileError
 from stock_entry.zone_backtest import results as zone_results
 from stock_entry.zone_news import NewsError, read_news, refresh_if_old
 
@@ -44,9 +45,10 @@ def _fail(message: str, status: int) -> tuple[Response, int]:
 
 
 def create_app(settings: Settings, fetch: Fetch | None = None,
-               fetch_fundamentals: FetchOne | None = None, tv_login: TradingViewLogin | None = None) -> Flask:
+               fetch_fundamentals: FetchOne | None = None, tv_login: TradingViewLogin | None = None,
+               hourly_fetch: FetchHourly | None = None) -> Flask:
     """Build the app. `fetch` (symbols -> {symbol: bars}) and `fetch_fundamentals` can be replaced in tests."""
-    services = build_services(settings, fetch, fetch_fundamentals, tv_login=tv_login)
+    services = build_services(settings, fetch, fetch_fundamentals, tv_login=tv_login, hourly_fetch=hourly_fetch)
     store, scanner, history, fundamentals = services.store, services.scanner, services.history, services.fundamentals
     load_universe, known_ticker = services.load_universe, services.known_ticker
 
@@ -261,6 +263,18 @@ def create_app(settings: Settings, fetch: Fetch | None = None,
             return _fail("Could not reach Yahoo Finance. Check the internet connection and try again.", 502)
         except (RrgError, BreadthError) as exc:
             logger.error("Sector stocks graph: %s", exc)
+            return _fail(str(exc), 502)
+
+    @app.get("/api/volume-profile")
+    def get_volume_profile() -> tuple[Response, int]:
+        """Hourly Nifty futures bars with their volume profile (?range=1M|2M|3M|6M&split=2026-11-04)."""
+        try:
+            return _ok(services.volume_profile.get(request.args.get("range") or DEFAULT_RANGE,
+                                                   request.args.get("split") or None))
+        except ValueError as exc:
+            return _fail(f"{exc}.", 400)
+        except VolumeProfileError as exc:
+            logger.error("Nifty volume profile: %s", exc)
             return _fail(str(exc), 502)
 
     @app.get("/api/sector-breadth")

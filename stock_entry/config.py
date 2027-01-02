@@ -65,6 +65,8 @@ class Settings:
     # Sector rotation graph (stock_entry.rrg): index prices from Yahoo, weekly closes of this much history
     rrg_period: str = "2y"
     rrg_cache_seconds: int = 3600
+    # Nifty hourly chart with Volume Profile (stock_entry.volume_profile): the running hour moves, so minutes only
+    volume_profile_cache_seconds: int = 300
     # Sector breadth (stock_entry.sector_breadth): members of the NSE sector indices, from the NSE's lists
     sector_members_path: Path = PROJECT_ROOT / "data" / "sector_members.csv"
     sector_caps_path: Path = PROJECT_ROOT / "data" / "sector_caps.json"   # market cap of the sector member stocks

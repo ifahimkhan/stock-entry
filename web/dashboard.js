@@ -138,7 +138,7 @@ function moverList(heading, stocks, onOpenStock) {
  * @param {{ rows: object[]|null, lists: Array<{ id: string, name: string, count: number }>, dataDate: string|null,
  *           scanId: string, loading: boolean, scope: string, extra: HTMLElement|null, onOpenList: (id: string) => void,
  *           onOpenStock: (ticker: string, opener: HTMLElement) => void }} data
- *        extra is a card built elsewhere (the sector rotation graph): the same node is put back on every redraw, so it keeps its state;
+ *        extra holds the cards built elsewhere (the Nifty volume profile, the sector rotation graph): the same node is put back on every redraw, so it keeps its state;
  *        rows is null while there is no scan; scanId changes with every scan (same day included); scope names a filter in force, e.g. "Large cap only"
  */
 export function renderDashboard(container, { rows, lists, dataDate, scanId, loading, scope, extra, onOpenList, onOpenStock }) {

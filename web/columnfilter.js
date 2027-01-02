@@ -1,6 +1,7 @@
 // Excel-like column filters of a table: which values a column has, and which rows its filter keeps.
 // A filter is { picked: string[] | null, from: number|string|null, to: number|string|null }: the ticked values
 // (null = every one) and, for numbers and dates, a range. columnfiltermenu.js draws the menu.
+// A filter a list opens with (`defaultColumnFilters` of the list) also has a `label`, the text of its pill.
 
 import { flagTone, formatDate, isNumber } from "./format.js";
 
@@ -60,11 +61,20 @@ export function filterRows(rows, columns, filters, except = null) {
   return used.length ? rows.filter((row) => used.every((column) => keeps(column, filters[column.key], row))) : rows;
 }
 
+/** The filters in force: the chosen ones, or those the list opens with while none was chosen. With a cap picked in the
+ *  Filters panel, a cap filter the list opens with steps aside: together they could hide every stock. */
+export function activeColumnFilters(chosen, defaults, capPicked) {
+  const filters = chosen || defaults || {};
+  const { cap_category: cap, ...others } = filters;
+  return capPicked && cap && cap.label ? others : filters;
+}
+
 /** The filters in use as pills: [{key, label}]. */
 export function filterLabels(columns, filters) {
   const shown = (column, value) => (rangeKind(column) === "date" ? formatDate(value, true) : String(value));
   return columns.filter((column) => filters[column.key]).map((column) => {
-    const { picked, from, to } = filters[column.key];
+    const { picked, from, to, label } = filters[column.key];
+    if (label) return { key: column.key, label: `${column.label}: ${label}` };
     const range = from !== null && to !== null ? `${shown(column, from)} to ${shown(column, to)}`
       : from !== null ? `from ${shown(column, from)}` : to !== null ? `up to ${shown(column, to)}` : "";
     const values = picked ? (picked.length === 1 ? picked[0] : `${picked.length} values`) : "";

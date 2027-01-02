@@ -46,31 +46,9 @@ def test_the_scan_rows_get_daily_and_weekly_zone_fields() -> None:
     assert updated["rows"][1]["wk_zone_near"] is False
 
 
-def test_the_weekly_zone_around_a_daily_zone() -> None:
-    from stock_entry.mri_zones import weekly_zone_around
-
-    weekly = {"wk_spv_near_low": 95.0, "wk_spv_near_high": 110.0, "wk_spv_near_date": "2026-04-02",
-              "wk_pv_near_low": 99.0, "wk_pv_near_high": 104.0, "wk_pv_near_date": "2026-11-13"}
-    assert weekly_zone_around(100.0, 104.0, weekly) == {"kind": "PV", "low": 99.0, "high": 104.0, "date": "2026-11-13"}   # the narrower
-    assert weekly_zone_around(98.0, 104.0, weekly)["kind"] == "SPV"
-    assert weekly_zone_around(100.0, 111.0, weekly) is None and weekly_zone_around(94.0, 100.0, weekly) is None
-    assert weekly_zone_around(100.0, 104.0, empty_weekly_zones()) is None
-    assert weekly_zone_around(None, 104.0, weekly) is None
-
-
-def test_a_trade_says_whether_its_daily_zone_was_inside_a_weekly_zone_without_hindsight(tmp_path) -> None:
+def test_a_trades_file_from_before_the_weekly_columns_is_still_read(tmp_path) -> None:
     from stock_entry import mri_zone_backtest as backtest
-    from stock_entry.analysis import analyze
 
-    analysed = analyze(daily(400))
-    trades = backtest.stock_trades("A.NS", analysed, warmup=60)
-    clean = backtest._priced(analysed)
-    for trade in trades:
-        assert trade["in_weekly"] in (True, False) and (trade["weekly_low"] is not None) == trade["in_weekly"]
-        upto = clean[pd.to_datetime(clean["Date"]) <= trade["signal_at"]]      # only the days that day had seen
-        from stock_entry.mri_zones import safe_weekly_zone_fields, weekly_zone_around
-        around = weekly_zone_around(trade["zone_low"], trade["zone_high"], safe_weekly_zone_fields(upto))
-        assert (around is not None) == trade["in_weekly"]
     old = tmp_path / "old.csv"                                                  # a file from before these columns
     frame = pd.DataFrame([{**dict.fromkeys(backtest.TRADE_COLUMNS), "kind": "Any", "ticker": "A.NS", "signal_at": "2026-01-02"}])
     frame.drop(columns=list(backtest.WEEKLY_COLUMNS)).to_csv(old, index=False)

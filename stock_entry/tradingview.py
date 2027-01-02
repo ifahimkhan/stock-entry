@@ -144,6 +144,12 @@ def _two_hour_interval() -> Any:
     return Interval.in_2_hour
 
 
+def _one_hour_interval() -> Any:
+    from tvDatafeed import Interval
+
+    return Interval.in_1_hour
+
+
 class TradingViewFeed:
     """symbols -> {symbol: latest `n_bars` 2-hour bars from TradingView}. Symbols that fail are left out."""
 
@@ -199,10 +205,9 @@ class TradingViewFeed:
             self._local.client = client
         return client
 
-    def _request(self, client: Client, name: str, exchange: str) -> pd.DataFrame | None:
+    def _request(self, client: Client, name: str, exchange: str, interval: Any, n_bars: int) -> pd.DataFrame | None:
         try:
-            return client.get_hist(name, exchange, interval=self._interval or _two_hour_interval(),
-                                   n_bars=self._n_bars)
+            return client.get_hist(name, exchange, interval=interval, n_bars=n_bars)
         finally:
             ws = getattr(client, "ws", None)
             if ws is not None:
@@ -213,17 +218,25 @@ class TradingViewFeed:
 
     def fetch_one(self, symbol: str) -> pd.DataFrame | None:
         """2-hour bars of one stock, or None after `attempts` tries."""
+        return self._fetch(symbol, lambda: self._interval or _two_hour_interval(), self._n_bars)
+
+    def fetch_hourly(self, symbol: str, n_bars: int) -> pd.DataFrame | None:
+        """The latest `n_bars` 1-hour bars of one symbol with the same sign-in, or None after `attempts` tries."""
+        return self._fetch(symbol, _one_hour_interval, n_bars)
+
+    def _fetch(self, symbol: str, interval: Callable[[], Any], n_bars: int) -> pd.DataFrame | None:
+        """`interval` is called inside the try: tvDatafeed is imported there, and may not be installed."""
         name, exchange = tv_symbol(symbol)
         for attempt in range(1, self._attempts + 1):
             try:
-                raw = self._request(self._client(), name, exchange)
+                raw = self._request(self._client(), name, exchange, interval(), n_bars)
                 if raw is not None and not raw.empty:
-                    return to_bars(raw, self.source).tail(self._n_bars).reset_index(drop=True)
+                    return to_bars(raw, self.source).tail(n_bars).reset_index(drop=True)
             except Exception as exc:  # network, odd reply: try again, then leave it to the fallback
                 logger.debug("TradingView %s attempt %d failed: %s", symbol, attempt, exc)
             if attempt < self._attempts:
                 self._wait(RETRY_WAIT_SECONDS)
-        logger.warning("No TradingView 2-hour bars for %s (%s:%s)", symbol, exchange, name)
+        logger.warning("No TradingView bars for %s (%s:%s)", symbol, exchange, name)
         return None
 
     def __call__(self, symbols: list[str]) -> dict[str, pd.DataFrame]:

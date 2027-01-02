@@ -1,7 +1,7 @@
 // Page controller: loads the scan, renders tiles / tabs / table, opens the single-stock panel.
 
 import {
-  POLL_MS, getDescChannelResults, getEmaRibbonResults, getMriZoneResults, getMriZoneWeeklyResults, getRrg, getRrgStocks, getScan, getSectorBreadth, getScanStatus, getStock, getStockNews, getTickers, getZoneNews, getZoneResults, refreshZoneNews,
+  POLL_MS, getDescChannelResults, getEmaRibbonResults, getMriZoneResults, getMriZoneWeeklyResults, getRrg, getRrgStocks, getScan, getSectorBreadth, getScanStatus, getStock, getStockNews, getTickers, getZoneNews, getVolumeProfile, getZoneResults, refreshZoneNews,
   getHhHlResults, getHhHlStatus, getMlPredictions, startScan,
 } from "./api.js";
 import { renderCards } from "./cards.js";
@@ -14,6 +14,7 @@ import { renderDashboard } from "./dashboard.js";
 import { renderDetail, renderDetailMessage } from "./detail.js";
 import { createEmaRibbon } from "./emaribbonwinrate.js";
 import { createRrgCard } from "./rrg.js";
+import { createVolumeProfileCard } from "./volumeprofilecard.js";
 import { downloadCsv, exportDate, toCsv } from "./export.js";
 import { NO_FILTER, activeFilters, initFilterPanel, renderActiveFilters, renderFilterGroups } from "./filters.js";
 import { DASH, el, formatDate, formatDateTime, isNumber } from "./format.js";
@@ -30,7 +31,7 @@ import { renderWinRate } from "./winrate.js";
 import { renderMriZoneHeadline, renderMriZoneWinRate } from "./mrizonewinrate.js";
 import { pbOk as mriZonePbOk } from "./mrizones.js";
 import { createZoneNews } from "./zonenews.js";
-import { filterLabels, filterRows } from "./columnfilter.js";
+import { activeColumnFilters, filterLabels, filterRows } from "./columnfilter.js";
 import { openColumnMenu } from "./columnfiltermenu.js";
 import { sweepFields } from "./sweepviews.js";
 
@@ -76,6 +77,8 @@ let pollTimer = null;
 let detailCleanup = null;
 let detailRequest = 0;
 const rrgCard = createRrgCard(getRrg, getSectorBreadth, getRrgStocks);   // sector rotation graph of the dashboard: loaded the first time it shows
+const profileCard = createVolumeProfileCard(getVolumeProfile);   // Nifty hourly chart with its volume profile: loaded likewise
+const dashboardCards = el("div", { class: "dash-wide rrg-stack" }, [profileCard.node, rrgCard.node]);
 let dashboardOpener = null;   // the dashboard button a stock was opened from: the focus returns to it
 
 const setState = (changes) => {
@@ -250,9 +253,10 @@ function renderFilters(view) {
 
 /** Filters of the column headers (lists with `columnFilters`), kept per list while the page is open. */
 const COLUMN_FILTER = "column:";
-const columnFiltersOf = (view) => (view.columnFilters && state.columnFilters[view.id]) || {};
+const columnFiltersOf = (view, capPicked = state.capFilter !== NO_FILTER) => (view.columnFilters
+  ? activeColumnFilters(state.columnFilters[view.id], view.defaultColumnFilters, capPicked) : {});
 function setColumnFilter(view, key, filter) {
-  const { [key]: old, ...others } = columnFiltersOf(view);
+  const { [key]: old, ...others } = columnFiltersOf(view, false);
   setState({ columnFilters: { ...state.columnFilters, [view.id]: filter ? { ...others, [key]: filter } : others } });
 }
 
@@ -273,7 +277,7 @@ function resetFilters() {
   const timeframe = view.tf ? { timeframe: START_TIMEFRAME, viewId: next.id, sort: next.id === view.id ? state.sort : next.sort }
     : next.id !== view.id ? { viewId: next.id, sort: next.sort } : {};
   const toggles = view.toggle ? { ...state.toggles, [view.toggle.id]: false } : state.toggles;
-  setState({ capFilter: NO_FILTER, patternFilter: NO_FILTER, toggles, columnFilters: { ...state.columnFilters, [view.id]: {} }, ...timeframe });
+  setState({ capFilter: NO_FILTER, patternFilter: NO_FILTER, toggles, columnFilters: { ...state.columnFilters, [view.id]: undefined }, ...timeframe });
 }
 
 const SOURCE_NAMES = {
@@ -601,9 +605,10 @@ function renderPage() {
     loading: state.scan === undefined, scanId: state.scan ? state.scan.scanned_at : "",
     rows: state.scan ? capRows(VIEWS.find((view) => view.id === ALL_STOCKS)) : null,   // the stocks of the "All" list
     lists: state.scan ? chipViews().filter((view) => view.id !== ALL_STOCKS).map((view) => ({ id: view.id, name: view.chip, count: capRows(view).length })) : [],
-    dataDate: state.scan ? state.scan.data_date : null, scope, extra: rrgCard.node,
+    dataDate: state.scan ? state.scan.data_date : null, scope, extra: dashboardCards,
     onOpenList: selectView, onOpenStock: openStock,
   });
+  profileCard.show();
   rrgCard.show();
 }
 

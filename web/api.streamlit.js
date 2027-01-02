@@ -75,6 +75,7 @@ export const getHhHlStatus = () => request("hh_hl_status");
 export const getHhHlResults = () => request("hh_hl_results");
 export const getMlPredictions = () => request("ml_predictions");
 export const getRrg = (timeframe = "weekly", formula = "ratio") => request("rrg", { timeframe, formula });
+export const getVolumeProfile = (range = "2M", split = "") => request("volume_profile", { range, split });
 export const getSectorBreadth = () => request("sector_breadth");
 export const getRrgStocks = (sector, timeframe = "weekly", formula = "ratio", against = "sector") => request("rrg_stocks", { sector, timeframe, formula, against });
 

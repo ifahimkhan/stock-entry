@@ -64,7 +64,7 @@ const TRADE_COLUMNS = [
   { key: "sessions", label: "Sessions", type: "int", title: "Sessions held after the entry day" },
 ];
 const WEEKLY_COLUMNS = [
-  { key: "weekly_kind", label: "Weekly zone", type: "text", title: "Kind of the weekly zone the daily zone lay inside that day" },
+  { key: "weekly_kind", label: "Weekly zone", type: "text", title: "Kind of the weekly zone the daily zone sat in that day" },
   { key: "weekly_high", label: "Weekly high", type: "price" },
   { key: "weekly_low", label: "Weekly low", type: "price" },
 ];
@@ -90,7 +90,7 @@ function headline(all, kind, results, trades, inWeekly, weekly) {
 /** Fill `container` with the win rate of the list `kind` ("Any" = the All tab, "SPV", "PV").
  *  `capOf(ticker)` gives "Large" / "Mid" / "Small" / ""; `onOpen(ticker)` opens a stock;
  *  `shownOf(ticker)` is false for a stock the list hides (its P/B filter, by today's P/B).
- *  `inWeekly`: the Daily in Weekly tab, only the trades whose daily zone lay inside a weekly zone.
+ *  `inWeekly`: the Daily in Weekly tab, its own trades, not a part of the daily ones.
  *  `weekly`: `results` are the trades of the weekly zones (the Weekly tab). */
 export function renderMriZoneWinRate(container, results, kind, onOpen, capOf, shownOf = () => true, inWeekly = false, weekly = false, both = null) {
   if (!results) {
@@ -150,7 +150,7 @@ export function renderMriZoneWinRate(container, results, kind, onOpen, capOf, sh
   const note = ` "${ALL_LISTED}" leaves out the stocks the list hides with its P/B filter (by today's P/B and cap, not those of the day);`
     + ` "${BEFORE_PB}" counts every trade. The cap is today's. The "Zone above 200 EMA" rows need 200 days of prices before the day,`
     + " so they cover fewer trades."
-    + (inWeekly ? " Daily in Weekly: only the trades whose daily zone lay inside an active weekly SPV or PV zone on the day of the signal." : "");
+    + (inWeekly ? " This tab: the trades of the Daily in Weekly list. A trade that started near the weekly zone only began further above its stop, so its loss can be larger: look at the break-even win rate too." : "");
   container.replaceChildren(...[
     el("p", { class: "win-rate-head", text: headline(summary[0], kind, results, trades, inWeekly, weekly) }),
     el("div", { class: "table-wrap" }, [table]),

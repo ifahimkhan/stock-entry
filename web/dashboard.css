@@ -153,6 +153,24 @@
 .rrg-method { margin-top: 10px; font-size: 11px; color: var(--muted); }
 .rrg-card .dash-empty + button { margin-top: 4px; }
 
+/* Nifty hourly chart with Volume Profile (volumeprofilecard.js) */
+.dashboard { --vp-after: #14a08a; --vp-before: #387ed1; }
+:root[data-theme="dark"] .dashboard { --vp-after: #2fb8a2; --vp-before: #5a9be6; }
+.chart.vp-chart { min-width: 0; cursor: default; }
+.vp-row { fill: var(--vp-after); fill-opacity: 0.7; shape-rendering: crispEdges; }
+.vp-row.is-before { fill: var(--vp-before); }
+.vp-row:hover { fill-opacity: 1; }
+.vp-poc { stroke: var(--critical); stroke-width: 1.5; pointer-events: none; }
+.vp-poc-tag { fill: var(--down-text); }
+.chart text.vp-poc-label { font-weight: 600; fill: var(--dv-on-fill); }
+:root[data-theme="dark"] .vp-poc-tag { fill: #c2403b; }
+.vp-line-key { flex: none; width: 14px; height: 2px; background: var(--critical); }
+.vp-date { min-height: 34px; padding: 5px 8px; border: 1px solid var(--border); border-radius: var(--radius-s); background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; }
+.vp-swatch { background: var(--vp-after); }
+.vp-swatch.is-before { background: var(--vp-before); }
+.vp-reading { margin: 8px 0 0; font-size: 13px; color: var(--ink); }
+.vp-error { color: var(--down-text); font-size: 12px; }
+
 @media (min-width: 1000px) {
   .rrg-body { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 24px; }
 }

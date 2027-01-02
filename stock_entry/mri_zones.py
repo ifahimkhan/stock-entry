@@ -153,22 +153,6 @@ def weekly_zone_fields(bars: pd.DataFrame) -> dict[str, Any]:
     return {f"{WEEKLY_PREFIX}{key}": value for key, value in fields.items() if "ema200" not in key}
 
 
-def weekly_zone_around(low: float | None, high: float | None, weekly: dict[str, Any]) -> dict[str, Any] | None:
-    """The active weekly zone that the daily zone [low, high] lies inside (its low is not under the weekly
-    low, its high not above the weekly high), or None. `weekly`: the wk_ fields of the day, which carry one
-    weekly zone of each kind, the active one nearest to the price; when both hold the daily zone, the
-    narrower one is given. The same rule as weeklyZoneAround of web/mrizones.js."""
-    if low is None or high is None or pd.isna(low) or pd.isna(high):
-        return None
-    around = []
-    for kind in (SPV, PV):
-        prefix = f"{WEEKLY_PREFIX}{PREFIX_OF[kind]}_"
-        floor, top = weekly.get(f"{prefix}low"), weekly.get(f"{prefix}high")
-        if floor is not None and top is not None and round(low, PRICE_DECIMALS) >= floor and round(high, PRICE_DECIMALS) <= top:
-            around.append({"kind": kind, "low": floor, "high": top, "date": weekly.get(f"{prefix}date")})
-    return min(around, key=lambda zone: zone["high"] - zone["low"]) if around else None
-
-
 def empty_weekly_zones() -> dict[str, Any]:
     return {f"{WEEKLY_PREFIX}{key}": value for key, value in empty_zones().items() if "ema200" not in key}
 

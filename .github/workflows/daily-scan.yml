@@ -55,8 +55,8 @@ jobs:
         run: python -m stock_entry.zone_backtest --workers 2 || echo "Zone Entry replay failed; the scan is still committed."
 
       - name: Near PV / SPV Zone win rate (replayed trades)
-        # Replays the daily bars of every stock (about 5 minutes: the weekly zones of each signal day); never fails the scan commit.
-        run: python -m stock_entry.mri_zone_backtest || echo "PV / SPV zone replay failed; the scan is still committed."
+        # Replays the daily bars of every stock (several minutes: the weekly zones of every past day); never fails the scan commit.
+        run: python -m stock_entry.mri_zone_backtest --workers 2 || echo "PV / SPV zone replay failed; the scan is still committed."
 
       - name: Weekly PV / SPV Zone win rate (replayed trades)
         # Replays the weekly bars of every stock; never fails the scan commit.

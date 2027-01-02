@@ -55,20 +55,17 @@ test("break-even win rate is the average loss / (average win + average loss) of 
   assert.equal(breakEven([]), null);
 });
 
-test("Daily in Weekly counts only the trades whose daily zone lay inside a weekly zone", () => {
-  const results = { trades: [
-    { kind: "Any", ticker: "A.NS", in_weekly: true }, { kind: "Any", ticker: "B.NS", in_weekly: false },
-    { kind: "Any", ticker: "C.NS", in_weekly: null }, { kind: "PV", ticker: "A.NS", in_weekly: true },
-  ] };
-  assert.deepEqual(tradesOf(results, "Any", () => "Mid", true).map((trade) => trade.ticker), ["A.NS"]);   // not known: left out
-  assert.equal(tradesOf(results, "Any", () => "Mid").length, 3);
+test("Daily in Weekly has trades of its own", () => {
+  const results = { trades: [{ kind: "Any", ticker: "A.NS", in_weekly: true }, { kind: "DW Any", ticker: "B.NS" }, { kind: "DW PV", ticker: "C.NS" }, { kind: "PV", ticker: "D.NS" }] };
+  const tickers = (kind, inWeekly) => tradesOf(results, kind, () => "Mid", inWeekly).map((trade) => trade.ticker);
+  assert.deepEqual([tickers("Any", true), tickers("PV", true), tickers("SPV", true), tickers("Any", false)], [["B.NS"], ["C.NS"], [], ["A.NS"]]);
 });
 
 test("the three tabs side by side: listed trades and every trade, per zone kind", async () => {
   const { comparisonRows } = await import("../../web/mrizonestats.js");
-  const trade = (kind, ticker, outcome, ret, day, inWeekly = false) => ({ kind, ticker, outcome, return_pct: ret, signal_at: day, in_weekly: inWeekly });
-  const daily = { trades: [trade("Any", "A.NS", "win", 3, "2026-01-05", true), trade("Any", "B.NS", "loss", -5, "2026-02-02"),
-    trade("Any", "HID.NS", "win", 3, "2025-12-01", true), trade("SPV", "A.NS", "win", 3, "2026-01-05", true)] };
+  const trade = (kind, ticker, outcome, ret, day) => ({ kind, ticker, outcome, return_pct: ret, signal_at: day });
+  const daily = { trades: [trade("Any", "A.NS", "win", 3, "2026-01-05"), trade("DW Any", "A.NS", "win", 3, "2026-01-05"), trade("Any", "B.NS", "loss", -5, "2026-02-02"),
+    trade("Any", "HID.NS", "win", 3, "2025-12-01"), trade("DW Any", "HID.NS", "win", 3, "2025-12-01"), trade("SPV", "A.NS", "win", 3, "2026-01-05")] };
   const weekly = { trades: [trade("Any", "A.NS", "loss", -7, "2026-03-06"), trade("PV", "A.NS", "loss", -7, "2026-03-06")] };
   const rows = comparisonRows(daily, weekly, (ticker) => ticker !== "HID.NS");
   assert.deepEqual(rows.map((row) => `${row.group}/${row.zone}`), ["Daily/All zones", "Daily/SPV zone", "Daily/PV zone", "Weekly/All zones",

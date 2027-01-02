@@ -30,6 +30,7 @@ from stock_entry.ml.store import read_predictions
 from stock_entry.desc_channel_backtest import results as desc_channel_results
 from stock_entry.mri_zone_backtest import results as mri_zone_results
 from stock_entry.mri_zone_weekly_backtest import results as mri_zone_weekly_results
+from stock_entry.volume_profile import DEFAULT_RANGE, VolumeProfileError
 from stock_entry.zone_news import NewsError, read_news, refresh_if_old
 from stock_entry.zone_backtest import results as zone_results
 
@@ -37,9 +38,9 @@ logger = logging.getLogger(__name__)
 
 BRIDGE_CLIENT = "api.streamlit.js"
 MAX_ID_LENGTH = 64
-PAGE_FILES = ("index.html", "app.js", "cards.js", "chart.js", "detail.js", "format.js", "market.js", "table.js", "theme.js", "winrate.js", "mrizonewinrate.js", "sweepviews.js", "mrizonestats.js", "descchannel.js", "tradestats.js", "mlrecord.js", "export.js", "chartzoom.js", "hhhl.js", "infotip.js", "overviewinfo.js", "gapup.js", "futureline.js", "fakeplot.js", "mrizones.js", "zonenews.js", "newsstory.js", "stocknews.js", "columnfilter.js", "columnfiltermenu.js", "shell.js",
+PAGE_FILES = ("index.html", "app.js", "cards.js", "chart.js", "detail.js", "format.js", "market.js", "table.js", "theme.js", "winrate.js", "mrizonewinrate.js", "sweepviews.js", "mrizonestats.js", "descchannel.js", "tradestats.js", "mlrecord.js", "export.js", "chartzoom.js", "hhhl.js", "infotip.js", "overviewinfo.js", "gapup.js", "futureline.js", "fakeplot.js", "mrizones.js", "nestedzones.js", "zonenews.js", "newsstory.js", "stocknews.js", "columnfilter.js", "columnfiltermenu.js", "shell.js",
               "descchannelwinrate.js", "descchannelstats.js", "emaribbon.js", "emaribbonstats.js", "emaribbonwinrate.js", "mystocks.js",
-              "columns.js", "channelviews.js", "swingviews.js", "views.js", "sections.js", "filters.js", "tvlogin.js", "dashboard.js", "dashboardstats.js", "rrg.js", "rrgmath.js",
+              "columns.js", "channelviews.js", "swingviews.js", "views.js", "sections.js", "filters.js", "tvlogin.js", "dashboard.js", "dashboardstats.js", "rrg.js", "rrgmath.js", "volumeprofile.js", "volumeprofilecard.js",
               "styles.css", "layout.css", "list.css", "detail.css", "dashboard.css")
 
 
@@ -245,6 +246,18 @@ def _rrg_stocks(services: Services, request: dict[str, Any]) -> Any:
         raise BridgeError(str(exc)) from exc
 
 
+def _volume_profile(services: Services, request: dict[str, Any]) -> Any:
+    """Hourly Nifty futures bars with their volume profile ("range": 1M, 2M, 3M or 6M; "split": a date or nothing)."""
+    try:
+        return services.volume_profile.get(str(request.get("range") or DEFAULT_RANGE),
+                                           str(request.get("split") or "") or None)
+    except ValueError as exc:
+        raise BridgeError(f"{exc}.") from exc
+    except VolumeProfileError as exc:
+        logger.error("Nifty volume profile: %s", exc)
+        raise BridgeError(str(exc)) from exc
+
+
 def _sector_breadth(services: Services, request: dict[str, Any]) -> Any:
     """Share of each sector index's member stocks above their 50- and 200-day average."""
     try:
@@ -281,6 +294,7 @@ HANDLERS: dict[str, Handler] = {
     "rrg": _rrg,
     "sector_breadth": _sector_breadth,
     "rrg_stocks": _rrg_stocks,
+    "volume_profile": _volume_profile,
 }
 
 

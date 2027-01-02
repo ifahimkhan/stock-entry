@@ -26,6 +26,7 @@ from stock_entry.tickers import Ticker
 from stock_entry.tickers import load_universe as read_universe
 from stock_entry.tv_login import TradingViewLogin
 from stock_entry.two_hour_csv import CsvFirstTwoHourBars, CsvTwoHourBars
+from stock_entry.volume_profile import FetchHourly, VolumeProfileService, no_hourly_bars
 
 Fetch = Callable[[list[str]], dict[str, pd.DataFrame]]
 logger = logging.getLogger(__name__)
@@ -65,6 +66,7 @@ class Services:
     sector_breadth: SectorBreadthService
     sector_stocks: SectorStocksService
     stock_news: StockNews
+    volume_profile: VolumeProfileService
     tv_login: TradingViewLogin | None = None   # None when tests pass their own bars
 
     def known_ticker(self, symbol: str) -> Ticker:
@@ -84,11 +86,12 @@ def _two_hour_fetch(settings: Settings) -> TradingViewLogin:
 
 def build_services(settings: Settings, fetch: Fetch | None = None,
                    fetch_fundamentals: FetchOne | None = None, swing_fetch: Fetch | None = None,
-                   tv_login: TradingViewLogin | None = None) -> Services:
+                   tv_login: TradingViewLogin | None = None,
+                   hourly_fetch: FetchHourly | None = None) -> Services:
     """`fetch` (symbols -> {symbol: daily bars}), `swing_fetch` (symbols -> {symbol: 2-hour bars}) and
     `fetch_fundamentals` can be replaced in tests. Passing `fetch` without `swing_fetch` turns the
     2-hour swing scan off, so tests never reach TradingView by accident. `tv_login` (tests) replaces the
-    TradingView login built from the environment."""
+    TradingView login built from the environment; `hourly_fetch` (tests) its 1-hour bars."""
     if tv_login is None and swing_fetch is None and fetch is None:
         tv_login = _two_hour_fetch(settings)
     swing_fetch = tv_login if tv_login is not None else swing_fetch
@@ -126,6 +129,8 @@ def build_services(settings: Settings, fetch: Fetch | None = None,
     sector_caps = MarketCapStore(settings.sector_caps_path, fetch_market_cap_cr if daily_store is not None else (lambda symbol: None),
                                  settings.fundamentals_max_age_days, settings.fundamentals_workers)
     sector_stocks = SectorStocksService(rrg_fetch, settings.sector_members_path, settings.rrg_cache_seconds, caps=sector_caps.get)
-    return Services(settings=settings, load_universe=load_universe, store=store, fundamentals=fundamentals,
+    hourly_fetch = hourly_fetch or (tv_login.hourly if tv_login is not None else no_hourly_bars)
+    volume_profile = VolumeProfileService(hourly_fetch, settings.volume_profile_cache_seconds)
+    return Services(settings=settings, volume_profile=volume_profile, load_universe=load_universe, store=store, fundamentals=fundamentals,
                     scanner=scanner, history=history, rrg=rrg, sector_breadth=sector_breadth, sector_stocks=sector_stocks,
                     stock_news=StockNews(settings, zone_news.get_feed if daily_store is not None else no_feed), tv_login=tv_login)
